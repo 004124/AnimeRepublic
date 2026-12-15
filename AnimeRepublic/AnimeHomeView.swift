@@ -98,7 +98,6 @@ struct AnimeHomeView: View {
             }
             .padding(.vertical, 2)
         }
-        .scrollClipDisabled()
     }
 
     private var filterBar: some View {
@@ -127,7 +126,6 @@ struct AnimeHomeView: View {
             }
             .padding(.vertical, 2)
         }
-        .scrollClipDisabled()
     }
 
     private func setSort(_ value: String) {

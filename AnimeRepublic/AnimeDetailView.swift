@@ -205,7 +205,6 @@ struct AnimeDetailView: View {
                     }
                     .padding(.vertical, 2)
                 }
-                .scrollClipDisabled()
             }
         }
     }
