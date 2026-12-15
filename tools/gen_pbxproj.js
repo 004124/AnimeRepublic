@@ -247,12 +247,12 @@ ${sourceSection}
 \t\t\t\t\t"@executable_path/Frameworks",
 \t\t\t\t);
 \t\t\t\tMARKETING_VERSION = 1.0.0;
-\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.dsh.animerepublic;
+\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 \t\t\t\tPRODUCT_NAME = "$(TARGET_NAME)";
 \t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 \t\t\t\tSWIFT_EMIT_LOC_STRINGS = YES;
 \t\t\t\tSWIFT_VERSION = 5.0;
-\t\t\t\tTARGETED_DEVICE_FAMILY = "1,2";
+\t\t\t\tTARGETED_DEVICE_FAMILY = "1";
 \t\t\t};
 \t\t\tname = Debug;
 \t\t};
@@ -272,12 +272,12 @@ ${sourceSection}
 \t\t\t\t\t"@executable_path/Frameworks",
 \t\t\t\t);
 \t\t\t\tMARKETING_VERSION = 1.0.0;
-\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.dsh.animerepublic;
+\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 \t\t\t\tPRODUCT_NAME = "$(TARGET_NAME)";
 \t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 \t\t\t\tSWIFT_EMIT_LOC_STRINGS = YES;
 \t\t\t\tSWIFT_VERSION = 5.0;
-\t\t\t\tTARGETED_DEVICE_FAMILY = "1,2";
+\t\t\t\tTARGETED_DEVICE_FAMILY = "1";
 \t\t\t};
 \t\t\tname = Release;
 \t\t};

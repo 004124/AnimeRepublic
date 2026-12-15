@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 一键构建未签名 IPA（macOS + Xcode 15/16，无需开发者账号）
+# 一键构建 动漫共和国 未签名 IPA（macOS + Xcode 15/16，无需开发者账号）
 set -euo pipefail
 cd "$(dirname "$0")"
 

@@ -4,7 +4,8 @@ import SwiftUI
 struct AnimeRepublicApp: App {
     var body: some Scene {
         WindowGroup {
-            RootView()
+            AnimeRootView()
+                .tint(AnimeColor.blue)
         }
     }
 }

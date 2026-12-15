@@ -1,0 +1,677 @@
+import SwiftUI
+import AVFoundation
+import AVKit
+import UIKit
+
+struct PlayRequest: Identifiable, Hashable {
+    let id = UUID()
+    let animeId: String
+    let animeName: String
+    let pic: String
+    let source: AnimeSource
+    let startIndex: Int
+    let resumePosition: Double
+}
+
+// MARK: - 播放器视图模型
+
+final class AnimePlayerViewModel: ObservableObject {
+    let player = AVPlayer()
+    let request: PlayRequest
+
+    @Published var isPlaying = false
+    @Published var isLoading = true
+    @Published var errorText: String?
+    @Published var currentTime: Double = 0
+    @Published var duration: Double = 0
+    @Published var controlsVisible = true
+    @Published var speed: Double = 1.0
+    @Published var currentIndex: Int
+
+    var onSaveProgress: ((Double, Double, Int, Bool) -> Void)?
+
+    private var timeObserver: Any?
+    private var endObserver: NSObjectProtocol?
+    private var statusObserver: NSKeyValueObservation?
+    private var hideTimer: Timer?
+    private var saveTimer: Timer?
+    private var lastInteraction = Date()
+    private var loadToken = 0
+    private var savedOnExit = false
+
+    init(request: PlayRequest) {
+        self.request = request
+        self.currentIndex = request.startIndex
+        prepareAudioSession()
+        addTimeObserver()
+        hideTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            self?.hideTick()
+        }
+        saveTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
+            self?.save(completed: false)
+        }
+    }
+
+    deinit {
+        save(completed: false)
+        hideTimer?.invalidate()
+        saveTimer?.invalidate()
+        if let timeObserver { player.removeTimeObserver(timeObserver) }
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        statusObserver?.invalidate()
+    }
+
+    // MARK: 对外
+
+    func start() {
+        load(index: currentIndex, resume: request.resumePosition)
+    }
+
+    func retry() {
+        load(index: currentIndex, resume: currentTime)
+    }
+
+    func togglePlay() {
+        if isPlaying {
+            player.pause()
+            isPlaying = false
+        } else {
+            if duration > 0 && currentTime >= duration - 0.3 {
+                seek(to: 0)
+            }
+            player.playImmediately(atRate: Float(speed))
+            isPlaying = true
+        }
+    }
+
+    func seek(to value: Double) {
+        let clamped = min(max(value, 0), max(duration, 0))
+        player.seek(to: CMTime(seconds: clamped, preferredTimescale: 600))
+        currentTime = clamped
+    }
+
+    func setSpeed(_ value: Double) {
+        speed = value
+        if isPlaying { player.rate = Float(value) }
+    }
+
+    func nextEpisode(auto: Bool = false) {
+        guard currentIndex + 1 < request.source.episodes.count else {
+            if auto { save(completed: true); isPlaying = false; controlsVisible = true }
+            return
+        }
+        save(completed: false)
+        currentIndex += 1
+        load(index: currentIndex, resume: 0)
+    }
+
+    func previousEpisode() {
+        guard currentIndex > 0 else { return }
+        save(completed: false)
+        currentIndex -= 1
+        load(index: currentIndex, resume: 0)
+    }
+
+    func playEpisode(at index: Int) {
+        guard request.source.episodes.indices.contains(index), index != currentIndex else { return }
+        save(completed: false)
+        currentIndex = index
+        load(index: currentIndex, resume: 0)
+    }
+
+    func bumpInteraction() {
+        lastInteraction = Date()
+        if !controlsVisible {
+            withAnimation(.easeInOut(duration: 0.18)) { controlsVisible = true }
+        }
+    }
+
+    func toggleControls() {
+        withAnimation(.easeInOut(duration: 0.18)) {
+            controlsVisible.toggle()
+            lastInteraction = Date()
+        }
+    }
+
+    func save(completed: Bool = false) {
+        onSaveProgress?(currentTime, duration, currentIndex, completed)
+    }
+
+    var episodeTitle: String {
+        let eps = request.source.episodes
+        return eps.indices.contains(currentIndex) ? eps[currentIndex] : "第 \(currentIndex + 1) 集"
+    }
+
+    var hasNext: Bool { currentIndex + 1 < request.source.episodes.count }
+    var hasPrevious: Bool { currentIndex > 0 }
+
+    // MARK: 内部
+
+    private func prepareAudioSession() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setActive(true)
+    }
+
+    private func addTimeObserver() {
+        let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
+        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+            guard let self else { return }
+            let seconds = CMTimeGetSeconds(time)
+            if seconds.isFinite && seconds >= 0 {
+                self.currentTime = seconds
+            }
+            if let itemDuration = self.player.currentItem?.duration {
+                let total = CMTimeGetSeconds(itemDuration)
+                if total.isFinite && total > 0 {
+                    self.duration = total
+                }
+            }
+        }
+    }
+
+    private func load(index: Int, resume: Double) {
+        guard request.source.episodes.indices.contains(index) else { return }
+        loadToken += 1
+        let token = loadToken
+        isPlaying = false
+        isLoading = true
+        errorText = nil
+        currentTime = 0
+        duration = 0
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+
+        let episode = request.source.episodes[index]
+        let vid = request.animeId
+        let play = request.source.play
+        let quality = request.source.quality
+
+        Task {
+            do {
+                let urlString = try await AnimeAPI.resolvePlayURL(vid: vid, play: play, episode: episode, quality: quality)
+                guard let url = URL(string: urlString) else {
+                    throw AnimeError.message("播放地址无效")
+                }
+                await MainActor.run {
+                    guard token == self.loadToken else { return }
+                    let asset = AVURLAsset(url: url, options: [
+                        "AVURLAssetHTTPHeaderFieldsKey": [
+                            "User-Agent": AnimeAPI.ua,
+                            "Referer": "https://www.cinemo.fun/"
+                        ]
+                    ])
+                    let item = AVPlayerItem(asset: asset)
+                    item.preferredForwardBufferDuration = 6
+                    self.observe(item: item)
+                    self.player.replaceCurrentItem(with: item)
+                    self.isLoading = false
+                    self.player.playImmediately(atRate: Float(self.speed))
+                    self.isPlaying = true
+                    if resume > 1.5 {
+                        self.player.seek(to: CMTime(seconds: resume, preferredTimescale: 600)) { _ in
+                            self.currentTime = resume
+                        }
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    guard token == self.loadToken else { return }
+                    self.isLoading = false
+                    self.errorText = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func observe(item: AVPlayerItem) {
+        statusObserver?.invalidate()
+        statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if item.status == .failed {
+                    self.isLoading = false
+                    self.errorText = item.error?.localizedDescription ?? "视频加载失败"
+                }
+            }
+        }
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime,
+                                                             object: item,
+                                                             queue: .main) { [weak self] _ in
+            self?.nextEpisode(auto: true)
+        }
+    }
+
+    private func hideTick() {
+        guard isPlaying, controlsVisible else { return }
+        if Date().timeIntervalSince(lastInteraction) > 3.5 {
+            withAnimation(.easeInOut(duration: 0.2)) { controlsVisible = false }
+        }
+    }
+}
+
+// MARK: - 视频画面 UIView
+
+final class AnimePlayerUIView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+}
+
+struct AnimePlayerSurface: UIViewRepresentable {
+    let player: AVPlayer
+
+    func makeUIView(context: Context) -> AnimePlayerUIView {
+        let view = AnimePlayerUIView()
+        view.backgroundColor = .black
+        view.playerLayer.player = player
+        view.playerLayer.videoGravity = .resizeAspect
+        return view
+    }
+
+    func updateUIView(_ uiView: AnimePlayerUIView, context: Context) {
+        if uiView.playerLayer.player !== player {
+            uiView.playerLayer.player = player
+        }
+    }
+}
+
+// MARK: - 播放页面
+
+struct AnimePlayerView: View {
+    let request: PlayRequest
+
+    @EnvironmentObject private var library: AnimeLibrary
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var vm: AnimePlayerViewModel
+
+    @State private var scrubbing = false
+    @State private var scrubValue: Double = 0
+    @State private var showEpisodes = false
+
+    init(request: PlayRequest) {
+        self.request = request
+        _vm = StateObject(wrappedValue: AnimePlayerViewModel(request: request))
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            AnimePlayerSurface(player: vm.player)
+                .ignoresSafeArea()
+
+            // 点击切控制条
+            Color.clear
+                .contentShape(Rectangle())
+                .ignoresSafeArea()
+                .onTapGesture { vm.toggleControls() }
+
+            if vm.isLoading {
+                VStack(spacing: 10) {
+                    ProgressView().tint(.white).scaleEffect(1.3)
+                    Text("正在解析播放地址…")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+                .padding(20)
+                .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+
+            if let errorText = vm.errorText {
+                VStack(spacing: 12) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 32))
+                        .foregroundStyle(AnimeColor.orange)
+                    Text(errorText)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(4)
+                    Button {
+                        vm.retry()
+                    } label: {
+                        Text("重试")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 26)
+                            .padding(.vertical, 9)
+                            .background(AnimeColor.blue, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(22)
+                .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(.horizontal, 44)
+            }
+
+            controlsOverlay
+                .opacity(vm.controlsVisible || showEpisodes ? 1 : 0)
+                .animation(.easeInOut(duration: 0.2), value: vm.controlsVisible)
+        }
+        .statusBarHidden(true)
+        .onAppear {
+            vm.onSaveProgress = { position, duration, index, completed in
+                library.upsertHistory(WatchRecord(animeId: request.animeId,
+                                                  name: request.animeName,
+                                                  pic: request.pic,
+                                                  sourceName: request.source.name,
+                                                  play: request.source.play,
+                                                  quality: request.source.quality,
+                                                  episode: index,
+                                                  position: completed ? max(duration, position) : position,
+                                                  duration: duration,
+                                                  updatedAt: Date().timeIntervalSince1970))
+            }
+            vm.start()
+        }
+        .onDisappear {
+            vm.save()
+        }
+        .sheet(isPresented: $showEpisodes) {
+            episodeSheet
+        }
+    }
+
+    // MARK: 控制层
+
+    private var controlsOverlay: some View {
+        VStack(spacing: 0) {
+            // 顶部
+            LinearGradient(colors: [.black.opacity(0.75), .black.opacity(0.0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 118)
+                .overlay(alignment: .top) {
+                    HStack(spacing: 10) {
+                        Button {
+                            vm.save()
+                            dismiss()
+                        } label: {
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 38, height: 38)
+                                .background(.black.opacity(0.28), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(request.animeName)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Text(vm.episodeTitle)
+                                .font(.system(size: 12))
+                                .foregroundStyle(.white.opacity(0.65))
+                                .lineLimit(1)
+                        }
+
+                        Spacer(minLength: 0)
+
+                        if !request.source.quality.isEmpty {
+                            Text(request.source.quality)
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(AnimeColor.blue.opacity(0.85), in: Capsule())
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 8)
+                }
+
+            Spacer()
+
+            // 中间播放键（控制条显示时才出现）
+            if vm.controlsVisible && !vm.isLoading && vm.errorText == nil {
+                Button {
+                    vm.togglePlay()
+                    vm.bumpInteraction()
+                } label: {
+                    Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 34, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 78, height: 78)
+                        .background(.black.opacity(0.45), in: Circle())
+                        .overlay(Circle().strokeBorder(.white.opacity(0.22), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .transition(.scale.combined(with: .opacity))
+            }
+
+            Spacer()
+
+            // 底部
+            LinearGradient(colors: [.black.opacity(0.0), .black.opacity(0.82)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 190)
+                .overlay(alignment: .bottom) {
+                    VStack(spacing: 12) {
+                        progressSection
+                        bottomButtons
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 18)
+                }
+        }
+    }
+
+    private var progressSection: some View {
+        VStack(spacing: 4) {
+            AnimeSeekBar(value: scrubbing ? scrubValue : vm.currentTime,
+                         total: max(vm.duration, 0.01)) { editing in
+                if editing {
+                    scrubbing = true
+                    scrubValue = vm.currentTime
+                } else {
+                    vm.seek(to: scrubValue)
+                    scrubbing = false
+                    vm.bumpInteraction()
+                }
+            } onChanged: { newValue in
+                scrubValue = newValue
+                vm.bumpInteraction()
+            }
+            HStack {
+                Text(timeText(scrubbing ? scrubValue : vm.currentTime))
+                Spacer()
+                Text(timeText(vm.duration))
+            }
+            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+            .foregroundStyle(.white.opacity(0.72))
+        }
+    }
+
+    private var bottomButtons: some View {
+        HStack(spacing: 18) {
+            Button {
+                vm.previousEpisode()
+                vm.bumpInteraction()
+            } label: {
+                Image(systemName: "backward.end.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(vm.hasPrevious ? .white : .white.opacity(0.3))
+                    .frame(width: 46, height: 40)
+            }
+            .buttonStyle(.plain)
+            .disabled(!vm.hasPrevious)
+
+            Button {
+                vm.togglePlay()
+                vm.bumpInteraction()
+            } label: {
+                Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 52, height: 40)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                vm.nextEpisode()
+                vm.bumpInteraction()
+            } label: {
+                Image(systemName: "forward.end.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(vm.hasNext ? .white : .white.opacity(0.3))
+                    .frame(width: 46, height: 40)
+            }
+            .buttonStyle(.plain)
+            .disabled(!vm.hasNext)
+
+            Spacer(minLength: 0)
+
+            Menu {
+                ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { value in
+                    Button {
+                        vm.setSpeed(value)
+                        vm.bumpInteraction()
+                    } label: {
+                        if abs(vm.speed - value) < 0.01 {
+                            Label(speedText(value), systemImage: "checkmark")
+                        } else {
+                            Text(speedText(value))
+                        }
+                    }
+                }
+            } label: {
+                Text(speedText(vm.speed))
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .frame(height: 34)
+                    .background(.white.opacity(0.16), in: Capsule())
+            }
+
+            Button {
+                showEpisodes = true
+                vm.bumpInteraction()
+            } label: {
+                Label("选集", systemImage: "list.bullet")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .frame(height: 34)
+                    .background(.white.opacity(0.16), in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: 选集面板
+
+    private var episodeSheet: some View {
+        ZStack {
+            AnimeBackground()
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("选集")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(Color.primary)
+                        Text("\(request.source.name) · \(request.source.episodes.count) 集")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.primary.opacity(0.5))
+                    }
+                    Spacer()
+                    Button("关闭") { showEpisodes = false }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(AnimeColor.blue)
+                        .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 16)
+
+                ScrollView(showsIndicators: false) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 8)], spacing: 8) {
+                        ForEach(Array(request.source.episodes.enumerated()), id: \.offset) { index, ep in
+                            let active = index == vm.currentIndex
+                            Button {
+                                vm.playEpisode(at: index)
+                                showEpisodes = false
+                            } label: {
+                                Text(ep)
+                                    .font(.system(size: 12, weight: active ? .bold : .medium))
+                                    .foregroundStyle(active ? .white : Color.primary.opacity(0.82))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 40)
+                                    .background(active ? AnimeColor.blue : Color.primary.opacity(0.06),
+                                                in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 24)
+                }
+            }
+        }
+    }
+
+    private func timeText(_ seconds: Double) -> String {
+        guard seconds.isFinite && seconds >= 0 else { return "0:00" }
+        let total = Int(seconds)
+        if total >= 3600 {
+            return String(format: "%d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
+        }
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    private func speedText(_ value: Double) -> String {
+        if value == 1.0 { return "1x" }
+        if value == 0.5 { return "0.5x" }
+        if value == 0.75 { return "0.75x" }
+        if value == 1.25 { return "1.25x" }
+        if value == 1.5 { return "1.5x" }
+        return "\(String(format: "%.1f", value))x"
+    }
+}
+
+// MARK: - 可拖动进度条
+
+struct AnimeSeekBar: View {
+    let value: Double
+    let total: Double
+    let onEditingChanged: (Bool) -> Void
+    let onChanged: (Double) -> Void
+
+    @State private var dragging = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = max(geo.size.width, 1)
+            let ratio = min(1, max(0, value / max(total, 0.01)))
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.white.opacity(0.22))
+                    .frame(height: 4)
+                Capsule()
+                    .fill(AnimeColor.blue)
+                    .frame(width: width * ratio, height: 4)
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: dragging ? 16 : 12, height: dragging ? 16 : 12)
+                    .shadow(color: .black.opacity(0.35), radius: 4, x: 0, y: 2)
+                    .offset(x: width * ratio - (dragging ? 8 : 6))
+                    .animation(.easeOut(duration: 0.12), value: dragging)
+            }
+            .frame(height: 30)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { gesture in
+                        let x = min(max(gesture.location.x, 0), width)
+                        if !dragging {
+                            dragging = true
+                            onEditingChanged(true)
+                        }
+                        onChanged(Double(x / width) * total)
+                    }
+                    .onEnded { _ in
+                        dragging = false
+                        onEditingChanged(false)
+                    }
+            )
+        }
+        .frame(height: 30)
+    }
+}
