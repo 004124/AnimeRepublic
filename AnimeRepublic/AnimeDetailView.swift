@@ -27,7 +27,7 @@ struct AnimeDetailView: View {
 
     var body: some View {
         ZStack {
-            AnimeBackground()
+            detailBackground
             ScrollView(showsIndicators: false) {
                 LazyVStack(spacing: 14) {
                     if loading && detail == nil {
@@ -74,6 +74,31 @@ struct AnimeDetailView: View {
         }
         .task {
             if detail == nil { await load() }
+        }
+    }
+
+    // MARK: 海报模糊背景
+
+    @ViewBuilder
+    private var detailBackground: some View {
+        let poster = detail?.pic ?? item.pic
+        if !poster.isEmpty {
+            GeometryReader { geo in
+                AnimeImage(urlString: poster, corner: 0)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .clipped()
+                    .blur(radius: 46)
+                    .overlay(Color(uiColor: .systemBackground).opacity(0.62))
+                    .overlay(
+                        LinearGradient(colors: [Color(uiColor: .systemBackground).opacity(0.35), Color(uiColor: .systemBackground).opacity(0.92)],
+                                       startPoint: .top, endPoint: .bottom)
+                    )
+                    .clipped()
+            }
+            .ignoresSafeArea()
+            .animation(.easeInOut(duration: 0.35), value: poster)
+        } else {
+            AnimeBackground()
         }
     }
 

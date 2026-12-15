@@ -30,8 +30,17 @@ enum AnimeTab: String, CaseIterable, Identifiable {
 struct AnimeRootView: View {
     @State private var tab: AnimeTab = .home
     @State private var keyboardShown = false
+    @AppStorage("anime.appearance") private var appearance = "system"
     @StateObject private var library = AnimeLibrary()
     @StateObject private var toast = AnimeToastCenter()
+
+    private var colorScheme: ColorScheme? {
+        switch appearance {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -50,7 +59,9 @@ struct AnimeRootView: View {
                     .opacity(tab == .history ? 1 : 0)
                     .allowsHitTesting(tab == .history)
 
-                AnimeSettingsView()
+                AnimeSettingsView(onSelectTab: { target in
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.9)) { tab = target }
+                })
                     .opacity(tab == .settings ? 1 : 0)
                     .allowsHitTesting(tab == .settings)
             }
@@ -67,6 +78,7 @@ struct AnimeRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(.easeOut(duration: 0.18)) { keyboardShown = false }
         }
+        .preferredColorScheme(colorScheme)
         .animeToast()
         .environmentObject(library)
         .environmentObject(toast)

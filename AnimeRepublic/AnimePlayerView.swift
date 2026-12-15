@@ -54,11 +54,37 @@ final class AnimePlayerViewModel: ObservableObject {
 
     deinit {
         save(completed: false)
+        stopPlayback()
         hideTimer?.invalidate()
         saveTimer?.invalidate()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         statusObserver?.invalidate()
+    }
+
+    /// 离开播放页：保存进度并立即停止播放（防止回到首页/其它页面还有声音）
+    func stop() {
+        save(completed: false)
+        stopPlayback()
+    }
+
+    private func stopPlayback() {
+        loadToken += 1
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        isPlaying = false
+        isLoading = false
+        if let timeObserver {
+            player.removeTimeObserver(timeObserver)
+            self.timeObserver = nil
+        }
+        if let endObserver {
+            NotificationCenter.default.removeObserver(endObserver)
+            self.endObserver = nil
+        }
+        statusObserver?.invalidate()
+        hideTimer?.invalidate()
+        saveTimer?.invalidate()
     }
 
     // MARK: 对外
@@ -364,7 +390,7 @@ struct AnimePlayerView: View {
             vm.start()
         }
         .onDisappear {
-            vm.save()
+            vm.stop()
         }
         .sheet(isPresented: $showEpisodes) {
             episodeSheet
@@ -381,7 +407,7 @@ struct AnimePlayerView: View {
                 .overlay(alignment: .top) {
                     HStack(spacing: 10) {
                         Button {
-                            vm.save()
+                            vm.stop()
                             dismiss()
                         } label: {
                             Image(systemName: "chevron.down")

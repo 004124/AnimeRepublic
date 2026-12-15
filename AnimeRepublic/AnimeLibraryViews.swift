@@ -237,9 +237,20 @@ struct AnimeHistoryView: View {
 // MARK: - 设置
 
 struct AnimeSettingsView: View {
+    var onSelectTab: (AnimeTab) -> Void = { _ in }
+
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
+    @AppStorage("anime.appearance") private var appearance = "system"
+
     @State private var confirmClear = false
+    @State private var showTip = false
+
+    private var version: String {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        return "\(v) (\(b))"
+    }
 
     var body: some View {
         ZStack {
@@ -250,12 +261,98 @@ struct AnimeSettingsView: View {
                         Text("设置")
                             .font(.system(size: 26, weight: .heavy))
                             .foregroundStyle(Color.primary)
-                        Text("关于、缓存与数据")
+                        Text("记录、外观、数据与关于")
                             .font(.system(size: 12))
                             .foregroundStyle(Color.primary.opacity(0.45))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 4)
+
+                    // 记录
+                    VStack(spacing: 0) {
+                        Button {
+                            onSelectTab(.history)
+                        } label: {
+                            settingsRow(icon: "clock.arrow.circlepath", color: AnimeColor.blue,
+                                        title: "播放历史",
+                                        detail: library.history.isEmpty ? "暂无记录" : "\(library.history.count) 条")
+                        }
+                        .buttonStyle(.plain)
+
+                        Divider().overlay(Color.primary.opacity(0.08)).padding(.leading, 50)
+
+                        Button {
+                            onSelectTab(.favorites)
+                        } label: {
+                            settingsRow(icon: "heart.fill", color: AnimeColor.pink,
+                                        title: "收藏记录",
+                                        detail: library.favorites.isEmpty ? "暂无收藏" : "\(library.favorites.count) 部")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .animeCard(padding: 4, corner: 18)
+
+                    // 外观
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("外观", systemImage: "circle.lefthalf.filled")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(AnimeColor.blue)
+                        HStack(spacing: 8) {
+                            appearanceChip(id: "light", title: "浅色", icon: "sun.max.fill", color: AnimeColor.orange)
+                            appearanceChip(id: "dark", title: "深色", icon: "moon.fill", color: Color(red: 0.36, green: 0.40, blue: 0.90))
+                            appearanceChip(id: "system", title: "跟随系统", icon: "gearshape.fill", color: AnimeColor.blue)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .animeCard(padding: 14, corner: 18)
+
+                    // 数据
+                    VStack(spacing: 0) {
+                        Button {
+                            confirmClear = true
+                        } label: {
+                            settingsRow(icon: "trash.fill", color: AnimeColor.pink,
+                                        title: "清空播放历史",
+                                        detail: library.history.isEmpty ? "暂无记录" : "\(library.history.count) 条")
+                        }
+                        .buttonStyle(.plain)
+
+                        Divider().overlay(Color.primary.opacity(0.08)).padding(.leading, 50)
+
+                        Button {
+                            AnimeImageLoader.shared.clear()
+                            AnimeQRLoader.cache.removeAllObjects()
+                            URLCache.shared.removeAllCachedResponses()
+                            toast.show("封面缓存已清除")
+                        } label: {
+                            settingsRow(icon: "photo.stack.fill", color: AnimeColor.orange,
+                                        title: "清除封面缓存", detail: "")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .animeCard(padding: 4, corner: 18)
+
+                    // 开发者
+                    VStack(spacing: 0) {
+                        Button {
+                            openDeveloper()
+                        } label: {
+                            settingsRow(icon: "person.2.fill", color: AnimeColor.blue,
+                                        title: "开发者", detail: "QQ 1628818830")
+                        }
+                        .buttonStyle(.plain)
+
+                        Divider().overlay(Color.primary.opacity(0.08)).padding(.leading, 50)
+
+                        Button {
+                            showTip = true
+                        } label: {
+                            settingsRow(icon: "heart.fill", color: AnimeColor.pink,
+                                        title: "赞赏开发者", detail: "为爱发电")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .animeCard(padding: 4, corner: 18)
 
                     // 关于
                     VStack(alignment: .leading, spacing: 12) {
@@ -274,7 +371,7 @@ struct AnimeSettingsView: View {
                                 Text("动漫共和国")
                                     .font(.system(size: 16, weight: .bold))
                                     .foregroundStyle(Color.primary)
-                                Text("版本 1.0.2 (3)")
+                                Text("版本 \(version)")
                                     .font(.system(size: 12))
                                     .foregroundStyle(Color.primary.opacity(0.5))
                             }
@@ -295,31 +392,6 @@ struct AnimeSettingsView: View {
                     }
                     .animeCard(padding: 14, corner: 20)
 
-                    // 数据
-                    VStack(spacing: 0) {
-                        Button {
-                            confirmClear = true
-                        } label: {
-                            settingsRow(icon: "trash.fill", color: AnimeColor.pink,
-                                        title: "清空播放历史",
-                                        detail: library.history.isEmpty ? "暂无记录" : "\(library.history.count) 条")
-                        }
-                        .buttonStyle(.plain)
-
-                        Divider().overlay(Color.primary.opacity(0.08)).padding(.leading, 46)
-
-                        Button {
-                            AnimeImageLoader.shared.clear()
-                            URLCache.shared.removeAllCachedResponses()
-                            toast.show("封面缓存已清除")
-                        } label: {
-                            settingsRow(icon: "photo.stack.fill", color: AnimeColor.orange,
-                                        title: "清除封面缓存", detail: "")
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .animeCard(padding: 4, corner: 18)
-
                     // 免责声明
                     VStack(alignment: .leading, spacing: 6) {
                         Label("免责声明", systemImage: "exclamationmark.shield.fill")
@@ -338,6 +410,10 @@ struct AnimeSettingsView: View {
                 .padding(.bottom, 120)
             }
         }
+        .sheet(isPresented: $showTip) {
+            AnimeTipSheet()
+                .environmentObject(toast)
+        }
         .alert("清空播放历史？", isPresented: $confirmClear) {
             Button("取消", role: .cancel) {}
             Button("清空", role: .destructive) {
@@ -347,6 +423,33 @@ struct AnimeSettingsView: View {
         } message: {
             Text("清空后无法恢复，收藏不受影响。")
         }
+    }
+
+    private func appearanceChip(id: String, title: String, icon: String, color: Color) -> some View {
+        let active = appearance == id
+        return Button {
+            withAnimation(.easeInOut(duration: 0.18)) { appearance = id }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(active ? .white : color)
+                Text(title)
+                    .font(.system(size: 12.5, weight: active ? .semibold : .medium))
+                    .foregroundStyle(active ? .white : Color.primary.opacity(0.72))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 38)
+            .background(active ? AnimeColor.blue : Color.primary.opacity(0.055),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(active ? Color.clear : Color.primary.opacity(0.07), lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private func settingsRow(icon: String, color: Color, title: String, detail: String) -> some View {
@@ -364,6 +467,7 @@ struct AnimeSettingsView: View {
                 Text(detail)
                     .font(.system(size: 12))
                     .foregroundStyle(Color.primary.opacity(0.4))
+                    .lineLimit(1)
             }
             Image(systemName: "chevron.right")
                 .font(.system(size: 11, weight: .semibold))
@@ -372,5 +476,27 @@ struct AnimeSettingsView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 11)
         .contentShape(Rectangle())
+    }
+
+    private func openDeveloper() {
+        // 优先唤起 QQ 名片页；没有 QQ 则回退网页版
+        let card = "mqqapi://card/show_pslcard?src_type=internal&version=1&uin=1628818830&card_type=person&source=sharecard"
+        let web = "https://ti.qq.com/open_qq/index2.html?url=mqqapi%3A%2F%2Fuserprofile%2Ffriend_profile_card%3Fsrc_type%3Dweb%26version%3D1.0%26source%3D2%26uin%3D1628818830"
+
+        if let url = URL(string: card), UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url, options: [:]) { ok in
+                if ok { return }
+                if let fallback = URL(string: web) { UIApplication.shared.open(fallback) }
+            }
+            return
+        }
+        if let url = URL(string: web) {
+            UIApplication.shared.open(url, options: [:]) { ok in
+                if !ok {
+                    UIPasteboard.general.string = "1628818830"
+                    toast.show("没安装 QQ，QQ 号已复制：1628818830")
+                }
+            }
+        }
     }
 }
