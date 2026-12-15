@@ -6,7 +6,7 @@ struct AnimeFavoritesView: View {
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
 
-    private let columns = [GridItem(.adaptive(minimum: 148), spacing: 12)]
+    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
     var body: some View {
         NavigationStack {
@@ -274,7 +274,7 @@ struct AnimeSettingsView: View {
                                 Text("动漫共和国")
                                     .font(.system(size: 16, weight: .bold))
                                     .foregroundStyle(Color.primary)
-                                Text("版本 1.0.1 (2)")
+                                Text("版本 1.0.2 (3)")
                                     .font(.system(size: 12))
                                     .foregroundStyle(Color.primary.opacity(0.5))
                             }

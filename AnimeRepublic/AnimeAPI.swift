@@ -125,8 +125,8 @@ enum AnimeAPI {
     // MARK: 缓存
 
     private static let lock = NSLock()
-    private static var tokenCache: [String: String] = [:]
-    private static var addrCache: [String: [AnimeQuality]] = [:]
+    private static var tokenCache = TokenStore()
+    private static var addrCache = AddrStore()
     private static var qualCache = QualStore()
     private static var detailCache: [String: AnimeDetail] = [:]
 
@@ -327,9 +327,11 @@ enum AnimeAPI {
     /// 单集播放令牌：/pc/video/play → data[0].url
     static func episodeToken(vid: String, play: String, episode: String) async throws -> String {
         let key = "\(vid)|\(play)|\(episode)"
+        let now = Date().timeIntervalSince1970
         lock.lock()
-        if let hit = tokenCache[key] { lock.unlock(); return hit }
+        let cached = tokenCache.value(for: key, now: now)
         lock.unlock()
+        if let cached { return cached }
 
         let obj = try await api("/pc/video/play", ["id": vid, "play": play, "part": episode])
         let rows = obj["data"] as? [[String: Any]] ?? []
@@ -340,7 +342,7 @@ enum AnimeAPI {
             throw AnimeError.message("获取播放令牌失败")
         }
         lock.lock()
-        tokenCache[key] = url
+        tokenCache.set(key: key, value: url, now: now)
         lock.unlock()
         return url
     }
@@ -405,12 +407,14 @@ enum AnimeAPI {
 
     /// 令牌 → 画质列表
     static func playAddrs(token: String) async throws -> [AnimeQuality] {
+        let now = Date().timeIntervalSince1970
         lock.lock()
-        if let hit = addrCache[token] { lock.unlock(); return hit }
+        let cached = addrCache.value(for: token, now: now)
         lock.unlock()
+        if let cached { return cached }
 
         let src = token.hasPrefix("new-") ? String(token.dropFirst(4)) : token
-        guard !src.isEmpty, let ap = encryptMd5(AnimeCrypto.md5Hex(src)) else {
+        guard !src.isEmpty, let ap = encryptMd5(src) else {
             throw AnimeError.message("播放令牌无效")
         }
         let au = signParams()
@@ -460,7 +464,7 @@ enum AnimeAPI {
         }
         list.sort { qualityRank($0.label) > qualityRank($1.label) }
         lock.lock()
-        addrCache[token] = list
+        addrCache.set(key: token, value: list, now: now)
         lock.unlock()
         return list
     }
@@ -542,5 +546,28 @@ private struct QualStore {
     }
     mutating func set(key: String, labels: [String], now: Double) {
         items[key] = (now, labels)
+    }
+}
+
+// token / 播放地址缓存：5 分钟过期（地址带时间戳目录，会失效）
+private struct TokenStore {
+    var items: [String: (time: Double, value: String)] = [:]
+    func value(for key: String, now: Double) -> String? {
+        guard let hit = items[key], now - hit.time < 300 else { return nil }
+        return hit.value
+    }
+    mutating func set(key: String, value: String, now: Double) {
+        items[key] = (now, value)
+    }
+}
+
+private struct AddrStore {
+    var items: [String: (time: Double, value: [AnimeQuality])] = [:]
+    func value(for key: String, now: Double) -> [AnimeQuality]? {
+        guard let hit = items[key], now - hit.time < 300 else { return nil }
+        return hit.value
+    }
+    mutating func set(key: String, value: [AnimeQuality], now: Double) {
+        items[key] = (now, value)
     }
 }

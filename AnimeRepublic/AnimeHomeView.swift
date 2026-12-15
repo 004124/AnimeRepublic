@@ -14,7 +14,7 @@ struct AnimeHomeView: View {
     @State private var errorText: String?
     @State private var initialized = false
 
-    private let columns = [GridItem(.adaptive(minimum: 148), spacing: 12)]
+    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
     private var selectedChannel: AnimeChannel? {
         channels.first { $0.id == selectedChannelID }
@@ -302,30 +302,31 @@ struct AnimeGridCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topTrailing) {
-                AnimeImage(urlString: item.pic, corner: 14)
+                AnimeImage(urlString: item.pic, corner: 11)
                     .aspectRatio(3.0 / 4.0, contentMode: .fit)
                 if !item.remark.isEmpty {
                     Text(item.remark)
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(Color.black.opacity(0.58), in: Capsule())
-                        .padding(6)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Color.black.opacity(0.6), in: Capsule())
+                        .padding(5)
                 }
             }
             Text(item.name)
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Color.primary.opacity(0.92))
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 30, alignment: .top)
             HStack(spacing: 4) {
                 if !item.year.isEmpty { Text(item.year) }
                 if !item.year.isEmpty && !item.area.isEmpty { Text("·") }
                 if !item.area.isEmpty { Text(item.area) }
             }
-            .font(.system(size: 10.5))
+            .font(.system(size: 9.5))
             .foregroundStyle(Color.primary.opacity(0.4))
             .lineLimit(1)
         }
@@ -344,7 +345,7 @@ struct AnimeSearchView: View {
     @State private var searched = false
     @State private var errorText: String?
 
-    private let columns = [GridItem(.adaptive(minimum: 148), spacing: 12)]
+    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
     var body: some View {
         ZStack {
