@@ -274,7 +274,7 @@ struct AnimeSettingsView: View {
                                 Text("动漫共和国")
                                     .font(.system(size: 16, weight: .bold))
                                     .foregroundStyle(Color.primary)
-                                Text("版本 1.0.0 (1)")
+                                Text("版本 1.0.1 (2)")
                                     .font(.system(size: 12))
                                     .foregroundStyle(Color.primary.opacity(0.5))
                             }

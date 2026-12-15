@@ -67,9 +67,9 @@ struct AnimeRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(.easeOut(duration: 0.18)) { keyboardShown = false }
         }
+        .animeToast()
         .environmentObject(library)
         .environmentObject(toast)
-        .animeToast()
     }
 }
 
