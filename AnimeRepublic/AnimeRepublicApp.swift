@@ -26,7 +26,7 @@ struct AnimeRepublicApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AnimeRootView()
+            AnimeLaunchContainer()
                 .tint(AnimeColor.blue)
         }
     }

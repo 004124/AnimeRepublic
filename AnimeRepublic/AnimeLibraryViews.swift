@@ -387,18 +387,6 @@ struct AnimeSettingsView: View {
                         }
                         .animeCard(padding: 4, corner: 18)
 
-                        // 免责声明
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label("免责声明", systemImage: "exclamationmark.shield.fill")
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .foregroundStyle(AnimeColor.orange)
-                            Text("本应用为第三方开源客户端，所有影片信息、播放地址均由第三方接口（漫国动漫 / bkbfdm.cenmo.fun、播放服务 jxbfdm.cenmo.fun）提供，本应用不存储、不分发任何视频内容。影片版权归原作者及版权方所有，仅供个人学习与交流使用，请勿用于任何商业用途。")
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(Color.primary.opacity(0.55))
-                                .lineSpacing(3)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .animeCard(padding: 14, corner: 18)
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
@@ -451,18 +439,6 @@ struct AnimeSettingsView: View {
                 Spacer()
             }
 
-            Divider().overlay(Color.primary.opacity(0.08))
-
-            VStack(alignment: .leading, spacing: 5) {
-                Text("软件介绍")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(AnimeColor.blue)
-                Text("日漫 / 国漫 / 剧场版 / 美漫 / 特摄 / 少儿 / 动态漫 分类浏览；按类型、地区、年份、排序筛选；搜索（带搜索历史）；多线路与画质切换（4K / 1080P 等，H265 标注）；在线播放；自动连播下一集；倍速播放（0.5x – 2x）；收藏与播放历史（自动记忆进度、断点续播）；浅色 / 深色 / 跟随系统外观；语言与设置齐全。")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Color.primary.opacity(0.66))
-                    .lineSpacing(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animeCard(padding: 14, corner: 20)

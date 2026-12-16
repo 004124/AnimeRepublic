@@ -1,0 +1,273 @@
+import SwiftUI
+
+// MARK: - 开屏动画
+
+struct AnimeSplashView: View {
+    var onFinished: () -> Void
+
+    @State private var logoIn = false
+    @State private var titleIn = false
+    @State private var glowPulse = false
+    @State private var ringRotate = false
+    @State private var twinkle = false
+
+    private let stars: [(x: CGFloat, y: CGFloat, size: CGFloat, delay: Double)] = [
+        (0.14, 0.16, 5, 0.0), (0.82, 0.12, 7, 0.2), (0.24, 0.30, 4, 0.5),
+        (0.72, 0.27, 4, 0.1), (0.12, 0.44, 3, 0.7), (0.88, 0.40, 5, 0.3),
+        (0.30, 0.10, 3, 0.4), (0.66, 0.07, 4, 0.6), (0.08, 0.64, 4, 0.25),
+        (0.92, 0.58, 3, 0.45), (0.20, 0.74, 3, 0.15), (0.78, 0.72, 4, 0.55)
+    ]
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                // 背景：深蓝 → 紫渐变
+                LinearGradient(colors: [Color(red: 0.05, green: 0.08, blue: 0.22),
+                                        Color(red: 0.13, green: 0.10, blue: 0.36),
+                                        Color(red: 0.06, green: 0.14, blue: 0.30)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .ignoresSafeArea()
+
+                // 光晕
+                RadialGradient(colors: [AnimeColor.blue.opacity(0.55), .clear],
+                               center: .center, startRadius: 10, endRadius: geo.size.width * 0.9)
+                    .blur(radius: 30)
+                    .scaleEffect(glowPulse ? 1.15 : 0.92)
+                    .animation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true), value: glowPulse)
+                    .ignoresSafeArea()
+
+                // 星光
+                ForEach(Array(stars.enumerated()), id: \.offset) { index, star in
+                    Image(systemName: index % 2 == 0 ? "sparkle" : "star.fill")
+                        .font(.system(size: star.size, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .position(x: geo.size.width * star.x, y: geo.size.height * star.y)
+                        .opacity(twinkle ? 0.9 : 0.25)
+                        .scaleEffect(twinkle ? 1.0 : 0.6)
+                        .animation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true).delay(star.delay), value: twinkle)
+                }
+
+                VStack(spacing: 22) {
+                    Spacer()
+
+                    ZStack {
+                        // 旋转光环
+                        Circle()
+                            .trim(from: 0, to: 0.72)
+                            .stroke(
+                                AngularGradient(colors: [AnimeColor.blue, AnimeColor.purple, AnimeColor.pink, AnimeColor.blue],
+                                                center: .center),
+                                style: StrokeStyle(lineWidth: 3, lineCap: .round)
+                            )
+                            .frame(width: 158, height: 158)
+                            .rotationEffect(.degrees(ringRotate ? 360 : 0))
+                            .animation(.linear(duration: 5).repeatForever(autoreverses: false), value: ringRotate)
+
+                        // 图标
+                        Image("AppLogo")
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 124, height: 124)
+                            .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 30, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.25), lineWidth: 1)
+                            }
+                            .shadow(color: AnimeColor.blue.opacity(0.65), radius: 30, x: 0, y: 12)
+                            .scaleEffect(logoIn ? 1.0 : 0.45)
+                            .opacity(logoIn ? 1 : 0)
+                            .rotation3DEffect(.degrees(logoIn ? 0 : -35), axis: (x: 0, y: 1, z: 0))
+                    }
+
+                    VStack(spacing: 8) {
+                        Text("动漫共和国")
+                            .font(.system(size: 32, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .shadow(color: AnimeColor.blue.opacity(0.6), radius: 12, x: 0, y: 4)
+                        Text("海量动漫 · 高清在线观看")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.65))
+                            .tracking(1.5)
+                    }
+                    .offset(y: titleIn ? 0 : 24)
+                    .opacity(titleIn ? 1 : 0)
+
+                    Spacer()
+
+                    Text("Greasy")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.4))
+                        .padding(.bottom, 26)
+                        .opacity(titleIn ? 1 : 0)
+                }
+            }
+        }
+        .onAppear {
+            glowPulse = true
+            ringRotate = true
+            twinkle = true
+            withAnimation(.spring(response: 0.65, dampingFraction: 0.68).delay(0.1)) {
+                logoIn = true
+            }
+            withAnimation(.easeOut(duration: 0.55).delay(0.55)) {
+                titleIn = true
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.3) {
+                DispatchQueue.main.async { onFinished() }
+            }
+        }
+    }
+}
+
+// MARK: - 用户协议与隐私政策（启动门槛）
+
+struct AnimeLaunchContainer: View {
+    @AppStorage("anime.termsAgreed") private var agreed = false
+    @State private var showSplash = true
+
+    var body: some View {
+        ZStack {
+            if agreed {
+                AnimeRootView()
+                    .transition(.opacity)
+            } else {
+                AnimeTermsGateView(onAgree: {
+                    withAnimation(.easeInOut(duration: 0.35)) { agreed = true }
+                })
+                    .transition(.opacity)
+            }
+
+            if showSplash {
+                AnimeSplashView {
+                    withAnimation(.easeOut(duration: 0.45)) { showSplash = false }
+                }
+                .transition(.opacity)
+                .zIndex(10)
+            }
+        }
+    }
+}
+
+struct AnimeTermsGateView: View {
+    var onAgree: () -> Void
+
+    @State private var declined = false
+    @State private var checked = false
+    @State private var showContent = false
+
+    var body: some View {
+        ZStack {
+            AnimeBackground()
+            VStack(spacing: 0) {
+                // 顶部标题
+                VStack(spacing: 8) {
+                    Image("AppLogo")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .shadow(color: AnimeColor.blue.opacity(0.3), radius: 8, x: 0, y: 4)
+                    Text("用户协议与隐私政策")
+                        .font(.system(size: 21, weight: .bold))
+                        .foregroundStyle(Color.primary)
+                    Text("请仔细阅读以下条款，同意后方可进入动漫共和国")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color.primary.opacity(0.5))
+                }
+                .padding(.top, 26)
+                .padding(.bottom, 14)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        termsSection(title: "用户协议", items: [
+                            ("一、服务说明", "动漫共和国是一款第三方动漫聚合客户端，提供分类浏览、搜索、收藏、播放历史、在线播放等功能。本应用不存储、不制作、不分发任何视频内容，所有影片信息与播放地址均来自第三方公开接口，本应用仅作信息展示与播放工具。"),
+                            ("二、使用规范", "本应用仅供个人学习、研究与交流使用。你承诺不将本应用用于任何商业用途、批量抓取、传播违法或侵权内容，不进行任何破坏或干扰第三方服务的行为。因使用本应用产生的全部责任由使用者自行承担。"),
+                            ("三、知识产权", "应用内展示的动漫作品、海报、名称等版权归原作者及版权方所有。若你认为相关内容侵犯了你的合法权益，可通过「设置 → 开发者」联系，我们会尽快处理。"),
+                            ("四、服务变更与免责", "第三方接口可能随时变更、限流或停止服务，导致搜索、播放等功能中断，本应用不对此作任何承诺。本应用按「现状」提供，不对使用或无法使用造成的直接或间接损失负责。"),
+                            ("五、协议更新", "本协议可能随版本更新调整，更新后会在启动时重新提示；拒绝接受新条款可选择不同意并退出。")
+                        ])
+
+                        termsSection(title: "隐私政策", items: [
+                            ("一、我们收集什么", "本应用不收集、不上传你的姓名、手机号、邮箱、定位、通讯录等任何个人信息；不包含广告 SDK、统计 SDK，不进行行为追踪。"),
+                            ("二、仅保存在本机的数据", "收藏记录、播放历史（含观看进度）、搜索历史、外观设置与协议同意状态仅保存在你设备本机的应用沙盒（UserDefaults）中，卸载应用即全部清除，不会上传到任何服务器。"),
+                            ("三、网络访问说明", "浏览、搜索、播放及查看封面时，会向第三方接口（bkbfdm.cenmo.fun、jxbfdm.cenmo.fun）及视频 CDN 发送请求，请求中可能包含你输入的搜索关键词、影片编号、集数与播放令牌；赞赏页会加载第三方图片（ab.tizkornews.top）。除上述外不向任何服务器发送数据。"),
+                            ("四、权限说明", "本应用不申请相机、麦克风、定位、通讯录权限。相册写入权限仅在你点击「赞赏开发者」保存赞赏码时使用；打开其他应用（QQ）仅在你点击「开发者」时触发。"),
+                            ("五、数据安全与联系", "本机数据保存在应用沙盒内，由系统沙盒机制保护。若你对本政策有疑问，或需要投诉侵权内容，可通过「设置 → 开发者」联系我们。")
+                        ])
+
+                        Text("条款版本 v1.0 · 更新日期 2026-12-16")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.primary.opacity(0.35))
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.top, 2)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 20)
+                }
+                .opacity(showContent ? 1 : 0)
+                .onAppear {
+                    withAnimation(.easeOut(duration: 0.4).delay(2.2)) { showContent = true }
+                }
+
+                // 底部按钮区
+                VStack(spacing: 10) {
+                    Button {
+                        onAgree()
+                    } label: {
+                        Text("同意并进入")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 50)
+                            .background(AnimeColor.blue, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .shadow(color: AnimeColor.blue.opacity(0.35), radius: 10, x: 0, y: 5)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        declined = true
+                    } label: {
+                        Text("不同意")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Color.primary.opacity(0.5))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 40)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 18)
+                .background(.ultraThinMaterial)
+            }
+        }
+        .alert("需要同意协议才能进入", isPresented: $declined) {
+            Button("重新阅读", role: .cancel) {}
+        } message: {
+            Text("使用动漫共和国需要先阅读并同意《用户协议》和《隐私政策》。如果你不同意，请退出应用。")
+        }
+    }
+
+    private func termsSection(title: String, items: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(AnimeColor.blue)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.0)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.primary.opacity(0.85))
+                    Text(item.1)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color.primary.opacity(0.62))
+                        .lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .animeCard(padding: 14, corner: 18)
+    }
+}
