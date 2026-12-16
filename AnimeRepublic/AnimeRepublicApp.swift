@@ -1,7 +1,29 @@
 import SwiftUI
+import UIKit
+
+final class AnimeAppDelegate: NSObject, UIApplicationDelegate {
+    /// 全局方向锁：平时只竖屏，播放器里允许横竖屏
+    static var orientationLock: UIInterfaceOrientationMask = .portrait
+
+    func application(_ application: UIApplication,
+                     supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        AnimeAppDelegate.orientationLock
+    }
+}
+
+enum AnimeOrientation {
+    static func force(_ mask: UIInterfaceOrientationMask) {
+        AnimeAppDelegate.orientationLock = mask
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
+        scene.windows.forEach { $0.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
+    }
+}
 
 @main
 struct AnimeRepublicApp: App {
+    @UIApplicationDelegateAdaptor(AnimeAppDelegate.self) private var appDelegate
+
     var body: some Scene {
         WindowGroup {
             AnimeRootView()

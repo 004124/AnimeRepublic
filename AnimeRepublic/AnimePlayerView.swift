@@ -313,6 +313,7 @@ struct AnimePlayerView: View {
     @State private var scrubbing = false
     @State private var scrubValue: Double = 0
     @State private var showEpisodes = false
+    @State private var landscape = false
 
     init(request: PlayRequest) {
         self.request = request
@@ -375,6 +376,8 @@ struct AnimePlayerView: View {
         }
         .statusBarHidden(true)
         .onAppear {
+            // 播放器里允许横竖屏自由旋转
+            AnimeAppDelegate.orientationLock = .allButUpsideDown
             vm.onSaveProgress = { position, duration, index, completed in
                 library.upsertHistory(WatchRecord(animeId: request.animeId,
                                                   name: request.animeName,
@@ -391,6 +394,9 @@ struct AnimePlayerView: View {
         }
         .onDisappear {
             vm.stop()
+            // 退出播放器恢复竖屏
+            landscape = false
+            AnimeOrientation.force(.portrait)
         }
         .sheet(isPresented: $showEpisodes) {
             episodeSheet
@@ -403,7 +409,7 @@ struct AnimePlayerView: View {
         VStack(spacing: 0) {
             // 顶部
             LinearGradient(colors: [.black.opacity(0.75), .black.opacity(0.0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 118)
+.frame(height: 104)
                 .overlay(alignment: .top) {
                     HStack(spacing: 10) {
                         Button {
@@ -467,7 +473,7 @@ struct AnimePlayerView: View {
 
             // 底部
             LinearGradient(colors: [.black.opacity(0.0), .black.opacity(0.82)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 190)
+.frame(height: 168)
                 .overlay(alignment: .bottom) {
                     VStack(spacing: 12) {
                         progressSection
@@ -565,6 +571,19 @@ struct AnimePlayerView: View {
                     .frame(height: 34)
                     .background(.white.opacity(0.16), in: Capsule())
             }
+
+            Button {
+                landscape.toggle()
+                AnimeOrientation.force(landscape ? .landscapeRight : .portrait)
+                vm.bumpInteraction()
+            } label: {
+                Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 38, height: 34)
+                    .background(.white.opacity(0.16), in: Capsule())
+            }
+            .buttonStyle(.plain)
 
             Button {
                 showEpisodes = true
