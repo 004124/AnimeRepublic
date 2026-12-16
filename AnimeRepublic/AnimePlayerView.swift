@@ -2,6 +2,7 @@ import SwiftUI
 import AVFoundation
 import AVKit
 import UIKit
+import MediaPlayer
 
 struct PlayRequest: Identifiable, Hashable {
     let id = UUID()
@@ -315,22 +316,45 @@ struct AnimePlayerView: View {
     @State private var showEpisodes = false
     @State private var landscape = false
 
+    // 手势：左半屏上下=亮度，右半屏上下=音量，左右=进度
+    private enum DragKind { case none, seek, brightness, volume }
+    @State private var dragKind: DragKind = .none
+    @State private var dragStartTime: Double = 0
+    @State private var dragPreviewTime: Double = 0
+    @State private var dragStartValue: Double = 0
+    @State private var hudKind: DragKind = .none
+    @State private var hudValue: Double = 0
+    @State private var hudSeekTime: Double = 0
+    @State private var hudVisible = false
+
     init(request: PlayRequest) {
         self.request = request
         _vm = StateObject(wrappedValue: AnimePlayerViewModel(request: request))
     }
 
     var body: some View {
+        GeometryReader { geo in
+            playerBody(size: geo.size)
+        }
+    }
+
+    @ViewBuilder
+    private func playerBody(size: CGSize) -> some View {
         ZStack {
             Color.black.ignoresSafeArea()
             AnimePlayerSurface(player: vm.player)
                 .ignoresSafeArea()
 
-            // 点击切控制条
+            // 点击切控制条；滑动调亮度/音量/进度
             Color.clear
                 .contentShape(Rectangle())
                 .ignoresSafeArea()
                 .onTapGesture { vm.toggleControls() }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 14, coordinateSpace: .local)
+                        .onChanged { value in handleDragChanged(value, size: size) }
+                        .onEnded { _ in handleDragEnded() }
+                )
 
             if vm.isLoading {
                 VStack(spacing: 10) {
@@ -370,14 +394,21 @@ struct AnimePlayerView: View {
                 .padding(.horizontal, 44)
             }
 
+            if hudVisible {
+                gestureHUD
+                    .transition(.opacity)
+            }
+
             controlsOverlay
                 .opacity(vm.controlsVisible || showEpisodes ? 1 : 0)
                 .animation(.easeInOut(duration: 0.2), value: vm.controlsVisible)
         }
+        .animation(.easeOut(duration: 0.15), value: hudVisible)
         .statusBarHidden(true)
         .onAppear {
             // 播放器里允许横竖屏自由旋转
             AnimeAppDelegate.orientationLock = .allButUpsideDown
+            AnimeSystemVolume.shared.attach()
             vm.onSaveProgress = { position, duration, index, completed in
                 library.upsertHistory(WatchRecord(animeId: request.animeId,
                                                   name: request.animeName,
@@ -573,19 +604,6 @@ struct AnimePlayerView: View {
             }
 
             Button {
-                landscape.toggle()
-                AnimeOrientation.force(landscape ? .landscapeRight : .portrait)
-                vm.bumpInteraction()
-            } label: {
-                Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 38, height: 34)
-                    .background(.white.opacity(0.16), in: Capsule())
-            }
-            .buttonStyle(.plain)
-
-            Button {
                 showEpisodes = true
                 vm.bumpInteraction()
             } label: {
@@ -594,6 +612,19 @@ struct AnimePlayerView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .frame(height: 34)
+                    .background(.white.opacity(0.16), in: Capsule())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                landscape.toggle()
+                AnimeOrientation.force(landscape ? .landscapeRight : .portrait)
+                vm.bumpInteraction()
+            } label: {
+                Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 38, height: 34)
                     .background(.white.opacity(0.16), in: Capsule())
             }
             .buttonStyle(.plain)
@@ -668,6 +699,141 @@ struct AnimePlayerView: View {
         if value == 1.25 { return "1.25x" }
         if value == 1.5 { return "1.5x" }
         return "\(String(format: "%.1f", value))x"
+    }
+}
+
+extension AnimePlayerView {
+    private var gestureHUD: some View {
+        VStack(spacing: 7) {
+            Image(systemName: hudIcon)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(.white)
+            if hudKind == .seek {
+                Text("\(timeText(hudSeekTime)) / \(timeText(vm.duration))")
+                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.white)
+            } else {
+                Text(hudKind == .brightness ? "亮度" : "音量")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.7))
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.25)).frame(width: 110, height: 4)
+                    Capsule().fill(Color.white).frame(width: max(4, 110 * hudValue), height: 4)
+                }
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+        }
+        .allowsHitTesting(false)
+    }
+
+    private var hudIcon: String {
+        switch hudKind {
+        case .seek: return "clock.arrow.circlepath"
+        case .brightness: return "sun.max.fill"
+        case .volume: return "speaker.wave.2.fill"
+        default: return "circle"
+        }
+    }
+
+    private func handleDragChanged(_ value: DragGesture.Value, size: CGSize) {
+        if dragKind == .none {
+            let dx = abs(value.translation.width)
+            let dy = abs(value.translation.height)
+            if dx > dy {
+                dragKind = .seek
+                dragStartTime = vm.currentTime
+                dragPreviewTime = vm.currentTime
+                hudSeekTime = vm.currentTime
+                hudValue = vm.duration > 0 ? vm.currentTime / vm.duration : 0
+            } else if value.startLocation.x < size.width / 2 {
+                dragKind = .brightness
+                dragStartValue = Double(UIScreen.main.brightness)
+                hudValue = dragStartValue
+            } else {
+                dragKind = .volume
+                AnimeSystemVolume.shared.attach()
+                dragStartValue = Double(AnimeSystemVolume.shared.volume)
+                hudValue = dragStartValue
+            }
+            hudKind = dragKind
+            hudVisible = true
+            vm.bumpInteraction()
+        }
+
+        switch dragKind {
+        case .seek:
+            let span = min(max(vm.duration * 0.3, 60), 300)
+            let delta = Double(value.translation.width / max(size.width, 1)) * span
+            dragPreviewTime = min(max(dragStartTime + delta, 0), max(vm.duration, 0))
+            hudSeekTime = dragPreviewTime
+            hudValue = vm.duration > 0 ? dragPreviewTime / vm.duration : 0
+            vm.currentTime = dragPreviewTime
+        case .brightness:
+            let delta = Double(-value.translation.height / max(size.height, 1)) * 1.0
+            let v = min(max(dragStartValue + delta, 0), 1)
+            UIScreen.main.brightness = CGFloat(v)
+            hudValue = v
+            hudVisible = true
+        case .volume:
+            let delta = Double(-value.translation.height / max(size.height, 1)) * 1.0
+            let v = min(max(dragStartValue + delta, 0), 1)
+            AnimeSystemVolume.shared.set(Float(v))
+            hudValue = v
+            hudVisible = true
+        case .none:
+            break
+        }
+    }
+
+    private func handleDragEnded() {
+        if dragKind == .seek {
+            vm.seek(to: dragPreviewTime)
+        }
+        dragKind = .none
+        vm.bumpInteraction()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+            if self.dragKind == .none {
+                withAnimation(.easeOut(duration: 0.2)) { hudVisible = false }
+            }
+        }
+    }
+}
+
+// MARK: - 系统音量控制（隐藏 MPVolumeView）
+
+final class AnimeSystemVolume {
+    static let shared = AnimeSystemVolume()
+
+    private let volumeView = MPVolumeView(frame: CGRect(x: -3000, y: -3000, width: 10, height: 10))
+
+    private var slider: UISlider? {
+        volumeView.subviews.compactMap { $0 as? UISlider }.first
+    }
+
+    func attach() {
+        guard volumeView.superview == nil else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.volumeView.superview == nil else { return }
+            if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
+               let window = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first {
+                window.addSubview(self.volumeView)
+            }
+        }
+    }
+
+    var volume: Float {
+        AVAudioSession.sharedInstance().outputVolume
+    }
+
+    func set(_ value: Float) {
+        attach()
+        slider?.setValue(min(max(value, 0), 1), animated: false)
     }
 }
 
