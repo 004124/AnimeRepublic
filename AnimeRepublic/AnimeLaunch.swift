@@ -8,7 +8,6 @@ struct AnimeSplashView: View {
     @State private var logoIn = false
     @State private var titleIn = false
     @State private var glowPulse = false
-    @State private var ringRotate = false
     @State private var twinkle = false
 
     private let stars: [(x: CGFloat, y: CGFloat, size: CGFloat, delay: Double)] = [
@@ -51,18 +50,6 @@ struct AnimeSplashView: View {
                     Spacer()
 
                     ZStack {
-                        // 旋转光环
-                        Circle()
-                            .trim(from: 0, to: 0.72)
-                            .stroke(
-                                AngularGradient(colors: [AnimeColor.blue, AnimeColor.purple, AnimeColor.pink, AnimeColor.blue],
-                                                center: .center),
-                                style: StrokeStyle(lineWidth: 3, lineCap: .round)
-                            )
-                            .frame(width: 158, height: 158)
-                            .rotationEffect(.degrees(ringRotate ? 360 : 0))
-                            .animation(.linear(duration: 5).repeatForever(autoreverses: false), value: ringRotate)
-
                         // 图标
                         Image("AppLogo")
                             .resizable()
@@ -104,7 +91,6 @@ struct AnimeSplashView: View {
         }
         .onAppear {
             glowPulse = true
-            ringRotate = true
             twinkle = true
             withAnimation(.spring(response: 0.65, dampingFraction: 0.68).delay(0.1)) {
                 logoIn = true
