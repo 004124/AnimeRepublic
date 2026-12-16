@@ -955,7 +955,7 @@ extension AnimePlayerView {
         Image("GreasyTVLogo")
             .resizable()
             .scaledToFit()
-            .frame(height: 42)
+            .frame(height: 52)
             .opacity(0.98)
             .shadow(color: Color.black.opacity(0.55), radius: 4, x: 0, y: 1.5)
             .allowsHitTesting(false)
