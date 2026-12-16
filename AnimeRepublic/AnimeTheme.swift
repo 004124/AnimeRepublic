@@ -210,3 +210,34 @@ struct AnimeToastModifier: ViewModifier {
 extension View {
     func animeToast() -> some View { modifier(AnimeToastModifier()) }
 }
+
+/// 高斯模糊半透明玻璃卡片（详情页用：透出海报模糊背景）
+struct AnimeGlassCardModifier: ViewModifier {
+    var padding: CGFloat = 14
+    var corner: CGFloat = 18
+    func body(content: Content) -> some View {
+        content
+            .padding(padding)
+            .background {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: corner, style: .continuous)
+                            .fill(Color.white.opacity(0.08))
+                    }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.5), Color.white.opacity(0.08)],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing),
+                                  lineWidth: 0.8)
+            }
+            .shadow(color: Color.black.opacity(0.12), radius: 14, x: 0, y: 6)
+    }
+}
+
+extension View {
+    func animeGlassCard(padding: CGFloat = 14, corner: CGFloat = 18) -> some View {
+        modifier(AnimeGlassCardModifier(padding: padding, corner: corner))
+    }
+}

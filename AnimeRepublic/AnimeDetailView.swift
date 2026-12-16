@@ -88,7 +88,7 @@ struct AnimeDetailView: View {
                     .frame(width: geo.size.width, height: geo.size.height)
                     .clipped()
                     .blur(radius: 46)
-                    .overlay(Color(uiColor: .systemBackground).opacity(0.62))
+                    .overlay(Color(uiColor: .systemBackground).opacity(0.52))
                     .overlay(
                         LinearGradient(colors: [Color(uiColor: .systemBackground).opacity(0.35), Color(uiColor: .systemBackground).opacity(0.92)],
                                        startPoint: .top, endPoint: .bottom)
@@ -143,7 +143,7 @@ struct AnimeDetailView: View {
             }
             Spacer(minLength: 0)
         }
-        .animeCard(padding: 12, corner: 20)
+        .animeGlassCard(padding: 12, corner: 20)
     }
 
     private func actionRow(_ d: AnimeDetail) -> some View {
@@ -161,8 +161,13 @@ struct AnimeDetailView: View {
                 .foregroundStyle(isFav ? AnimeColor.pink : Color.primary.opacity(0.75))
                 .padding(.horizontal, 16)
                 .frame(height: 44)
-                .background((isFav ? AnimeColor.pink.opacity(0.12) : Color.primary.opacity(0.07)),
-                            in: Capsule())
+                .background {
+                if isFav {
+                    Capsule().fill(AnimeColor.pink.opacity(0.18))
+                } else {
+                    Capsule().fill(.ultraThinMaterial)
+                }
+            }
             }
             .buttonStyle(.plain)
 
@@ -216,13 +221,19 @@ struct AnimeDetailView: View {
                             } label: {
                                 Text(source.name)
                                     .font(.system(size: 12.5, weight: active ? .semibold : .medium))
-                                    .foregroundStyle(active ? .white : Color.primary.opacity(0.7))
+                                    .foregroundStyle(active ? .white : Color.primary.opacity(0.78))
                                     .lineLimit(1)
                                     .padding(.horizontal, 13)
                                     .padding(.vertical, 8)
-                                    .background(active ? AnimeColor.blue : Color.primary.opacity(0.06), in: Capsule())
+                                    .background {
+                                        if active {
+                                            Capsule().fill(AnimeColor.blue)
+                                        } else {
+                                            Capsule().fill(.ultraThinMaterial)
+                                        }
+                                    }
                                     .overlay {
-                                        Capsule().strokeBorder(active ? Color.clear : Color.primary.opacity(0.08), lineWidth: 1)
+                                        Capsule().strokeBorder(active ? Color.clear : Color.white.opacity(0.28), lineWidth: 0.8)
                                     }
                             }
                             .buttonStyle(.plain)
@@ -265,7 +276,7 @@ struct AnimeDetailView: View {
                     .foregroundStyle(Color.primary.opacity(0.4))
             }
         }
-        .animeCard(padding: 12, corner: 18)
+        .animeGlassCard(padding: 12, corner: 18)
     }
 
     private func episodeButton(_ ep: String, index: Int, source: AnimeSource) -> some View {
@@ -294,11 +305,16 @@ struct AnimeDetailView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 40)
-            .background(watched ? AnimeColor.blue : Color.primary.opacity(0.055),
-                        in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .background {
+                if watched {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous).fill(AnimeColor.blue)
+                } else {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.ultraThinMaterial)
+                }
+            }
             .overlay {
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(watched ? Color.clear : Color.primary.opacity(0.07), lineWidth: 1)
+                    .strokeBorder(watched ? Color.clear : Color.white.opacity(0.25), lineWidth: 0.8)
             }
         }
         .buttonStyle(.plain)
@@ -329,7 +345,7 @@ struct AnimeDetailView: View {
                 .lineLimit(expanded ? nil : 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .animeCard(padding: 12, corner: 18)
+        .animeGlassCard(padding: 12, corner: 18)
     }
 
     // MARK: 逻辑
