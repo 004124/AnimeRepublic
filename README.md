@@ -2,7 +2,7 @@
 
 一款用 **SwiftUI** 写的 iOS 动漫 App：分类浏览、搜索、多线路画质、在线播放、收藏、播放历史（断点续播）。
 
-- 当前版本：**v1.0.16 (17)**
+- 当前版本：**v1.0.17 (18)**
 - 最低系统：iOS 16.0
 - Bundle ID：`com.dsh.anime`
 - 接口来源：由 [`Comic City.py`](#接口) 移植为 Swift 原生实现（漫国动漫 / AnimeGHG，TVBox 源）
