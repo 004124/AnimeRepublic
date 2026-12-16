@@ -43,6 +43,7 @@ final class AnimePlayerViewModel: ObservableObject {
     init(request: PlayRequest) {
         self.request = request
         self.currentIndex = request.startIndex
+        player.allowsExternalPlayback = true
         prepareAudioSession()
         addTimeObserver()
         hideTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
@@ -313,8 +314,9 @@ struct AnimePlayerView: View {
 
     @State private var scrubbing = false
     @State private var scrubValue: Double = 0
-    @State private var showEpisodes = false
     @State private var landscape = false
+    @State private var locked = false
+    @State private var showUnlockHint = false
 
     // 手势：左半屏上下=亮度，右半屏上下=音量，左右=进度
     private enum DragKind { case none, seek, brightness, volume }
@@ -349,11 +351,23 @@ struct AnimePlayerView: View {
             Color.clear
                 .contentShape(Rectangle())
                 .ignoresSafeArea()
-                .onTapGesture { vm.toggleControls() }
+                .onTapGesture {
+                    if locked {
+                        withAnimation(.easeOut(duration: 0.18)) { showUnlockHint.toggle() }
+                    } else {
+                        vm.toggleControls()
+                    }
+                }
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 14, coordinateSpace: .local)
-                        .onChanged { value in handleDragChanged(value, size: size) }
-                        .onEnded { _ in handleDragEnded() }
+                        .onChanged { value in
+                            guard !locked else { return }
+                            handleDragChanged(value, size: size)
+                        }
+                        .onEnded { _ in
+                            guard !locked else { return }
+                            handleDragEnded()
+                        }
                 )
 
             if vm.isLoading {
@@ -399,9 +413,31 @@ struct AnimePlayerView: View {
                     .transition(.opacity)
             }
 
+            if locked && showUnlockHint {
+                Button {
+                    locked = false
+                    showUnlockHint = false
+                    vm.bumpInteraction()
+                } label: {
+                    Image(systemName: "lock.open.fill")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 56, height: 56)
+                        .background(.black.opacity(0.35), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .transition(.opacity.combined(with: .scale))
+            }
+
             controlsOverlay
-                .opacity(vm.controlsVisible || showEpisodes ? 1 : 0)
+                .opacity((vm.controlsVisible && !locked) ? 1 : 0)
                 .animation(.easeInOut(duration: 0.2), value: vm.controlsVisible)
+                .allowsHitTesting(!locked && vm.controlsVisible)
+        }
+        .overlay(alignment: .topTrailing) {
+            playerWatermark
+                .padding(.top, 10)
+                .padding(.trailing, 14)
         }
         .animation(.easeOut(duration: 0.15), value: hudVisible)
         .statusBarHidden(true)
@@ -429,9 +465,6 @@ struct AnimePlayerView: View {
             landscape = false
             AnimeOrientation.force(.portrait)
         }
-        .sheet(isPresented: $showEpisodes) {
-            episodeSheet
-        }
     }
 
     // MARK: 控制层
@@ -448,10 +481,9 @@ struct AnimePlayerView: View {
                             dismiss()
                         } label: {
                             Image(systemName: "chevron.down")
-                                .font(.system(size: 17, weight: .semibold))
+                                .font(.system(size: 18, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .frame(width: 38, height: 38)
-                                .background(.black.opacity(0.28), in: Circle())
                         }
                         .buttonStyle(.plain)
 
@@ -460,22 +492,13 @@ struct AnimePlayerView: View {
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
-                            Text(vm.episodeTitle)
+                            Text(request.source.quality.isEmpty ? vm.episodeTitle : vm.episodeTitle + " · " + request.source.quality)
                                 .font(.system(size: 12))
                                 .foregroundStyle(.white.opacity(0.65))
                                 .lineLimit(1)
                         }
 
                         Spacer(minLength: 0)
-
-                        if !request.source.quality.isEmpty {
-                            Text(request.source.quality)
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(AnimeColor.blue.opacity(0.85), in: Capsule())
-                        }
                     }
                     .padding(.horizontal, 14)
                     .padding(.top, 8)
@@ -490,11 +513,10 @@ struct AnimePlayerView: View {
                     vm.bumpInteraction()
                 } label: {
                     Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 34, weight: .semibold))
+                        .font(.system(size: 38, weight: .semibold))
                         .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.55), radius: 8, x: 0, y: 3)
                         .frame(width: 78, height: 78)
-                        .background(.black.opacity(0.45), in: Circle())
-                        .overlay(Circle().strokeBorder(.white.opacity(0.22), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .transition(.scale.combined(with: .opacity))
@@ -603,11 +625,16 @@ struct AnimePlayerView: View {
                     .background(.white.opacity(0.16), in: Capsule())
             }
 
+            AnimeAirPlayButton()
+                .frame(width: 38, height: 34)
+                .background(.white.opacity(0.16), in: Capsule())
+
             Button {
-                showEpisodes = true
+                locked = true
+                showUnlockHint = false
                 vm.bumpInteraction()
             } label: {
-                Image(systemName: "list.bullet")
+                Image(systemName: "lock.fill")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 38, height: 34)
@@ -627,58 +654,6 @@ struct AnimePlayerView: View {
                     .background(.white.opacity(0.16), in: Capsule())
             }
             .buttonStyle(.plain)
-        }
-    }
-
-    // MARK: 选集面板
-
-    private var episodeSheet: some View {
-        ZStack {
-            AnimeBackground()
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("选集")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(Color.primary)
-                        Text("\(request.source.name) · \(request.source.episodes.count) 集")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Color.primary.opacity(0.5))
-                    }
-                    Spacer()
-                    Button("关闭") { showEpisodes = false }
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(AnimeColor.blue)
-                        .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 18)
-                .padding(.top, 16)
-
-                ScrollView(showsIndicators: false) {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 8)], spacing: 8) {
-                        ForEach(Array(request.source.episodes.enumerated()), id: \.offset) { index, ep in
-                            let active = index == vm.currentIndex
-                            Button {
-                                vm.playEpisode(at: index)
-                                showEpisodes = false
-                            } label: {
-                                Text(ep)
-                                    .font(.system(size: 12, weight: active ? .bold : .medium))
-                                    .foregroundStyle(active ? .white : Color.primary.opacity(0.82))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 40)
-                                    .background(active ? AnimeColor.blue : Color.primary.opacity(0.06),
-                                                in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, 24)
-                }
-            }
         }
     }
 
@@ -833,6 +808,39 @@ final class AnimeSystemVolume {
     func set(_ value: Float) {
         attach()
         slider?.setValue(min(max(value, 0), 1), animated: false)
+    }
+}
+
+extension AnimePlayerView {
+    /// 右上角 Greasy TV 水印（爱奇艺风格：绿色播放标识 + 白色粗体字，始终显示）
+    private var playerWatermark: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "play.tv.fill")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(Color(red: 0.10, green: 0.80, blue: 0.42))
+            Text("Greasy TV")
+                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white.opacity(0.9))
+        }
+        .shadow(color: Color.black.opacity(0.55), radius: 3, x: 0, y: 1)
+        .allowsHitTesting(false)
+    }
+}
+
+/// AirPlay 投屏按钮（系统 AVRoutePickerView，点开选择 Apple TV / AirPlay 设备）
+struct AnimeAirPlayButton: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let view = AVRoutePickerView()
+        view.tintColor = .white
+        view.activeTintColor = .white
+        view.backgroundColor = .clear
+        view.prioritizesVideoDevices = true
+        return view
+    }
+
+    func updateUIView(_ uiView: AVRoutePickerView, context: Context) {
+        uiView.tintColor = .white
+        uiView.activeTintColor = .white
     }
 }
 
