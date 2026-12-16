@@ -943,15 +943,15 @@ final class AnimeSystemVolume {
 extension AnimePlayerView {
     /// 右上角 Greasy TV 水印（爱奇艺风格：绿色播放标识 + 白色粗体字，始终显示）
     private var playerWatermark: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 6) {
             Image(systemName: "play.tv.fill")
-                .font(.system(size: 11, weight: .bold))
+                .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(Color(red: 0.10, green: 0.80, blue: 0.42))
             Text("Greasy TV")
-                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white.opacity(0.9))
+                .font(.system(size: 21, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white.opacity(0.92))
         }
-        .shadow(color: Color.black.opacity(0.55), radius: 3, x: 0, y: 1)
+        .shadow(color: Color.black.opacity(0.6), radius: 4, x: 0, y: 1.5)
         .allowsHitTesting(false)
     }
 }
