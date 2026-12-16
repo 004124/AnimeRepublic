@@ -287,18 +287,22 @@ final class AnimePlayerUIView: UIView {
 
 struct AnimePlayerSurface: UIViewRepresentable {
     let player: AVPlayer
+    var gravity: AVLayerVideoGravity = .resizeAspect
 
     func makeUIView(context: Context) -> AnimePlayerUIView {
         let view = AnimePlayerUIView()
         view.backgroundColor = .black
         view.playerLayer.player = player
-        view.playerLayer.videoGravity = .resizeAspect
+        view.playerLayer.videoGravity = gravity
         return view
     }
 
     func updateUIView(_ uiView: AnimePlayerUIView, context: Context) {
         if uiView.playerLayer.player !== player {
             uiView.playerLayer.player = player
+        }
+        if uiView.playerLayer.videoGravity != gravity {
+            uiView.playerLayer.videoGravity = gravity
         }
     }
 }
@@ -317,6 +321,8 @@ struct AnimePlayerView: View {
     @State private var landscape = false
     @State private var locked = false
     @State private var showUnlockHint = false
+    @State private var showEpisodes = false
+    @State private var aspectMode = 0
 
     // 手势：左半屏上下=亮度，右半屏上下=音量，左右=进度
     private enum DragKind { case none, seek, brightness, volume }
@@ -344,8 +350,7 @@ struct AnimePlayerView: View {
     private func playerBody(size: CGSize) -> some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            AnimePlayerSurface(player: vm.player)
-                .ignoresSafeArea()
+            playerSurface(size: size)
 
             // 点击切控制条；滑动调亮度/音量/进度
             Color.clear
@@ -413,22 +418,6 @@ struct AnimePlayerView: View {
                     .transition(.opacity)
             }
 
-            if locked && showUnlockHint {
-                Button {
-                    locked = false
-                    showUnlockHint = false
-                    vm.bumpInteraction()
-                } label: {
-                    Image(systemName: "lock.open.fill")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 56, height: 56)
-                        .background(.black.opacity(0.35), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .transition(.opacity.combined(with: .scale))
-            }
-
             controlsOverlay
                 .opacity((vm.controlsVisible && !locked) ? 1 : 0)
                 .animation(.easeInOut(duration: 0.2), value: vm.controlsVisible)
@@ -437,6 +426,10 @@ struct AnimePlayerView: View {
         .overlay(alignment: .topTrailing) {
             playerWatermark
                 .padding(.top, 10)
+                .padding(.trailing, 14)
+        }
+        .overlay(alignment: .trailing) {
+            lockEdgeControl
                 .padding(.trailing, 14)
         }
         .animation(.easeOut(duration: 0.15), value: hudVisible)
@@ -465,48 +458,48 @@ struct AnimePlayerView: View {
             landscape = false
             AnimeOrientation.force(.portrait)
         }
+        .sheet(isPresented: $showEpisodes) {
+            episodeSheet
+        }
     }
 
     // MARK: 控制层
 
     private var controlsOverlay: some View {
         VStack(spacing: 0) {
-            // 顶部
-            LinearGradient(colors: [.black.opacity(0.75), .black.opacity(0.0)], startPoint: .top, endPoint: .bottom)
-.frame(height: 104)
-                .overlay(alignment: .top) {
-                    HStack(spacing: 10) {
-                        Button {
-                            vm.stop()
-                            dismiss()
-                        } label: {
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 38, height: 38)
-                        }
-                        .buttonStyle(.plain)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(request.animeName)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                            Text(request.source.quality.isEmpty ? vm.episodeTitle : vm.episodeTitle + " · " + request.source.quality)
-                                .font(.system(size: 12))
-                                .foregroundStyle(.white.opacity(0.65))
-                                .lineLimit(1)
-                        }
-
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.top, 8)
+            HStack(spacing: 10) {
+                Button {
+                    vm.stop()
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.6), radius: 4, x: 0, y: 1)
+                        .frame(width: 38, height: 38)
                 }
+                .buttonStyle(.plain)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(request.animeName)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.6), radius: 4, x: 0, y: 1)
+                        .lineLimit(1)
+                    Text(request.source.quality.isEmpty ? vm.episodeTitle : vm.episodeTitle + " · " + request.source.quality)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .shadow(color: .black.opacity(0.6), radius: 4, x: 0, y: 1)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 8)
 
             Spacer()
 
-            // 中间播放键（控制条显示时才出现）
             if vm.controlsVisible && !vm.isLoading && vm.errorText == nil {
                 Button {
                     vm.togglePlay()
@@ -515,7 +508,7 @@ struct AnimePlayerView: View {
                     Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 38, weight: .semibold))
                         .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.55), radius: 8, x: 0, y: 3)
+                        .shadow(color: .black.opacity(0.6), radius: 8, x: 0, y: 3)
                         .frame(width: 78, height: 78)
                 }
                 .buttonStyle(.plain)
@@ -524,17 +517,12 @@ struct AnimePlayerView: View {
 
             Spacer()
 
-            // 底部
-            LinearGradient(colors: [.black.opacity(0.0), .black.opacity(0.82)], startPoint: .top, endPoint: .bottom)
-.frame(height: 168)
-                .overlay(alignment: .bottom) {
-                    VStack(spacing: 12) {
-                        progressSection
-                        bottomButtons
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, 18)
-                }
+            VStack(spacing: 12) {
+                progressSection
+                bottomButtons
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 18)
         }
     }
 
@@ -565,15 +553,16 @@ struct AnimePlayerView: View {
     }
 
     private var bottomButtons: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: 6) {
             Button {
                 vm.previousEpisode()
                 vm.bumpInteraction()
             } label: {
                 Image(systemName: "backward.end.fill")
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(vm.hasPrevious ? .white : .white.opacity(0.3))
-                    .frame(width: 46, height: 40)
+                    .shadow(color: .black.opacity(0.55), radius: 4, x: 0, y: 1)
+                    .frame(width: 40, height: 40)
             }
             .buttonStyle(.plain)
             .disabled(!vm.hasPrevious)
@@ -583,9 +572,10 @@ struct AnimePlayerView: View {
                 vm.bumpInteraction()
             } label: {
                 Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.system(size: 21, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 52, height: 40)
+                    .shadow(color: .black.opacity(0.55), radius: 4, x: 0, y: 1)
+                    .frame(width: 42, height: 40)
             }
             .buttonStyle(.plain)
 
@@ -594,9 +584,10 @@ struct AnimePlayerView: View {
                 vm.bumpInteraction()
             } label: {
                 Image(systemName: "forward.end.fill")
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(vm.hasNext ? .white : .white.opacity(0.3))
-                    .frame(width: 46, height: 40)
+                    .shadow(color: .black.opacity(0.55), radius: 4, x: 0, y: 1)
+                    .frame(width: 40, height: 40)
             }
             .buttonStyle(.plain)
             .disabled(!vm.hasNext)
@@ -618,29 +609,50 @@ struct AnimePlayerView: View {
                 }
             } label: {
                 Text(speedText(vm.speed))
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .frame(height: 34)
+                    .padding(.horizontal, 8)
+                    .frame(height: 32)
                     .background(.white.opacity(0.16), in: Capsule())
             }
 
-            AnimeAirPlayButton()
-                .frame(width: 38, height: 34)
-                .background(.white.opacity(0.16), in: Capsule())
+            Menu {
+                ForEach(0..<4, id: \.self) { idx in
+                    Button {
+                        aspectMode = idx
+                        vm.bumpInteraction()
+                    } label: {
+                        if aspectMode == idx {
+                            Label(aspectLabel(idx), systemImage: "checkmark")
+                        } else {
+                            Text(aspectLabel(idx))
+                        }
+                    }
+                }
+            } label: {
+                Text(aspectLabel(aspectMode))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .frame(height: 32)
+                    .background(.white.opacity(0.16), in: Capsule())
+            }
 
             Button {
-                locked = true
-                showUnlockHint = false
+                showEpisodes = true
                 vm.bumpInteraction()
             } label: {
-                Image(systemName: "lock.fill")
+                Image(systemName: "list.bullet")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 38, height: 34)
+                    .frame(width: 36, height: 32)
                     .background(.white.opacity(0.16), in: Capsule())
             }
             .buttonStyle(.plain)
+
+            AnimeAirPlayButton()
+                .frame(width: 36, height: 32)
+                .background(.white.opacity(0.16), in: Capsule())
 
             Button {
                 landscape.toggle()
@@ -650,10 +662,127 @@ struct AnimePlayerView: View {
                 Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 38, height: 34)
+                    .frame(width: 36, height: 32)
                     .background(.white.opacity(0.16), in: Capsule())
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: 选集面板
+
+    private var episodeSheet: some View {
+        ZStack {
+            AnimeBackground()
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("选集")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(Color.primary)
+                        Text(request.source.name + " · " + "\(request.source.episodes.count)" + " 集")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.primary.opacity(0.5))
+                    }
+                    Spacer()
+                    Button("关闭") { showEpisodes = false }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(AnimeColor.blue)
+                        .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 16)
+
+                ScrollView(showsIndicators: false) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 8)], spacing: 8) {
+                        ForEach(Array(request.source.episodes.enumerated()), id: \.offset) { index, ep in
+                            let active = index == vm.currentIndex
+                            Button {
+                                vm.playEpisode(at: index)
+                                showEpisodes = false
+                            } label: {
+                                Text(ep)
+                                    .font(.system(size: 12, weight: active ? .bold : .medium))
+                                    .foregroundStyle(active ? .white : Color.primary.opacity(0.82))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 40)
+                                    .background(active ? AnimeColor.blue : Color.primary.opacity(0.06),
+                                                in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 24)
+                }
+            }
+        }
+    }
+
+    // MARK: 比例 / 画面
+
+    private func aspectLabel(_ mode: Int) -> String {
+        switch mode {
+        case 1: return "填充"
+        case 2: return "16:9"
+        case 3: return "4:3"
+        default: return "适应"
+        }
+    }
+
+    @ViewBuilder
+    private func playerSurface(size: CGSize) -> some View {
+        if aspectMode == 2 || aspectMode == 3 {
+            let ratio: CGFloat = aspectMode == 2 ? 16.0 / 9.0 : 4.0 / 3.0
+            let w = min(size.width, size.height * ratio)
+            let h = w / ratio
+            AnimePlayerSurface(player: vm.player, gravity: .resize)
+                .frame(width: w, height: h)
+                .clipShape(RoundedRectangle(cornerRadius: 2))
+        } else {
+            AnimePlayerSurface(player: vm.player, gravity: aspectMode == 1 ? .resizeAspectFill : .resizeAspect)
+                .ignoresSafeArea()
+        }
+    }
+
+    // MARK: 右侧中间锁屏按钮
+
+    @ViewBuilder
+    private var lockEdgeControl: some View {
+        if locked {
+            if showUnlockHint {
+                Button {
+                    locked = false
+                    showUnlockHint = false
+                    vm.bumpInteraction()
+                } label: {
+                    Image(systemName: "lock.open.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 46, height: 46)
+                        .background(.black.opacity(0.32), in: Circle())
+                        .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.8))
+                }
+                .buttonStyle(.plain)
+                .transition(.opacity)
+            }
+        } else if vm.controlsVisible {
+            Button {
+                locked = true
+                showUnlockHint = false
+                vm.bumpInteraction()
+            } label: {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(.black.opacity(0.30), in: Circle())
+                    .overlay(Circle().strokeBorder(.white.opacity(0.16), lineWidth: 0.8))
+            }
+            .buttonStyle(.plain)
+            .transition(.opacity)
         }
     }
 
