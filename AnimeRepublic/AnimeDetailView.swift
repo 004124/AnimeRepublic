@@ -6,7 +6,6 @@ struct AnimeDetailView: View {
 
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
-    @Environment(\.dismiss) private var dismiss
 
     @State private var detail: AnimeDetail?
     @State private var sources: [AnimeSource] = []
@@ -69,34 +68,6 @@ struct AnimeDetailView: View {
         }
         .navigationTitle(detail?.name ?? item.name)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color.primary)
-                        .frame(width: 36, height: 36)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .overlay {
-                            Circle().strokeBorder(
-                                LinearGradient(colors: [Color.white.opacity(0.75), Color.white.opacity(0.12)],
-                                               startPoint: .topLeading, endPoint: .bottomTrailing),
-                                lineWidth: 0.9)
-                        }
-                        .overlay(alignment: .top) {
-                            Circle()
-                                .strokeBorder(Color.white.opacity(0.5), lineWidth: 0.5)
-                                .blur(radius: 0.6)
-                                .padding(1)
-                        }
-                        .shadow(color: Color.black.opacity(0.18), radius: 8, x: 0, y: 4)
-                }
-                .buttonStyle(.plain)
-            }
-        }
         .fullScreenCover(item: $playRequest) { req in
             AnimePlayerView(request: req)
                 .environmentObject(library)
