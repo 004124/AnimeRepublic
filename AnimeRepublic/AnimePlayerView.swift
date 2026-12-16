@@ -222,12 +222,19 @@ final class AnimePlayerViewModel: ObservableObject {
                 }
                 await MainActor.run {
                     guard token == self.loadToken else { return }
-                    let asset = AVURLAsset(url: url, options: [
+                    var options: [String: Any] = [
                         "AVURLAssetHTTPHeaderFieldsKey": [
                             "User-Agent": AnimeAPI.ua,
                             "Referer": "https://www.cinemo.fun/"
                         ]
-                    ])
+                    ]
+                    // 部分源把 MP4 文件伪装成 .png（服务器返回 Content-Type: image/png），
+                    // 告诉 AVFoundation 实际类型是 MP4，否则它按图片处理拒绝播放
+                    let ext = url.pathExtension.lowercased()
+                    if ["png", "jpg", "jpeg", "webp", "gif", "bmp"].contains(ext) {
+                        options["AVURLAssetOutOfBandMIMETypeKey"] = "video/mp4"
+                    }
+                    let asset = AVURLAsset(url: url, options: options)
                     let item = AVPlayerItem(asset: asset)
                     item.preferredForwardBufferDuration = 6
                     self.observe(item: item)
@@ -435,8 +442,12 @@ struct AnimePlayerView: View {
         .animation(.easeOut(duration: 0.15), value: hudVisible)
         .statusBarHidden(true)
         .onAppear {
-            // 播放器里允许横竖屏自由旋转
-            AnimeAppDelegate.orientationLock = .allButUpsideDown
+            // 进入播放器默认横屏
+            landscape = true
+            AnimeAppDelegate.orientationLock = .landscapeRight
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                AnimeOrientation.force(.landscapeRight)
+            }
             AnimeSystemVolume.shared.attach()
             vm.onSaveProgress = { position, duration, index, completed in
                 library.upsertHistory(WatchRecord(animeId: request.animeId,
@@ -758,7 +769,7 @@ struct AnimePlayerView: View {
                     showUnlockHint = false
                     vm.bumpInteraction()
                 } label: {
-                    Image(systemName: "lock.open.fill")
+                    Image(systemName: "lock.fill")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 46, height: 46)
@@ -774,7 +785,7 @@ struct AnimePlayerView: View {
                 showUnlockHint = false
                 vm.bumpInteraction()
             } label: {
-                Image(systemName: "lock.fill")
+                Image(systemName: "lock.open.fill")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
