@@ -514,7 +514,8 @@ enum AnimeAPI {
                 continue
             }
             for q in quals {
-                let name = detail.parts.count == 1 ? "共和国 · \(q)" : "\(part.playZh) · \(q)"
+                // 线路名 = 语种 · 分辨率（不再显示「共和国」字样）
+                let name = "\(part.playZh) · \(q)"
                 sources.append(AnimeSource(id: "\(part.play)|\(q)", name: name, play: part.play, quality: q, episodes: part.episodes))
             }
         }

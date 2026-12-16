@@ -958,7 +958,7 @@ extension AnimePlayerView {
             Image(systemName: "play.tv.fill")
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(Color(red: 0.10, green: 0.80, blue: 0.42))
-            Text("Greasy TV")
+            Text("GreasyTV")
                 .font(.system(size: 21, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white.opacity(0.92))
         }
