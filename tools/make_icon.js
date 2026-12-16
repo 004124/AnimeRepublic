@@ -5,50 +5,57 @@ const zlib = require('zlib');
 
 const S = 1024;
 const buf = Buffer.alloc(S * S * 4);
-
-function set(x, y, r, g, b, a = 255) {
+const set = (x, y, r, g, b) => {
   if (x < 0 || y < 0 || x >= S || y >= S) return;
   const i = (y * S + x) * 4;
-  buf[i] = r; buf[i + 1] = g; buf[i + 2] = b; buf[i + 3] = a;
-}
-function mix(c1, c2, t) { return Math.round(c1 + (c2 - c1) * t); }
+  buf[i] = r; buf[i + 1] = g; buf[i + 2] = b; buf[i + 3] = 255;
+};
+const mix = (a, b, t) => Math.round(a + (b - a) * t);
+const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
-// 背景：对角蓝 → 紫渐变
+// 背景：深蓝 → 紫渐变（对角）
 for (let y = 0; y < S; y++) {
   for (let x = 0; x < S; x++) {
     const t = (x + y) / (2 * S);
-    const r = mix(18, 96, t), g = mix(86, 58, t), b = mix(230, 220, t);
-    set(x, y, r, g, b);
+    set(x, y, mix(20, 128, t), mix(86, 62, t), mix(236, 232, t));
   }
 }
-// 高光圆
-for (let y = 0; y < 520; y++) {
-  for (let x = 0; x < 520; x++) {
-    const dx = x - 160, dy = y - 140, d = Math.sqrt(dx * dx + dy * dy);
-    if (d < 400) {
-      const k = Math.pow(1 - d / 400, 2) * 0.35;
+// 左上高光
+for (let y = 0; y < 620; y++) {
+  for (let x = 0; x < 620; x++) {
+    const dx = x - 170, dy = y - 150, d = Math.sqrt(dx * dx + dy * dy);
+    if (d < 460) {
+      const k = Math.pow(1 - d / 460, 2) * 0.28;
       const i = (y * S + x) * 4;
-      buf[i] = Math.min(255, Math.round(buf[i] + 255 * k));
-      buf[i + 1] = Math.min(255, Math.round(buf[i + 1] + 255 * k));
-      buf[i + 2] = Math.min(255, Math.round(buf[i + 2] + 255 * k));
+      buf[i] = Math.min(255, buf[i] + 255 * k);
+      buf[i + 1] = Math.min(255, buf[i + 1] + 255 * k);
+      buf[i + 2] = Math.min(255, buf[i + 2] + 255 * k);
     }
   }
 }
-// 圆形底座
-const cx = 512, cy = 512, R = 300;
-for (let y = cy - R; y <= cy + R; y++) {
-  for (let x = cx - R; x <= cx + R; x++) {
-    const dx = x - cx, dy = y - cy, d = Math.sqrt(dx * dx + dy * dy);
-    if (d <= R) {
+
+// 白色 "C"（右侧开口）
+const cx = 512, cy = 512, R = 230, r = 128;
+const openHalf = 0.60; // 约 34 度
+for (let y = cy - R - 6; y <= cy + R + 6; y++) {
+  for (let x = cx - R - 6; x <= cx + R + 6; x++) {
+    const dx = x - cx, dy = y - cy;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d <= R + 3 && d >= r - 3) {
+      const ang = Math.atan2(dy, dx);
+      if (dx > 0 && Math.abs(ang) < openHalf) continue;
+      // 抗锯齿
+      const a = Math.min(smooth(R + 3, R - 2, d), smooth(r - 3, r + 2, d));
+      if (a <= 0) continue;
       const i = (y * S + x) * 4;
-      const k = 0.94;
-      buf[i] = Math.round(buf[i] * (1 - k) + 255 * k);
-      buf[i + 1] = Math.round(buf[i + 1] * (1 - k) + 255 * k);
-      buf[i + 2] = Math.round(buf[i + 2] * (1 - k) + 255 * k);
+      buf[i] = Math.round(buf[i] * (1 - a) + 255 * a);
+      buf[i + 1] = Math.round(buf[i + 1] * (1 - a) + 255 * a);
+      buf[i + 2] = Math.round(buf[i + 2] * (1 - a) + 255 * a);
     }
   }
 }
-// 播放三角（指向右）
+
+// "C" 内的金色播放三角
 function inTriangle(px, py, x1, y1, x2, y2, x3, y3) {
   const d1 = (px - x2) * (y1 - y2) - (x1 - x2) * (py - y2);
   const d2 = (px - x3) * (y2 - y3) - (x2 - x3) * (py - y3);
@@ -57,24 +64,29 @@ function inTriangle(px, py, x1, y1, x2, y2, x3, y3) {
   const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
   return !(hasNeg && hasPos);
 }
-for (let y = 340; y <= 690; y++) {
-  for (let x = 400; x <= 700; x++) {
-    if (inTriangle(x, y, 430, 356, 430, 668, 690, 512)) {
-      const i = (y * S + x) * 4;
-      buf[i] = 32; buf[i + 1] = 96; buf[i + 2] = 222;
+for (let y = cy - 90; y <= cy + 90; y++) {
+  for (let x = cx - 70; x <= cx + 90; x++) {
+    if (inTriangle(x, y, cx - 52, cy - 80, cx - 52, cy + 80, cx + 82, cy)) {
+      set(x, y, 255, 196, 46);
     }
   }
 }
-// 四角星光
-function spark(px, py, r) {
-  for (let y = py - r; y <= py + r; y++) {
-    for (let x = px - r; x <= px + r; x++) {
+
+// 白色星光
+function spark(px, py, len) {
+  for (let y = py - len; y <= py + len; y++) {
+    for (let x = px - len; x <= px + len; x++) {
       const dx = Math.abs(x - px), dy = Math.abs(y - py);
-      if (dx + dy < r && (dx === 0 || dy === 0 || dx + dy < r * 0.42)) set(x, y, 255, 255, 255);
+      if (dx + dy < len && (dx < len * 0.16 || dy < len * 0.16 || dx + dy < len * 0.45)) {
+        const i = (y * S + x) * 4;
+        buf[i] = 255; buf[i + 1] = 255; buf[i + 2] = 255;
+      }
     }
   }
 }
-spark(760, 272, 56); spark(812, 214, 34); spark(250, 780, 40);
+spark(806, 252, 58);
+spark(870, 196, 32);
+spark(228, 806, 44);
 
 // RGB PNG（无 alpha）
 const rgb = Buffer.alloc(S * S * 3);
@@ -87,4 +99,7 @@ for (let y = 0; y < S; y++) { raw[y * (S * 3 + 1)] = 0; rgb.copy(raw, y * (S * 3
 const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 const out = path.join(__dirname, '..', 'AnimeRepublic', 'Assets.xcassets', 'AppIcon.appiconset', 'AppIcon-1024.png');
 fs.writeFileSync(out, png);
+const logoDir = path.join(__dirname, '..', 'AnimeRepublic', 'Assets.xcassets', 'AppLogo.imageset');
+fs.mkdirSync(logoDir, { recursive: true });
+fs.writeFileSync(path.join(logoDir, 'AppLogo.png'), png);
 console.log('wrote', out, png.length, 'bytes | colorType', png[25]);

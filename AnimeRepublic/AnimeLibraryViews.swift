@@ -429,7 +429,7 @@ struct AnimeSettingsView: View {
                     .shadow(color: AnimeColor.blue.opacity(0.28), radius: 10, x: 0, y: 5)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("动漫共和国")
+                    Text("Comic City")
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(Color.primary)
                     Text("版本 \(version)")

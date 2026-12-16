@@ -66,7 +66,7 @@ struct AnimeHomeView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("动漫共和国")
+                Text("Comic City")
                     .font(.system(size: 26, weight: .heavy))
                     .foregroundStyle(Color.primary)
                 Text("日漫 · 国漫 · 剧场版 · 在线高清播放")

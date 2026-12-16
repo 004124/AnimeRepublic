@@ -67,7 +67,7 @@ struct AnimeSplashView: View {
                     }
 
                     VStack(spacing: 8) {
-                        Text("动漫共和国")
+                        Text("Comic City")
                             .font(.system(size: 32, weight: .heavy))
                             .foregroundStyle(.white)
                             .shadow(color: AnimeColor.blue.opacity(0.6), radius: 12, x: 0, y: 4)
@@ -156,7 +156,7 @@ struct AnimeTermsGateView: View {
                     Text("用户协议与隐私政策")
                         .font(.system(size: 21, weight: .bold))
                         .foregroundStyle(Color.primary)
-                    Text("请仔细阅读以下条款，同意后方可进入动漫共和国")
+                    Text("请仔细阅读以下条款，同意后方可进入Comic City")
                         .font(.system(size: 12))
                         .foregroundStyle(Color.primary.opacity(0.5))
                 }
@@ -166,7 +166,7 @@ struct AnimeTermsGateView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 14) {
                         termsSection(title: "用户协议", items: [
-                            ("一、服务说明", "动漫共和国是一款第三方动漫聚合客户端，提供分类浏览、搜索、收藏、播放历史、在线播放等功能。本应用不存储、不制作、不分发任何视频内容，所有影片信息与播放地址均来自第三方公开接口，本应用仅作信息展示与播放工具。"),
+                            ("一、服务说明", "Comic City是一款第三方动漫聚合客户端，提供分类浏览、搜索、收藏、播放历史、在线播放等功能。本应用不存储、不制作、不分发任何视频内容，所有影片信息与播放地址均来自第三方公开接口，本应用仅作信息展示与播放工具。"),
                             ("二、使用规范", "本应用仅供个人学习、研究与交流使用。你承诺不将本应用用于任何商业用途、批量抓取、传播违法或侵权内容，不进行任何破坏或干扰第三方服务的行为。因使用本应用产生的全部责任由使用者自行承担。"),
                             ("三、知识产权", "应用内展示的动漫作品、海报、名称等版权归原作者及版权方所有。若你认为相关内容侵犯了你的合法权益，可通过「设置 → 开发者」联系，我们会尽快处理。"),
                             ("四、服务变更与免责", "第三方接口可能随时变更、限流或停止服务，导致搜索、播放等功能中断，本应用不对此作任何承诺。本应用按「现状」提供，不对使用或无法使用造成的直接或间接损失负责。"),
@@ -230,7 +230,7 @@ struct AnimeTermsGateView: View {
         .alert("需要同意协议才能进入", isPresented: $declined) {
             Button("重新阅读", role: .cancel) {}
         } message: {
-            Text("使用动漫共和国需要先阅读并同意《用户协议》和《隐私政策》。如果你不同意，请退出应用。")
+            Text("使用Comic City需要先阅读并同意《用户协议》和《隐私政策》。如果你不同意，请退出应用。")
         }
     }
 

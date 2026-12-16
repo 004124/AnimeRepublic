@@ -1,11 +1,11 @@
-# 动漫共和国
+# Comic City（动漫共和国）
 
 一款用 **SwiftUI** 写的 iOS 动漫 App：分类浏览、搜索、多线路画质、在线播放、收藏、播放历史（断点续播）。
 
-- 当前版本：**v1.0.14 (15)**
+- 当前版本：**v1.0.15 (16)**
 - 最低系统：iOS 16.0
 - Bundle ID：`com.dsh.anime`
-- 接口来源：由 [`动漫共和国.py`](#接口) 移植为 Swift 原生实现（漫国动漫 / AnimeGHG，TVBox 源）
+- 接口来源：由 [`Comic City.py`](#接口) 移植为 Swift 原生实现（漫国动漫 / AnimeGHG，TVBox 源）
 - 安装包：Releases 里的 `AnimeRepublic-unsigned.ipa`（未签名，需自签）
 
 ---
@@ -71,7 +71,7 @@
 
 ---
 
-## 接口（由 `动漫共和国.py` 移植）
+## 接口（由 `Comic City.py` 移植）
 
 | 项目 | 值 |
 | --- | --- |

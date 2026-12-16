@@ -63,7 +63,7 @@ enum AnimePhotoSaver {
     static func saveImage(_ image: UIImage) async throws {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else {
-            throw AnimeError.message("没有相册写入权限，请到系统设置里允许「动漫共和国」访问照片")
+            throw AnimeError.message("没有相册写入权限，请到系统设置里允许「Comic City」访问照片")
         }
         try await PHPhotoLibrary.shared().performChanges {
             PHAssetChangeRequest.creationRequestForAsset(from: image)
@@ -162,7 +162,7 @@ struct AnimeTipSheet: View {
             .frame(width: 62, height: 62)
             .shadow(color: AnimeColor.blue.opacity(0.35), radius: 12, x: 0, y: 6)
 
-            Text("赞赏 动漫共和国")
+            Text("赞赏 Comic City")
                 .font(.system(size: 18, weight: .heavy))
                 .foregroundStyle(Color.primary)
             Text("如果这个 App 对你有用，欢迎扫码支持")

@@ -136,8 +136,9 @@ struct AnimeDetailView: View {
     private func actionRow(_ d: AnimeDetail) -> some View {
         HStack(spacing: 10) {
             Button {
+                let wasFavorite = isFav
                 library.toggleFavorite(item)
-                toast.show(isFav ? "已取消收藏" : "已加入收藏")
+                toast.show(wasFavorite ? "已取消收藏" : "已加入收藏")
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: isFav ? "heart.fill" : "heart")
@@ -381,6 +382,9 @@ struct AnimeDetailView: View {
         if let rec = library.record(for: item.id), rec.episode == episode, rec.play == source.play {
             resume = rec.position
         }
+        // 播放前先切横屏，避免全屏播放页出现时还竖屏几秒
+        AnimeAppDelegate.orientationLock = .landscapeRight
+        AnimeOrientation.force(.landscapeRight)
         playRequest = PlayRequest(animeId: item.id,
                                   animeName: d.name,
                                   pic: d.pic,

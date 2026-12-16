@@ -89,7 +89,7 @@ final class AnimeSessionDelegate: NSObject, URLSessionDelegate {
     }
 }
 
-// MARK: - AnimeAPI（移植自 动漫共和国.py：漫国动漫接口）
+// MARK: - AnimeAPI（移植自 Comic City.py：漫国动漫接口）
 
 enum AnimeAPI {
     static let base = "https://bkbfdm.cenmo.fun"

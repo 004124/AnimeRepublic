@@ -442,12 +442,10 @@ struct AnimePlayerView: View {
         .animation(.easeOut(duration: 0.15), value: hudVisible)
         .statusBarHidden(true)
         .onAppear {
-            // 进入播放器默认横屏
+            // 进入播放器默认横屏（立即切换）
             landscape = true
             AnimeAppDelegate.orientationLock = .landscapeRight
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-                AnimeOrientation.force(.landscapeRight)
-            }
+            AnimeOrientation.force(.landscapeRight)
             AnimeSystemVolume.shared.attach()
             vm.onSaveProgress = { position, duration, index, completed in
                 library.upsertHistory(WatchRecord(animeId: request.animeId,
@@ -483,7 +481,7 @@ struct AnimePlayerView: View {
                     vm.stop()
                     dismiss()
                 } label: {
-                    Image(systemName: "chevron.down")
+                    Image(systemName: "chevron.left")
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.6), radius: 4, x: 0, y: 1)
@@ -959,7 +957,7 @@ extension AnimePlayerView {
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(Color(red: 0.10, green: 0.80, blue: 0.42))
             Text("GreasyTV")
-                .font(.system(size: 21, weight: .heavy, design: .rounded))
+                .font(.system(size: 21, weight: .heavy))
                 .foregroundStyle(.white.opacity(0.92))
         }
         .shadow(color: Color.black.opacity(0.6), radius: 4, x: 0, y: 1.5)
