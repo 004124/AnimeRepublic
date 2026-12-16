@@ -1,0 +1,352 @@
+import SwiftUI
+
+// MARK: - 订阅管理
+
+struct SubscriptionManagementView: View {
+    @EnvironmentObject private var store: SubscriptionStore
+    @EnvironmentObject private var toast: AnimeToastCenter
+
+    @State private var showAdd = false
+    @State private var refreshingID: String?
+    @State private var confirmDelete: TVBoxSubscription?
+
+    var body: some View {
+        ZStack {
+            AnimeBackground()
+            ScrollView(showsIndicators: false) {
+                LazyVStack(spacing: 12) {
+                    ForEach(store.subscriptions) { sub in
+                        subscriptionCard(sub)
+                    }
+                    addCard
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 60)
+            }
+        }
+        .navigationTitle(L("订阅管理"))
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showAdd) {
+            AddSubscriptionSheet()
+                .environmentObject(store)
+                .environmentObject(toast)
+        }
+        .alert(item: $confirmDelete) { sub in
+            Alert(title: Text("删除订阅？"),
+                  message: Text("将删除「\(sub.name)」及其 \(sub.sites.count) 个站点、\(sub.lives.count) 个直播源，无法恢复。"),
+                  primaryButton: .destructive(Text(L("删除"))) {
+                      store.remove(sub)
+                      toast.show("已删除订阅")
+                  },
+                  secondaryButton: .cancel(Text(L("取消"))))
+        }
+    }
+
+    private var addCard: some View {
+        Button {
+            showAdd = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "plus.circle.fill")
+                    .font(AnimeFont.s(size: 16, weight: .semibold))
+                Text(L("添加订阅"))
+                    .font(AnimeFont.s(size: 15, weight: .semibold))
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 48)
+            .background(AnimeColor.blue, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .shadow(color: AnimeColor.blue.opacity(0.3), radius: 10, x: 0, y: 5)
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 4)
+    }
+
+    private func subscriptionCard(_ sub: TVBoxSubscription) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(sub.name)
+                        .font(AnimeFont.s(size: 16, weight: .bold))
+                        .foregroundStyle(Color.primary)
+                    if !sub.url.isEmpty {
+                        Text(sub.url)
+                            .font(AnimeFont.s(size: 11))
+                            .foregroundStyle(Color.primary.opacity(0.42))
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 4)
+                if sub.builtin {
+                    AnimeTag(text: L("内置"), color: AnimeColor.blue)
+                } else {
+                    Menu {
+                        Button {
+                            Task { await refresh(sub) }
+                        } label: {
+                            Label(L("刷新"), systemImage: "arrow.clockwise")
+                        }
+                        Button(role: .destructive) {
+                            confirmDelete = sub
+                        } label: {
+                            Label(L("删除订阅"), systemImage: "trash")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(AnimeFont.s(size: 19))
+                            .foregroundStyle(AnimeColor.blue)
+                            .frame(width: 34, height: 30)
+                    }
+                }
+            }
+
+            HStack(spacing: 6) {
+                AnimeTag(text: "站点 \(sub.sites.count)", color: AnimeColor.blue)
+                AnimeTag(text: "直播 \(sub.lives.count)", color: AnimeColor.green)
+                AnimeTag(text: "解析 \(sub.parses.count)", color: AnimeColor.purple)
+            }
+
+            if sub.sites.isEmpty && sub.lives.isEmpty && sub.parses.isEmpty {
+                Text("未解析到 sites / lives / parses 内容")
+                    .font(AnimeFont.s(size: 12))
+                    .foregroundStyle(Color.primary.opacity(0.45))
+            }
+
+            if !sub.sites.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("站点（\(sub.sites.count)）")
+                        .font(AnimeFont.s(size: 12, weight: .semibold))
+                        .foregroundStyle(AnimeColor.blue)
+                    ForEach(sub.sites) { site in
+                        siteRow(sub: sub, site: site)
+                    }
+                }
+            }
+
+            if !sub.lives.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("直播源（\(sub.lives.count)）")
+                        .font(AnimeFont.s(size: 12, weight: .semibold))
+                        .foregroundStyle(AnimeColor.green)
+                    ForEach(sub.lives.prefix(6)) { live in
+                        HStack(spacing: 6) {
+                            Text(live.name.isEmpty ? "未命名" : live.name)
+                                .font(AnimeFont.s(size: 12, weight: .medium))
+                                .foregroundStyle(Color.primary.opacity(0.8))
+                                .lineLimit(1)
+                            Text(live.url)
+                                .font(AnimeFont.s(size: 10.5))
+                                .foregroundStyle(Color.primary.opacity(0.4))
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                    if sub.lives.count > 6 {
+                        Text("… 共 \(sub.lives.count) 个直播源，可在「直播」页查看")
+                            .font(AnimeFont.s(size: 11))
+                            .foregroundStyle(Color.primary.opacity(0.4))
+                    }
+                }
+            }
+
+            if !sub.parses.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("解析（\(sub.parses.count)）")
+                        .font(AnimeFont.s(size: 12, weight: .semibold))
+                        .foregroundStyle(AnimeColor.purple)
+                    ForEach(sub.parses.prefix(5)) { p in
+                        HStack(spacing: 6) {
+                            Text(p.name.isEmpty ? "解析" : p.name)
+                                .font(AnimeFont.s(size: 12))
+                                .foregroundStyle(Color.primary.opacity(0.78))
+                            Text(p.url)
+                                .font(AnimeFont.s(size: 10.5))
+                                .foregroundStyle(Color.primary.opacity(0.38))
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                    if sub.parses.count > 5 {
+                        Text("… 共 \(sub.parses.count) 个解析")
+                            .font(AnimeFont.s(size: 11))
+                            .foregroundStyle(Color.primary.opacity(0.4))
+                    }
+                }
+            }
+
+            if refreshingID == sub.id {
+                HStack(spacing: 6) {
+                    ProgressView().scaleEffect(0.8)
+                    Text(L("正在加载…"))
+                        .font(AnimeFont.s(size: 12))
+                        .foregroundStyle(Color.primary.opacity(0.45))
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animeCard(padding: 12, corner: 18)
+    }
+
+    private func siteRow(sub: TVBoxSubscription, site: TVBoxSite) -> some View {
+        let active = store.isActive(sub: sub, site: site)
+        return HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(site.name)
+                        .font(AnimeFont.s(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.primary.opacity(0.9))
+                        .lineLimit(1)
+                    Text(site.kindLabel)
+                        .font(AnimeFont.s(size: 9.5, weight: .bold))
+                        .foregroundStyle(kindColor(site.kindLabel))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(kindColor(site.kindLabel).opacity(0.12), in: Capsule())
+                }
+                Text(site.api.isEmpty ? "本地聚合" : site.api)
+                    .font(AnimeFont.s(size: 10.5))
+                    .foregroundStyle(Color.primary.opacity(0.42))
+                    .lineLimit(1)
+                if !site.ext.isEmpty && site.ext != "null" {
+                    Text("ext: \(site.extPreview)")
+                        .font(AnimeFont.s(size: 10))
+                        .foregroundStyle(Color.primary.opacity(0.32))
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            Button {
+                store.select(sub: sub, site: site)
+                toast.show("已切换首页源：\(site.name)")
+            } label: {
+                Text(active ? "当前" : "使用")
+                    .font(AnimeFont.s(size: 12, weight: .semibold))
+                    .foregroundStyle(active ? AnimeColor.blue : .white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(active ? AnimeColor.blue.opacity(0.14) : AnimeColor.blue, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(8)
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func kindColor(_ kind: String) -> Color {
+        switch kind {
+        case "JS": return AnimeColor.orange
+        case "PY": return AnimeColor.green
+        case "JAR": return AnimeColor.pink
+        case "API", "JSON": return AnimeColor.blue
+        case "BUILTIN": return AnimeColor.purple
+        default: return Color.primary.opacity(0.5)
+        }
+    }
+
+    private func refresh(_ sub: TVBoxSubscription) async {
+        refreshingID = sub.id
+        do {
+            let updated = try await store.refresh(sub)
+            refreshingID = nil
+            toast.show("已刷新：\(updated.sites.count) 站点 · \(updated.lives.count) 直播")
+        } catch {
+            refreshingID = nil
+            toast.show(error.localizedDescription)
+        }
+    }
+}
+
+struct AddSubscriptionSheet: View {
+    @EnvironmentObject private var store: SubscriptionStore
+    @EnvironmentObject private var toast: AnimeToastCenter
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var text = ""
+    @State private var loading = false
+    @State private var errorText: String?
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AnimeBackground()
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("添加 TVBox 订阅")
+                            .font(AnimeFont.s(size: 18, weight: .bold))
+                            .foregroundStyle(Color.primary)
+                        Text("填写订阅 JSON 链接（http/https），或直接粘贴 JSON 文本（需包含 sites / lives / parses 字段）。")
+                            .font(AnimeFont.s(size: 12))
+                            .foregroundStyle(Color.primary.opacity(0.5))
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        TextEditor(text: $text)
+                            .font(AnimeFont.s(size: 13))
+                            .foregroundStyle(Color.primary)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .frame(height: 150)
+                            .padding(8)
+                            .scrollContentBackground(.hidden)
+                            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                            }
+
+                        if let errorText {
+                            Text(errorText)
+                                .font(AnimeFont.s(size: 12))
+                                .foregroundStyle(AnimeColor.pink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        AnimeMainButton(title: loading ? "解析中…" : L("解析并添加"),
+                                        icon: "plus.circle.fill",
+                                        enabled: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !loading) {
+                            add()
+                        }
+
+                        Text("解析说明：订阅会被解析为站点（JS / PY / JAR / API）、直播源与解析接口列表。苹果CMS JSON 接口源可直接在首页浏览播放；JS / PY / JAR 爬虫源客户端暂不支持执行脚本，仅展示配置。")
+                            .font(AnimeFont.s(size: 11))
+                            .foregroundStyle(Color.primary.opacity(0.42))
+                            .lineSpacing(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(16)
+                    .padding(.bottom, 20)
+                }
+            }
+            .navigationTitle(L("添加订阅"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(L("关闭")) { dismiss() }
+                        .font(AnimeFont.s(size: 15, weight: .semibold))
+                        .foregroundStyle(AnimeColor.blue)
+                }
+            }
+        }
+    }
+
+    private func add() {
+        let raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        loading = true
+        errorText = nil
+        Task {
+            do {
+                let sub = try await store.addSubscription(urlString: raw)
+                await MainActor.run {
+                    loading = false
+                    toast.show("已添加 \(sub.name) · \(sub.sites.count) 站点")
+                    dismiss()
+                }
+            } catch {
+                await MainActor.run {
+                    loading = false
+                    errorText = error.localizedDescription
+                }
+            }
+        }
+    }
+}

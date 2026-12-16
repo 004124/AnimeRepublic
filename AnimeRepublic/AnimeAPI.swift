@@ -24,6 +24,7 @@ struct AnimePart: Hashable {
     let play: String
     let playZh: String
     let episodes: [String]
+    var directURLs: [String] = []
 }
 
 struct AnimeDetail: Hashable {
@@ -54,6 +55,7 @@ struct AnimeSource: Identifiable, Hashable {
     let play: String
     let quality: String
     let episodes: [String]
+    var directURLs: [String] = []
 }
 
 struct AnimeFilters {

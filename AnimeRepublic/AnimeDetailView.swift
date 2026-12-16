@@ -33,18 +33,18 @@ struct AnimeDetailView: View {
                     if loading && detail == nil {
                         VStack(spacing: 12) {
                             ProgressView()
-                            Text("正在加载详情…")
-                                .font(.system(size: 12))
+                            Text(L("正在加载详情…"))
+                                .font(AnimeFont.s(size: 12))
                                 .foregroundStyle(Color.primary.opacity(0.45))
                         }
                         .padding(.top, 90)
                     } else if let errorText, detail == nil {
                         VStack(spacing: 12) {
                             Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.system(size: 30))
+                                .font(AnimeFont.s(size: 30))
                                 .foregroundStyle(AnimeColor.orange)
                             Text(errorText)
-                                .font(.system(size: 13))
+                                .font(AnimeFont.s(size: 13))
                                 .foregroundStyle(Color.primary.opacity(0.6))
                                 .multilineTextAlignment(.center)
                             AnimeMainButton(title: "重试", icon: "arrow.clockwise") {
@@ -99,7 +99,7 @@ struct AnimeDetailView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text(d.name)
-                    .font(.system(size: 19, weight: .bold))
+                    .font(AnimeFont.s(size: 19, weight: .bold))
                     .foregroundStyle(Color.primary)
                     .lineLimit(3)
 
@@ -111,19 +111,19 @@ struct AnimeDetailView: View {
 
                 if !d.director.isEmpty {
                     Text("导演：\(d.director)")
-                        .font(.system(size: 11.5))
+                        .font(AnimeFont.s(size: 11.5))
                         .foregroundStyle(Color.primary.opacity(0.5))
                         .lineLimit(1)
                 }
                 if !d.actor.isEmpty {
                     Text("声优：\(d.actor)")
-                        .font(.system(size: 11.5))
+                        .font(AnimeFont.s(size: 11.5))
                         .foregroundStyle(Color.primary.opacity(0.5))
                         .lineLimit(2)
                 }
                 if let rec = history {
                     Text("看到 \(episodeName(rec.episode)) · \(rec.residualText)")
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(AnimeFont.s(size: 11.5, weight: .semibold))
                         .foregroundStyle(AnimeColor.blue)
                         .lineLimit(1)
                 }
@@ -142,9 +142,9 @@ struct AnimeDetailView: View {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: isFav ? "heart.fill" : "heart")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(AnimeFont.s(size: 14, weight: .semibold))
                     Text(isFav ? "已收藏" : "收藏")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(AnimeFont.s(size: 14, weight: .semibold))
                 }
                 .foregroundStyle(isFav ? AnimeColor.pink : Color.primary.opacity(0.75))
                 .padding(.horizontal, 16)
@@ -180,23 +180,23 @@ struct AnimeDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "rectangle.stack.fill")
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(AnimeFont.s(size: 11.5, weight: .semibold))
                     .foregroundStyle(AnimeColor.blue)
-                Text("播放线路")
-                    .font(.system(size: 13, weight: .semibold))
+                Text(L("播放线路"))
+                    .font(AnimeFont.s(size: 13, weight: .semibold))
                     .foregroundStyle(Color.primary.opacity(0.8))
                 if buildingSources {
                     ProgressView().scaleEffect(0.7)
-                    Text("正在探测画质…")
-                        .font(.system(size: 11))
+                    Text(L("正在探测画质…"))
+                        .font(AnimeFont.s(size: 11))
                         .foregroundStyle(Color.primary.opacity(0.4))
                 }
                 Spacer()
             }
 
             if sources.isEmpty && !buildingSources {
-                Text("暂无可用线路")
-                    .font(.system(size: 12))
+                Text(L("暂无可用线路"))
+                    .font(AnimeFont.s(size: 12))
                     .foregroundStyle(Color.primary.opacity(0.45))
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -208,7 +208,7 @@ struct AnimeDetailView: View {
                                 sourceIndex = index
                             } label: {
                                 Text(source.name)
-                                    .font(.system(size: 12.5, weight: active ? .semibold : .medium))
+                                    .font(AnimeFont.s(size: 12.5, weight: active ? .semibold : .medium))
                                     .foregroundStyle(active ? .white : Color.primary.opacity(0.78))
                                     .lineLimit(1)
                                     .padding(.horizontal, 13)
@@ -239,14 +239,14 @@ struct AnimeDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "list.number")
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(AnimeFont.s(size: 11.5, weight: .semibold))
                     .foregroundStyle(AnimeColor.blue)
-                Text("选集")
-                    .font(.system(size: 13, weight: .semibold))
+                Text(L("选集"))
+                    .font(AnimeFont.s(size: 13, weight: .semibold))
                     .foregroundStyle(Color.primary.opacity(0.8))
                 if let s = currentSource {
                     Text("· \(s.episodes.count) 集")
-                        .font(.system(size: 12))
+                        .font(AnimeFont.s(size: 12))
                         .foregroundStyle(Color.primary.opacity(0.4))
                 }
                 Spacer()
@@ -259,8 +259,8 @@ struct AnimeDetailView: View {
                     }
                 }
             } else if buildingSources {
-                Text("正在准备剧集…")
-                    .font(.system(size: 12))
+                Text(L("正在准备剧集…"))
+                    .font(AnimeFont.s(size: 12))
                     .foregroundStyle(Color.primary.opacity(0.4))
             }
         }
@@ -275,7 +275,7 @@ struct AnimeDetailView: View {
         } label: {
             VStack(spacing: 3) {
                 Text(ep)
-                    .font(.system(size: 12, weight: watched ? .bold : .medium))
+                    .font(AnimeFont.s(size: 12, weight: watched ? .bold : .medium))
                     .foregroundStyle(watched ? .white : Color.primary.opacity(0.82))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -313,21 +313,21 @@ struct AnimeDetailView: View {
     private func synopsisCard(_ d: AnimeDetail) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("剧情简介", systemImage: "text.alignleft")
-                    .font(.system(size: 13, weight: .semibold))
+                Label(L("剧情简介"), systemImage: "text.alignleft")
+                    .font(AnimeFont.s(size: 13, weight: .semibold))
                     .foregroundStyle(AnimeColor.blue)
                 Spacer()
                 if d.content.count > 90 {
                     Button(expanded ? "收起" : "展开") {
                         withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
                     }
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(AnimeFont.s(size: 12, weight: .semibold))
                     .foregroundStyle(AnimeColor.blue)
                     .buttonStyle(.plain)
                 }
             }
             Text(d.content.isEmpty ? "暂无简介" : d.content)
-                .font(.system(size: 12.5))
+                .font(AnimeFont.s(size: 12.5))
                 .foregroundStyle(Color.primary.opacity(0.68))
                 .lineSpacing(4)
                 .lineLimit(expanded ? nil : 4)
@@ -342,13 +342,13 @@ struct AnimeDetailView: View {
         loading = true
         errorText = nil
         do {
-            let d = try await AnimeAPI.detail(id: item.id)
+            let d = try await ContentService.detail(id: item.id)
             await MainActor.run {
                 detail = d
                 loading = false
             }
             buildingSources = true
-            let built = await AnimeAPI.buildSources(detail: d)
+            let built = await ContentService.buildSources(detail: d)
             await MainActor.run {
                 sources = built
                 buildingSources = false

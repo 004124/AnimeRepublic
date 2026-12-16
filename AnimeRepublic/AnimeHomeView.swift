@@ -10,6 +10,7 @@ enum HomeRoute: Hashable {
 // MARK: - 首页
 
 struct AnimeHomeView: View {
+    @EnvironmentObject private var store: SubscriptionStore
     @State private var channels: [AnimeChannel] = []
     @State private var selectedChannelID: String = ""
     @State private var filters = AnimeFilters()
@@ -35,6 +36,7 @@ struct AnimeHomeView: View {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 12) {
                         header
+                        sourceBar
                         channelBar
                         if selectedChannel != nil { filterBar }
                         content
@@ -61,16 +63,30 @@ struct AnimeHomeView: View {
                 await initialLoad()
             }
         }
+        .onChange(of: store.activeSiteKey) { _ in
+            Task {
+                await MainActor.run {
+                    channels = []
+                    selectedChannelID = ""
+                    items = []
+                    total = 0
+                    filters = AnimeFilters()
+                    errorText = nil
+                    loading = true
+                }
+                await initialLoad()
+            }
+        }
     }
 
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Comic City")
-                    .font(.system(size: 26, weight: .heavy))
+                    .font(AnimeFont.s(size: 26, weight: .heavy))
                     .foregroundStyle(Color.primary)
-                Text("日漫 · 国漫 · 剧场版 · 在线高清播放")
-                    .font(.system(size: 12))
+                Text(L("日漫 · 国漫 · 剧场版 · 在线高清播放"))
+                    .font(AnimeFont.s(size: 12))
                     .foregroundStyle(Color.primary.opacity(0.45))
             }
             Spacer(minLength: 0)
@@ -78,7 +94,7 @@ struct AnimeHomeView: View {
                 path.append(.search)
             } label: {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(AnimeFont.s(size: 16, weight: .semibold))
                     .foregroundStyle(AnimeColor.blue)
                     .frame(width: 38, height: 38)
                     .background(AnimeColor.blue.opacity(0.12), in: Circle())
@@ -86,6 +102,49 @@ struct AnimeHomeView: View {
             .buttonStyle(.plain)
         }
         .padding(.top, 4)
+    }
+
+    private var sourceBar: some View {
+        HStack(spacing: 8) {
+            Menu {
+                ForEach(store.subscriptions) { sub in
+                    Section(sub.name) {
+                        ForEach(sub.sites) { site in
+                            Button {
+                                guard !store.isActive(sub: sub, site: site) else { return }
+                                store.select(sub: sub, site: site)
+                            } label: {
+                                if store.isActive(sub: sub, site: site) {
+                                    Label("\(site.name) · \(site.kindLabel)", systemImage: "checkmark")
+                                } else {
+                                    Text("\(site.name) · \(site.kindLabel)")
+                                }
+                            }
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "square.stack.3d.up.fill")
+                        .font(AnimeFont.s(size: 11, weight: .semibold))
+                    Text(store.activeSiteName)
+                        .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(AnimeFont.s(size: 9, weight: .bold))
+                }
+                .foregroundStyle(AnimeColor.blue)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 7)
+                .background(AnimeColor.blue.opacity(0.12), in: Capsule())
+            }
+
+            Text("切换源")
+                .font(AnimeFont.s(size: 11))
+                .foregroundStyle(Color.primary.opacity(0.4))
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var channelBar: some View {
@@ -100,7 +159,7 @@ struct AnimeHomeView: View {
                         Task { await reload() }
                     } label: {
                         Text(ch.name)
-                            .font(.system(size: 13.5, weight: active ? .semibold : .medium))
+                            .font(AnimeFont.s(size: 13.5, weight: active ? .semibold : .medium))
                             .foregroundStyle(active ? .white : Color.primary.opacity(0.72))
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
@@ -129,10 +188,10 @@ struct AnimeHomeView: View {
                     Task { await reload() }
                 }
                 Menu {
-                    Button("综合") { setSort("default") }
-                    Button("最新") { setSort("time") }
-                    Button("最热") { setSort("hits") }
-                    Button("评分") { setSort("score") }
+                    Button(L("综合")) { setSort("default") }
+                    Button(L("最新")) { setSort("time") }
+                    Button(L("最热")) { setSort("hits") }
+                    Button(L("评分")) { setSort("score") }
                 } label: {
                     filterChip(text: sortTitle(filters.sort), active: filters.sort != "default")
                 }
@@ -157,7 +216,7 @@ struct AnimeHomeView: View {
 
     private func filterMenu(title: String, current: String, options: [String], onSelect: @escaping (String) -> Void) -> some View {
         Menu {
-            Button("全部") { onSelect("") }
+            Button(L("全部")) { onSelect("") }
             ForEach(options.prefix(60), id: \.self) { option in
                 Button(option) { onSelect(option) }
             }
@@ -169,9 +228,9 @@ struct AnimeHomeView: View {
     private func filterChip(text: String, active: Bool) -> some View {
         HStack(spacing: 4) {
             Text(text)
-                .font(.system(size: 12.5, weight: active ? .semibold : .medium))
+                .font(AnimeFont.s(size: 12.5, weight: active ? .semibold : .medium))
             Image(systemName: "chevron.down")
-                .font(.system(size: 8, weight: .bold))
+                .font(AnimeFont.s(size: 8, weight: .bold))
         }
         .foregroundStyle(active ? AnimeColor.blue : Color.primary.opacity(0.6))
         .padding(.horizontal, 11)
@@ -184,10 +243,10 @@ struct AnimeHomeView: View {
         if let errorText, items.isEmpty {
             VStack(spacing: 12) {
                 Image(systemName: "wifi.exclamationmark")
-                    .font(.system(size: 34, weight: .light))
+                    .font(AnimeFont.s(size: 34, weight: .light))
                     .foregroundStyle(Color.primary.opacity(0.3))
                 Text(errorText)
-                    .font(.system(size: 13))
+                    .font(AnimeFont.s(size: 13))
                     .foregroundStyle(Color.primary.opacity(0.6))
                     .multilineTextAlignment(.center)
                 AnimeMainButton(title: "重新加载", icon: "arrow.clockwise") {
@@ -199,18 +258,18 @@ struct AnimeHomeView: View {
         } else if loading && items.isEmpty {
             VStack(spacing: 12) {
                 ProgressView()
-                Text("正在加载…")
-                    .font(.system(size: 12))
+                Text(L("正在加载…"))
+                    .font(AnimeFont.s(size: 12))
                     .foregroundStyle(Color.primary.opacity(0.45))
             }
             .padding(.top, 70)
         } else if items.isEmpty {
             VStack(spacing: 8) {
                 Image(systemName: "film")
-                    .font(.system(size: 34, weight: .light))
+                    .font(AnimeFont.s(size: 34, weight: .light))
                     .foregroundStyle(Color.primary.opacity(0.25))
-                Text("这个分类暂时没有内容")
-                    .font(.system(size: 13))
+                Text(L("这个分类暂时没有内容"))
+                    .font(AnimeFont.s(size: 13))
                     .foregroundStyle(Color.primary.opacity(0.45))
             }
             .padding(.top, 60)
@@ -231,7 +290,7 @@ struct AnimeHomeView: View {
                 ProgressView().padding(.vertical, 12)
             } else if items.count >= total && total > 0 {
                 Text("已经到底啦 · 共 \(total) 部")
-                    .font(.system(size: 11.5))
+                    .font(AnimeFont.s(size: 11.5))
                     .foregroundStyle(Color.primary.opacity(0.35))
                     .padding(.vertical, 10)
             }
@@ -243,7 +302,7 @@ struct AnimeHomeView: View {
     private func initialLoad() async {
         await MainActor.run { loading = true; errorText = nil }
         do {
-            let list = try await AnimeAPI.channels()
+            let list = try await ContentService.categories()
             await MainActor.run {
                 channels = list
                 if selectedChannelID.isEmpty { selectedChannelID = list.first?.id ?? "" }
@@ -266,7 +325,7 @@ struct AnimeHomeView: View {
         guard !channel.isEmpty else { return }
         await MainActor.run { loading = true; errorText = nil }
         do {
-            let result = try await AnimeAPI.videos(channel: channel, page: 1, filters: filters)
+            let result = try await ContentService.videos(channel: channel, page: 1, filters: filters)
             await MainActor.run {
                 items = result.items
                 total = result.total
@@ -290,7 +349,7 @@ struct AnimeHomeView: View {
         let currentFilters = filters
         Task {
             do {
-                let result = try await AnimeAPI.videos(channel: channel, page: nextPage, filters: currentFilters)
+                let result = try await ContentService.videos(channel: channel, page: nextPage, filters: currentFilters)
                 await MainActor.run {
                     let existing = Set(items.map { $0.id })
                     let fresh = result.items.filter { !existing.contains($0.id) }
@@ -319,7 +378,7 @@ struct AnimeGridCard: View {
                     .aspectRatio(3.0 / 4.0, contentMode: .fit)
                 if !item.remark.isEmpty {
                     Text(item.remark)
-                        .font(.system(size: 9, weight: .bold))
+                        .font(AnimeFont.s(size: 9, weight: .bold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
@@ -328,7 +387,7 @@ struct AnimeGridCard: View {
                 }
             }
             Text(item.name)
-                .font(.system(size: 12, weight: .semibold))
+                .font(AnimeFont.s(size: 12, weight: .semibold))
                 .foregroundStyle(Color.primary.opacity(0.92))
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
@@ -339,7 +398,7 @@ struct AnimeGridCard: View {
                 if !item.year.isEmpty && !item.area.isEmpty { Text("·") }
                 if !item.area.isEmpty { Text(item.area) }
             }
-            .font(.system(size: 9.5))
+            .font(AnimeFont.s(size: 9.5))
             .foregroundStyle(Color.primary.opacity(0.4))
             .lineLimit(1)
         }
@@ -374,17 +433,17 @@ struct AnimeSearchView: View {
                 .padding(.bottom, 60)
             }
         }
-        .navigationTitle("搜索")
+        .navigationTitle(L("搜索"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private var searchBar: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 14, weight: .semibold))
+                .font(AnimeFont.s(size: 14, weight: .semibold))
                 .foregroundStyle(AnimeColor.blue)
             TextField("搜索动漫名称", text: $query)
-                .font(.system(size: 14))
+                .font(AnimeFont.s(size: 14))
                 .foregroundStyle(Color.primary)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -405,8 +464,8 @@ struct AnimeSearchView: View {
             Button {
                 startSearch()
             } label: {
-                Text("搜索")
-                    .font(.system(size: 13, weight: .semibold))
+                Text(L("搜索"))
+                    .font(AnimeFont.s(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
@@ -428,18 +487,18 @@ struct AnimeSearchView: View {
         if loading {
             VStack(spacing: 12) {
                 ProgressView()
-                Text("正在搜索…")
-                    .font(.system(size: 12))
+                Text(L("正在搜索…"))
+                    .font(AnimeFont.s(size: 12))
                     .foregroundStyle(Color.primary.opacity(0.45))
             }
             .padding(.top, 70)
         } else if let errorText {
             VStack(spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 28))
+                    .font(AnimeFont.s(size: 28))
                     .foregroundStyle(AnimeColor.orange)
                 Text(errorText)
-                    .font(.system(size: 13))
+                    .font(AnimeFont.s(size: 13))
                     .foregroundStyle(Color.primary.opacity(0.6))
                     .multilineTextAlignment(.center)
                 AnimeMainButton(title: "重试", icon: "arrow.clockwise") { startSearch() }
@@ -451,10 +510,10 @@ struct AnimeSearchView: View {
         } else if results.isEmpty {
             VStack(spacing: 8) {
                 Image(systemName: "film")
-                    .font(.system(size: 34, weight: .light))
+                    .font(AnimeFont.s(size: 34, weight: .light))
                     .foregroundStyle(Color.primary.opacity(0.25))
-                Text("没有找到相关动漫")
-                    .font(.system(size: 13))
+                Text(L("没有找到相关动漫"))
+                    .font(AnimeFont.s(size: 13))
                     .foregroundStyle(Color.primary.opacity(0.45))
             }
             .padding(.top, 70)
@@ -479,16 +538,16 @@ struct AnimeSearchView: View {
     private var searchHistorySection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("搜索历史", systemImage: "clock.arrow.circlepath")
-                    .font(.system(size: 13, weight: .semibold))
+                Label(L("搜索历史"), systemImage: "clock.arrow.circlepath")
+                    .font(AnimeFont.s(size: 13, weight: .semibold))
                     .foregroundStyle(AnimeColor.blue)
                 Spacer()
                 if !searchHistory.isEmpty {
-                    Button("清除") {
+                    Button(L("清除")) {
                         AnimeSearchHistory.clear()
                         searchHistory = []
                     }
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(AnimeFont.s(size: 12, weight: .semibold))
                     .foregroundStyle(Color.primary.opacity(0.5))
                     .buttonStyle(.plain)
                 }
@@ -497,10 +556,10 @@ struct AnimeSearchView: View {
             if searchHistory.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "sparkle.magnifyingglass")
-                        .font(.system(size: 36, weight: .light))
+                        .font(AnimeFont.s(size: 36, weight: .light))
                         .foregroundStyle(Color.primary.opacity(0.28))
-                    Text("输入片名开始搜索，比如「进击的巨人」")
-                        .font(.system(size: 13))
+                    Text(L("输入片名开始搜索，比如「进击的巨人」"))
+                        .font(AnimeFont.s(size: 13))
                         .foregroundStyle(Color.primary.opacity(0.45))
                 }
                 .frame(maxWidth: .infinity)
@@ -514,10 +573,10 @@ struct AnimeSearchView: View {
                         } label: {
                             HStack(spacing: 5) {
                                 Image(systemName: "clock")
-                                    .font(.system(size: 10, weight: .medium))
+                                    .font(AnimeFont.s(size: 10, weight: .medium))
                                     .foregroundStyle(Color.primary.opacity(0.35))
                                 Text(word)
-                                    .font(.system(size: 12.5))
+                                    .font(AnimeFont.s(size: 12.5))
                                     .foregroundStyle(Color.primary.opacity(0.8))
                                     .lineLimit(1)
                             }
@@ -532,7 +591,7 @@ struct AnimeSearchView: View {
                                 AnimeSearchHistory.remove(word)
                                 searchHistory = AnimeSearchHistory.list()
                             } label: {
-                                Label("删除", systemImage: "trash")
+                                Label(L("删除"), systemImage: "trash")
                             }
                         }
                     }
@@ -554,7 +613,7 @@ struct AnimeSearchView: View {
         page = 1
         Task {
             do {
-                let list = try await AnimeAPI.search(key: key, page: 1)
+                let list = try await ContentService.search(key: key, page: 1)
                 await MainActor.run {
                     results = list
                     loading = false
@@ -577,7 +636,7 @@ struct AnimeSearchView: View {
         let nextPage = page + 1
         Task {
             do {
-                let list = try await AnimeAPI.search(key: key, page: nextPage)
+                let list = try await ContentService.search(key: key, page: nextPage)
                 await MainActor.run {
                     let existing = Set(results.map { $0.id })
                     let fresh = list.filter { !existing.contains($0.id) }

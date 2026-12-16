@@ -2,6 +2,7 @@ import SwiftUI
 
 enum AnimeTab: String, CaseIterable, Identifiable {
     case home
+    case live
     case favorites
     case history
     case settings
@@ -10,16 +11,18 @@ enum AnimeTab: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .home: return "首页"
-        case .favorites: return "收藏"
-        case .history: return "历史"
-        case .settings: return "设置"
+        case .home: return L("首页")
+        case .live: return L("直播")
+        case .favorites: return L("收藏")
+        case .history: return L("历史")
+        case .settings: return L("设置")
         }
     }
 
     var icon: String {
         switch self {
         case .home: return "house.fill"
+        case .live: return "tv.fill"
         case .favorites: return "heart.fill"
         case .history: return "clock.arrow.circlepath"
         case .settings: return "gearshape.fill"
@@ -31,6 +34,9 @@ struct AnimeRootView: View {
     @State private var tab: AnimeTab = .home
     @State private var keyboardShown = false
     @AppStorage("anime.appearance") private var appearance = "system"
+    @AppStorage("anime.lang") private var langRaw = "zh"
+
+    private var language: AppLanguage { AppLanguage(rawValue: langRaw) ?? .zh }
     @StateObject private var library = AnimeLibrary()
     @StateObject private var toast = AnimeToastCenter()
 
@@ -51,6 +57,10 @@ struct AnimeRootView: View {
                     .opacity(tab == .home ? 1 : 0)
                     .allowsHitTesting(tab == .home)
 
+                AnimeLiveView()
+                    .opacity(tab == .live ? 1 : 0)
+                    .allowsHitTesting(tab == .live)
+
                 AnimeFavoritesView()
                     .opacity(tab == .favorites ? 1 : 0)
                     .allowsHitTesting(tab == .favorites)
@@ -65,7 +75,7 @@ struct AnimeRootView: View {
             }
 
             AnimeTabBar(selection: $tab)
-                .padding(.horizontal, 28)
+                .padding(.horizontal, 12)
                 .opacity(keyboardShown ? 0 : 1)
                 .ignoresSafeArea(.keyboard, edges: .bottom)
         }
@@ -77,9 +87,13 @@ struct AnimeRootView: View {
             withAnimation(.easeOut(duration: 0.18)) { keyboardShown = false }
         }
         .preferredColorScheme(colorScheme)
+        .environment(\.layoutDirection, language.layoutDirection)
+        .environment(\.font, AnimeFont.s(size: 15))
+        .id(langRaw)
         .animeToast()
         .environmentObject(library)
         .environmentObject(toast)
+        .environmentObject(SubscriptionStore.shared)
     }
 }
 
@@ -115,10 +129,10 @@ struct AnimeTabBar: View {
         } label: {
             VStack(spacing: 3) {
                 Image(systemName: isSelected ? item.icon : item.icon.replacingOccurrences(of: ".fill", with: ""))
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(AnimeFont.s(size: 17, weight: .semibold))
                     .frame(height: 20)
                 Text(item.title)
-                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
+                    .font(AnimeFont.s(size: 10.5, weight: isSelected ? .semibold : .medium))
             }
             .foregroundStyle(isSelected ? AnimeColor.blue : Color.primary.opacity(0.45))
             .frame(maxWidth: .infinity)

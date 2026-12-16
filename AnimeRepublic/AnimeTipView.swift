@@ -110,21 +110,21 @@ struct AnimeTipSheet: View {
                                 .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
                         }
 
-                        Text("赞赏码会保存到相册，用微信或支付宝扫一扫即可")
-                            .font(.system(size: 11))
+                        Text(L("赞赏码会保存到相册，用微信或支付宝扫一扫即可"))
+                            .font(AnimeFont.s(size: 11))
                             .foregroundStyle(Color.primary.opacity(0.38))
                             .multilineTextAlignment(.center)
 
-                        Text("为爱发电 · 你的支持是更新的动力")
-                            .font(.system(size: 12, weight: .medium))
+                        Text(L("为爱发电 · 你的支持是更新的动力"))
+                            .font(AnimeFont.s(size: 12, weight: .medium))
                             .foregroundStyle(Color.primary.opacity(0.45))
                             .padding(.top, 2)
 
                         Button {
                             dismiss()
                         } label: {
-                            Text("知道了")
-                                .font(.system(size: 16, weight: .bold))
+                            Text(L("知道了"))
+                                .font(AnimeFont.s(size: 16, weight: .bold))
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 50)
@@ -137,12 +137,12 @@ struct AnimeTipSheet: View {
                     .padding(.bottom, 28)
                 }
             }
-            .navigationTitle("赞赏开发者")
+            .navigationTitle(L("赞赏开发者"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("关闭") { dismiss() }
-                        .font(.system(size: 15, weight: .semibold))
+                    Button(L("关闭")) { dismiss() }
+                        .font(AnimeFont.s(size: 15, weight: .semibold))
                         .foregroundStyle(AnimeColor.blue)
                 }
             }
@@ -156,17 +156,17 @@ struct AnimeTipSheet: View {
                     .fill(LinearGradient(colors: [AnimeColor.blue, AnimeColor.purple],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                 Image(systemName: "play.fill")
-                    .font(.system(size: 26, weight: .bold))
+                    .font(AnimeFont.s(size: 26, weight: .bold))
                     .foregroundStyle(.white)
             }
             .frame(width: 62, height: 62)
             .shadow(color: AnimeColor.blue.opacity(0.35), radius: 12, x: 0, y: 6)
 
-            Text("赞赏 Comic City")
-                .font(.system(size: 18, weight: .heavy))
+            Text(L("赞赏 Comic City"))
+                .font(AnimeFont.s(size: 18, weight: .heavy))
                 .foregroundStyle(Color.primary)
-            Text("如果这个 App 对你有用，欢迎扫码支持")
-                .font(.system(size: 12))
+            Text(L("如果这个 App 对你有用，欢迎扫码支持"))
+                .font(AnimeFont.s(size: 12))
                 .foregroundStyle(Color.primary.opacity(0.45))
         }
         .padding(.top, 4)
@@ -208,10 +208,10 @@ struct TipRow: View {
                 TipBrandBadge(brand: item.brand)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.title)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(AnimeFont.s(size: 15, weight: .semibold))
                         .foregroundStyle(Color.primary.opacity(0.9))
                     Text(item.subtitle)
-                        .font(.system(size: 11))
+                        .font(AnimeFont.s(size: 11))
                         .foregroundStyle(Color.primary.opacity(0.42))
                 }
                 Spacer(minLength: 6)
@@ -265,11 +265,11 @@ struct TipBrandBadge: View {
                 switch brand {
                 case .wechat:
                     Image(systemName: "bubble.left.and.bubble.right.fill")
-                        .font(.system(size: 19, weight: .semibold))
+                        .font(AnimeFont.s(size: 19, weight: .semibold))
                         .foregroundStyle(.white)
                 case .alipay:
-                    Text("支")
-                        .font(.system(size: 21, weight: .heavy))
+                    Text(L("支"))
+                        .font(AnimeFont.s(size: 21, weight: .heavy))
                         .foregroundStyle(.white)
                 }
             }

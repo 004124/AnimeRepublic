@@ -1,0 +1,187 @@
+import SwiftUI
+import UIKit
+import CoreText
+
+// MARK: - 多语言（简体中文 / English / ئۇيغۇرچە）
+
+enum AppLanguage: String, CaseIterable, Identifiable {
+    case zh
+    case en
+    case ug
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .zh: return "简体中文"
+        case .en: return "English"
+        case .ug: return "ئۇيغۇرچە"
+        }
+    }
+
+    var layoutDirection: LayoutDirection {
+        self == .ug ? .rightToLeft : .leftToRight
+    }
+}
+
+enum LangStore {
+    static let key = "anime.lang"
+
+    static var current: AppLanguage {
+        AppLanguage(rawValue: UserDefaults.standard.string(forKey: key) ?? "zh") ?? .zh
+    }
+
+    static var isUg: Bool { current == .ug }
+
+    static func set(_ lang: AppLanguage) {
+        UserDefaults.standard.set(lang.rawValue, forKey: key)
+    }
+}
+
+func L(_ zh: String) -> String {
+    switch LangStore.current {
+    case .zh: return zh
+    case .en: return zhEn[zh] ?? zh
+    case .ug: return zhUg[zh] ?? zh
+    }
+}
+
+let zhEn: [String: String] = [
+    "首页": "Home", "直播": "Live", "历史": "History", "设置": "Settings",
+    "正在加载详情…": "Loading details…", "播放线路": "Sources", "正在探测画质…": "Detecting quality…",
+    "暂无可用线路": "No sources available", "选集": "Episodes", "正在准备剧集…": "Preparing episodes…",
+    "剧情简介": "Synopsis", "日漫 · 国漫 · 剧场版 · 在线高清播放": "Anime · Movies · HD streaming",
+    "综合": "All", "最新": "Newest", "最热": "Hottest", "评分": "Rating", "全部": "All",
+    "正在加载…": "Loading…", "这个分类暂时没有内容": "No content in this category",
+    "搜索": "Search", "正在搜索…": "Searching…", "没有找到相关动漫": "No results found",
+    "搜索历史": "Search history", "清除": "Clear", "删除": "Delete",
+    "输入片名开始搜索，比如「进击的巨人」": "Type a title to search",
+    "海量动漫 · 高清在线观看": "Thousands of anime · HD streaming",
+    "用户协议与隐私政策": "Terms of Service & Privacy Policy",
+    "请仔细阅读以下条款，同意后方可进入Comic City": "Please read and accept the terms to continue to Comic City",
+    "条款版本 v1.0 · 更新日期 2026-12-16": "Terms v1.0 · Updated 2026-12-16",
+    "同意并进入": "Agree & Continue", "不同意": "Decline",
+    "需要同意协议才能进入": "Agreement required", "重新阅读": "Read again",
+    "使用Comic City需要先阅读并同意《用户协议》和《隐私政策》。如果你不同意，请退出应用。": "You must read and accept the Terms and Privacy Policy to use Comic City. If you disagree, please exit the app.",
+    "我的收藏": "My Favorites", "还没有收藏": "No favorites yet",
+    "在动漫详情页点「收藏」即可加入": "Tap Favorite on a detail page to add it here",
+    "取消收藏": "Remove favorite", "播放历史": "History", "还没有播放记录": "No watch history",
+    "随便点开一集动画，这里就会记住进度": "Play any episode and your progress will appear here",
+    "清空播放历史？": "Clear watch history?", "取消": "Cancel", "清空": "Clear",
+    "清空后无法恢复，收藏不受影响。": "This cannot be undone. Favorites are not affected.",
+    "继续观看": "Continue", "收藏记录": "Favorites", "外观": "Appearance",
+    "正在解析播放地址…": "Resolving stream…", "重试": "Retry", "关闭": "Close",
+    "赞赏码会保存到相册，用微信或支付宝扫一扫即可": "The QR code will be saved to Photos. Scan it with WeChat or Alipay.",
+    "为爱发电 · 你的支持是更新的动力": "Your support keeps updates coming",
+    "知道了": "Got it", "赞赏开发者": "Support Developer", "赞赏 Comic City": "Support Comic City",
+    "如果这个 App 对你有用，欢迎扫码支持": "If this app helps you, feel free to scan to support",
+    "支": "A",
+    "立即播放": "Play now", "收藏": "Favorite", "已收藏": "Favorited",
+    "订阅管理": "Subscriptions", "添加订阅": "Add subscription", "订阅": "Subscription",
+    "内置": "Built-in", "解析结果": "Parsed result", "源": "Source", "直播源": "Live sources",
+    "频道": "Channels", "暂无直播源": "No live sources", "搜索频道": "Search channels",
+    "语言": "Language", "简体中文": "简体中文", "跟随系统": "System", "浅色": "Light", "深色": "Dark",
+    "开发者": "Developer", "为爱发电": "For love", "清除封面缓存": "Clear image cache",
+    "清空播放历史": "Clear history", "播放": "Play", "刷新": "Refresh", "删除订阅": "Delete subscription",
+    "添加": "Add", "切换语言": "Change Language", "切换": "Switch",
+    "确定要把界面语言切换为简体中文吗？切换后界面会重新加载。": "Switch the interface language to Simplified Chinese? The app will reload.",
+    "确定要把界面语言切换为 English 吗？切换后界面会重新加载。": "Switch the interface language to English? The app will reload.",
+    "确定要把界面语言切换为 ئۇيغۇرچە 吗？切换后界面会重新加载。": "Switch the interface language to ئۇيغۇرچە? The app will reload.",
+    "正在播放": "Now Playing", "倍速": "Speed", "比例": "Aspect", "适应": "Fit", "填充": "Fill",
+    "锁定屏幕": "Lock", "已锁定，点击解锁": "Locked, tap to unlock", "投屏": "AirPlay", "全屏": "Fullscreen",
+    "播放历史": "History", "软件介绍": "About", "订阅": "Subscription",
+]
+
+let zhUg: [String: String] = [
+    "首页": "باشبەت", "直播": "بىۋاسىتە", "历史": "تارىخ", "设置": "تەڭشەك",
+    "正在加载详情…": "تەپسىلات يۈكلىنىۋاتىدۇ…", "播放线路": "قويۇش لىنىيەسى",
+    "正在探测画质…": "سۈپەت ئېنىقلىنىۋاتىدۇ…", "暂无可用线路": "ئىشلەيدىغان لىنىيە يوق",
+    "选集": "بۆلۈم تاللاش", "正在准备剧集…": "بۆلۈملەر تەييارلىنىۋاتىدۇ…",
+    "剧情简介": "قىسقىچە مەزمۇن", "日漫 · 国漫 · 剧场版 · 在线高清播放": "ئانىمې · كىنو · يۇقىرى سۈپەتلىك قويۇش",
+    "综合": "ئومۇمىي", "最新": "ئەڭ يېڭى", "最热": "ئەڭ قىزىق", "评分": "باھا", "全部": "ھەممىسى",
+    "正在加载…": "يۈكلىنىۋاتىدۇ…", "这个分类暂时没有内容": "بۇ تۈردە مەزمۇن يوق",
+    "搜索": "ئىزدەش", "正在搜索…": "ئىزدەۋاتىدۇ…", "没有找到相关动漫": "مۇناسىۋەتلىك ئانىمې تېپىلمىدى",
+    "搜索历史": "ئىزدەش تارىخى", "清除": "تازىلاش", "删除": "ئۆچۈرۈش",
+    "输入片名开始搜索，比如「进击的巨人」": "ئىزدەش ئۈچۈن ئىسىم كىرگۈزۈڭ",
+    "海量动漫 · 高清在线观看": "نۇرغۇن ئانىمې · يۇقىرى سۈپەتتە كۆرۈش",
+    "用户协议与隐私政策": "ئىشلەتكۈچى كېلىشىمى ۋە مەخپىيەتلىك سىياسىتى",
+    "请仔细阅读以下条款，同意后方可进入Comic City": "تۆۋەندىكى شەرتلەرنى ئوقۇپ قوبۇل قىلغاندىن كېيىن Comic City غا كىرىڭ",
+    "条款版本 v1.0 · 更新日期 2026-12-16": "نەشرى v1.0 · يېڭىلاندى 2026-12-16",
+    "同意并进入": "قوشۇلۇش ۋە كىرىش", "不同意": "قوشۇلماسلىق",
+    "需要同意协议才能进入": "كېلىشىمگە قوشۇلۇش كېرەك", "重新阅读": "قايتا ئوقۇش",
+    "使用Comic City需要先阅读并同意《用户协议》和《隐私政策》。如果你不同意，请退出应用。": "Comic City نى ئىشلىتىش ئۈچۈن ئىشلەتكۈچى كېلىشىمى ۋە مەخپىيەتلىك سىياسىتىگە قوشۇلۇش كېرەك. قوشۇلمىسىڭىز ئەپتىن چېكىنىڭ.",
+    "我的收藏": "ياقتۇرغانلىرىم", "还没有收藏": "تېخى ياقتۇرغان يوق",
+    "在动漫详情页点「收藏」即可加入": "تەپسىلات بېتىدە «ياقتۇرۇش» نى بېسىڭ",
+    "取消收藏": "ياقتۇرۇشتىن ۋاز كېچىش", "播放历史": "قويۇش تارىخى", "还没有播放记录": "قويۇش خاتىرىسى يوق",
+    "随便点开一集动画，这里就会记住进度": "ھەرقانداق بىر بۆلۈمنى قويۇڭ، ئىلگىرىلەش ساقلىنىدۇ",
+    "清空播放历史؟": "قويۇش تارىخى تازىلانسۇنمۇ؟", "取消": "بىكار قىلىش", "清空": "تازىلاش",
+    "清空后无法恢复，收藏不受影响。": "تازىلانغاندىن كېيىن ئەسلىگە كەلمەيدۇ، ياقتۇرۇشلارغا تەسىر يوق.",
+    "继续观看": "داۋاملاشتۇرۇش", "收藏记录": "ياقتۇرۇش خاتىرىسى", "外观": "كۆرۈنۈش",
+    "正在解析播放地址…": "قويۇش ئادرېسى ئېنىقلىنىۋاتىدۇ…", "重试": "قايتا سىناش", "关闭": "تاقاش",
+    "赞赏码会保存到相册，用微信或支付宝扫一扫即可": "كود ئالبومغا ساقلىنىدۇ، ئۈندىدار ياكى ئالپاي بىلەن سىكاننېرلىڭ",
+    "为爱发电 · 你的支持是更新的动力": "قوللىشىڭىز يېڭىلاش كۈچى",
+    "知道了": "چۈشەندىم", "赞赏开发者": "ئىشلەپچىقارغۇچىنى قوللاش", "赞赏 Comic City": "Comic City نى قوللاش",
+    "如果这个 App 对你有用，欢迎扫码支持": "بۇ ئەپ پايدىلىق بولسا قوللىسىڭىز بولىدۇ",
+    "支": "ئ",
+    "立即播放": "ھازىر قويۇش", "收藏": "ياقتۇرۇش", "已收藏": "ياقتۇرۇلدى",
+    "订阅管理": "مۇشتەرىيەت باشقۇرۇش", "添加订阅": "مۇشتەرىيەت قوشۇش", "订阅": "مۇشتەرىيەت",
+    "内置": "ئىچكى", "解析结果": "ئانالىز نەتىجىسى", "源": "مەنبە", "直播源": "بىۋاسىتە مەنبە",
+    "频道": "قانال", "暂无直播源": "بىۋاسىتە مەنبە يوق", "搜索频道": "قانال ئىزدەش",
+    "语言": "تىل", "简体中文": "ئاددىيلاشتۇرۇلغان خەنزۇچە", "跟随系统": "سىستېمىغا ئەگىشىش",
+    "浅色": "يورۇق", "深色": "قاراڭغۇ", "开发者": "ئىشلەپچىقارغۇچى", "为爱发电": "مۇھەببەت ئۈچۈن",
+    "清除封面缓存": "رەسىم كەشىنى تازىلاش", "清空播放历史": "تارىخنى تازىلاش", "播放": "قويۇش",
+    "刷新": "يېڭىلاش", "删除订阅": "مۇشتەرىيەتنى ئۆچۈرۈش", "添加": "قوشۇش",
+    "切换语言": "تىل ئالماشتۇرۇش", "切换": "ئالماشتۇرۇش",
+    "确定要把界面语言切换为简体中文吗？切换后界面会重新加载。": "كۆرۈنۈش تىلىنى ئاددىيلاشتۇرۇلغان خەنزۇچىگە ئالماشتۇرامسىز؟ ئەپ قايتا يۈكلىنىدۇ.",
+    "确定要把界面语言切换为 English 吗？切换后界面会重新加载。": "كۆرۈنۈش تىلىنى English غا ئالماشتۇرامسىز؟ ئەپ قايتا يۈكلىنىدۇ.",
+    "确定要把界面语言切换为 ئۇيغۇرچە 吗？切换后界面会重新加载。": "كۆرۈنۈش تىلىنى ئۇيغۇرچىگە ئالماشتۇرامسىز؟ ئەپ قايتا يۈكلىنىدۇ.",
+    "正在播放": "قويۇلۇۋاتىدۇ", "倍速": "سۈرئەت", "比例": "نىسبەت", "适应": "ماسلىشىش", "填充": "تولتۇرۇش",
+    "锁定屏幕": "ئېكران قۇلۇپلاش", "已锁定，点击解锁": "قۇلۇپلاندى، ئېچىش ئۈچۈن چېكىڭ", "投屏": "تارقىتىش", "全屏": "پۈتۈن ئېكران",
+    "软件介绍": "ئەپ توغرىسىدا",
+]
+
+// MARK: - 全局字体（维吾尔语使用内置 Uyfonts11.ttf，其余系统字体）
+
+enum AnimeFont {
+    private static var cgFont: CGFont?
+
+    static func registerFonts() {
+        guard let url = Bundle.main.url(forResource: "Uyfonts11", withExtension: "ttf") else { return }
+        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        if let provider = CGDataProvider(url: url as CFURL), let font = CGFont(provider) {
+            cgFont = font
+        }
+    }
+
+    private static func customUIFont(size: CGFloat) -> UIFont? {
+        guard let cgFont else { return nil }
+        let ctFont = CTFontCreateWithGraphicsFont(cgFont, size, nil, nil)
+        return unsafeBitCast(ctFont, to: UIFont.self)
+    }
+
+    static func containsArabicScript(_ text: String) -> Bool {
+        for scalar in text.unicodeScalars {
+            let v = scalar.value
+            if (0x0600...0x06FF).contains(v) || (0x0750...0x077F).contains(v)
+                || (0x08A0...0x08FF).contains(v) || (0xFB50...0xFDFF).contains(v)
+                || (0xFE70...0xFEFF).contains(v) {
+                return true
+            }
+        }
+        return false
+    }
+
+    static func s(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
+        if LangStore.isUg, let uiFont = customUIFont(size: size) {
+            return Font(uiFont)
+        }
+        return .system(size: size, weight: weight, design: design)
+    }
+
+    static func text(_ string: String, size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
+        if LangStore.isUg || containsArabicScript(string), let uiFont = customUIFont(size: size) {
+            return Font(uiFont)
+        }
+        return .system(size: size, weight: weight, design: design)
+    }
+}

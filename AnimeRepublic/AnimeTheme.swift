@@ -59,9 +59,9 @@ struct AnimeMainButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if let icon {
-                    Image(systemName: icon).font(.system(size: 13, weight: .semibold))
+                    Image(systemName: icon).font(AnimeFont.s(size: 13, weight: .semibold))
                 }
-                Text(title).font(.system(size: 14, weight: .semibold))
+                Text(title).font(AnimeFont.s(size: 14, weight: .semibold))
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
@@ -80,7 +80,7 @@ struct AnimeTag: View {
     var color: Color = AnimeColor.blue
     var body: some View {
         Text(text)
-            .font(.system(size: 11, weight: .semibold))
+            .font(AnimeFont.s(size: 11, weight: .semibold))
             .foregroundStyle(color)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
@@ -160,7 +160,7 @@ struct AnimeImage: View {
                     .scaledToFill()
             } else {
                 Image(systemName: "photo")
-                    .font(.system(size: 22, weight: .light))
+                    .font(AnimeFont.s(size: 22, weight: .light))
                     .foregroundStyle(Color.primary.opacity(0.18))
             }
         }
@@ -193,7 +193,7 @@ struct AnimeToastModifier: ViewModifier {
         content.overlay(alignment: .top) {
             if let message = toast.message {
                 Text(message)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(AnimeFont.s(size: 13, weight: .medium))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)

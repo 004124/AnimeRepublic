@@ -24,6 +24,10 @@ enum AnimeOrientation {
 struct AnimeRepublicApp: App {
     @UIApplicationDelegateAdaptor(AnimeAppDelegate.self) private var appDelegate
 
+    init() {
+        AnimeFont.registerFonts()
+    }
+
     var body: some Scene {
         WindowGroup {
             AnimeLaunchContainer()

@@ -31,11 +31,11 @@ struct AnimeFavoritesList: View {
                     if showsHeader {
                         HStack(alignment: .center) {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("我的收藏")
-                                    .font(.system(size: 26, weight: .heavy))
+                                Text(L("我的收藏"))
+                                    .font(AnimeFont.s(size: 26, weight: .heavy))
                                     .foregroundStyle(Color.primary)
                                 Text(library.favorites.isEmpty ? "收藏的动漫会出现在这里" : "共 \(library.favorites.count) 部动漫")
-                                    .font(.system(size: 12))
+                                    .font(AnimeFont.s(size: 12))
                                     .foregroundStyle(Color.primary.opacity(0.45))
                             }
                             Spacer()
@@ -43,7 +43,7 @@ struct AnimeFavoritesList: View {
                         .padding(.top, 4)
                     } else if !library.favorites.isEmpty {
                         Text("共 \(library.favorites.count) 部动漫")
-                            .font(.system(size: 12))
+                            .font(AnimeFont.s(size: 12))
                             .foregroundStyle(Color.primary.opacity(0.45))
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -51,13 +51,13 @@ struct AnimeFavoritesList: View {
                     if library.favorites.isEmpty {
                         VStack(spacing: 10) {
                             Image(systemName: "heart")
-                                .font(.system(size: 36, weight: .light))
+                                .font(AnimeFont.s(size: 36, weight: .light))
                                 .foregroundStyle(Color.primary.opacity(0.25))
-                            Text("还没有收藏")
-                                .font(.system(size: 13.5, weight: .semibold))
+                            Text(L("还没有收藏"))
+                                .font(AnimeFont.s(size: 13.5, weight: .semibold))
                                 .foregroundStyle(Color.primary.opacity(0.55))
-                            Text("在动漫详情页点「收藏」即可加入")
-                                .font(.system(size: 12))
+                            Text(L("在动漫详情页点「收藏」即可加入"))
+                                .font(AnimeFont.s(size: 12))
                                 .foregroundStyle(Color.primary.opacity(0.38))
                         }
                         .padding(.top, 90)
@@ -75,7 +75,7 @@ struct AnimeFavoritesList: View {
                                         toast.show("已取消收藏")
                                     } label: {
                                         Image(systemName: "xmark")
-                                            .font(.system(size: 9, weight: .bold))
+                                            .font(AnimeFont.s(size: 9, weight: .bold))
                                             .foregroundStyle(.white)
                                             .frame(width: 22, height: 22)
                                             .background(Color.black.opacity(0.55), in: Circle())
@@ -88,7 +88,7 @@ struct AnimeFavoritesList: View {
                                         library.removeFavorite(fav.id)
                                         toast.show("已取消收藏")
                                     } label: {
-                                        Label("取消收藏", systemImage: "heart.slash")
+                                        Label(L("取消收藏"), systemImage: "heart.slash")
                                     }
                                 }
                             }
@@ -130,11 +130,11 @@ struct AnimeHistoryList: View {
                     if showsHeader {
                         HStack(alignment: .center) {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("播放历史")
-                                    .font(.system(size: 26, weight: .heavy))
+                                Text(L("播放历史"))
+                                    .font(AnimeFont.s(size: 26, weight: .heavy))
                                     .foregroundStyle(Color.primary)
                                 Text(library.history.isEmpty ? "看过的动漫会记录在这里" : "共 \(library.history.count) 条记录")
-                                    .font(.system(size: 12))
+                                    .font(AnimeFont.s(size: 12))
                                     .foregroundStyle(Color.primary.opacity(0.45))
                             }
                             Spacer()
@@ -146,7 +146,7 @@ struct AnimeHistoryList: View {
                     } else if !library.history.isEmpty {
                         HStack {
                             Text("共 \(library.history.count) 条记录")
-                                .font(.system(size: 12))
+                                .font(AnimeFont.s(size: 12))
                                 .foregroundStyle(Color.primary.opacity(0.45))
                             Spacer()
                             clearButton
@@ -156,13 +156,13 @@ struct AnimeHistoryList: View {
                     if library.history.isEmpty {
                         VStack(spacing: 10) {
                             Image(systemName: "clock.arrow.circlepath")
-                                .font(.system(size: 36, weight: .light))
+                                .font(AnimeFont.s(size: 36, weight: .light))
                                 .foregroundStyle(Color.primary.opacity(0.25))
-                            Text("还没有播放记录")
-                                .font(.system(size: 13.5, weight: .semibold))
+                            Text(L("还没有播放记录"))
+                                .font(AnimeFont.s(size: 13.5, weight: .semibold))
                                 .foregroundStyle(Color.primary.opacity(0.55))
-                            Text("随便点开一集动画，这里就会记住进度")
-                                .font(.system(size: 12))
+                            Text(L("随便点开一集动画，这里就会记住进度"))
+                                .font(AnimeFont.s(size: 12))
                                 .foregroundStyle(Color.primary.opacity(0.38))
                         }
                         .padding(.top, 90)
@@ -177,14 +177,14 @@ struct AnimeHistoryList: View {
                 .padding(.bottom, showsHeader ? 120 : 40)
             }
         }
-        .alert("清空播放历史？", isPresented: $confirmClear) {
-            Button("取消", role: .cancel) {}
-            Button("清空", role: .destructive) {
+        .alert(L("清空播放历史？"), isPresented: $confirmClear) {
+            Button(L("取消"), role: .cancel) {}
+            Button(L("清空"), role: .destructive) {
                 library.clearHistory()
                 toast.show("播放历史已清空")
             }
         } message: {
-            Text("清空后无法恢复，收藏不受影响。")
+            Text(L("清空后无法恢复，收藏不受影响。"))
         }
     }
 
@@ -192,8 +192,8 @@ struct AnimeHistoryList: View {
         Button {
             confirmClear = true
         } label: {
-            Text("清空")
-                .font(.system(size: 13, weight: .semibold))
+            Text(L("清空"))
+                .font(AnimeFont.s(size: 13, weight: .semibold))
                 .foregroundStyle(AnimeColor.pink)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
@@ -217,17 +217,17 @@ struct AnimeHistoryList: View {
 
                     VStack(alignment: .leading, spacing: 5) {
                         Text(rec.name)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(AnimeFont.s(size: 14, weight: .semibold))
                             .foregroundStyle(Color.primary.opacity(0.92))
                             .lineLimit(1)
                         Text("看到 第 \(rec.episode + 1) 集 · \(rec.residualText)")
-                            .font(.system(size: 11.5))
+                            .font(AnimeFont.s(size: 11.5))
                             .foregroundStyle(Color.primary.opacity(0.5))
                             .lineLimit(1)
                         HStack(spacing: 6) {
                             AnimeTag(text: rec.sourceName, color: AnimeColor.blue)
-                            Text("继续观看")
-                                .font(.system(size: 11.5, weight: .semibold))
+                            Text(L("继续观看"))
+                                .font(AnimeFont.s(size: 11.5, weight: .semibold))
                                 .foregroundStyle(AnimeColor.blue)
                         }
                         GeometryReader { geo in
@@ -243,7 +243,7 @@ struct AnimeHistoryList: View {
                     Spacer(minLength: 0)
 
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(AnimeFont.s(size: 12, weight: .semibold))
                         .foregroundStyle(Color.primary.opacity(0.3))
                 }
                 .padding(10)
@@ -263,7 +263,7 @@ struct AnimeHistoryList: View {
                 toast.show("已删除这条记录")
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(AnimeFont.s(size: 10, weight: .bold))
                     .foregroundStyle(Color.primary.opacity(0.45))
                     .frame(width: 28, height: 28)
                     .background(Color.primary.opacity(0.07), in: Circle())
@@ -278,10 +278,14 @@ struct AnimeHistoryList: View {
 struct AnimeSettingsView: View {
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
+    @EnvironmentObject private var store: SubscriptionStore
     @AppStorage("anime.appearance") private var appearance = "system"
+    @AppStorage("anime.lang") private var langRaw = "zh"
 
     @State private var confirmClear = false
     @State private var showTip = false
+    @State private var pendingLang: AppLanguage?
+    @State private var showLangConfirm = false
 
     private var version: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
@@ -301,7 +305,7 @@ struct AnimeSettingsView: View {
                         VStack(spacing: 0) {
                             NavigationLink {
                                 AnimeHistoryList(showsHeader: false)
-                                    .navigationTitle("播放历史")
+                                    .navigationTitle(L("播放历史"))
                                     .navigationBarTitleDisplayMode(.inline)
                             } label: {
                                 settingsRow(icon: "clock.arrow.circlepath", color: AnimeColor.blue,
@@ -314,7 +318,7 @@ struct AnimeSettingsView: View {
 
                             NavigationLink {
                                 AnimeFavoritesList(showsHeader: false)
-                                    .navigationTitle("收藏记录")
+                                    .navigationTitle(L("收藏记录"))
                                     .navigationBarTitleDisplayMode(.inline)
                             } label: {
                                 settingsRow(icon: "heart.fill", color: AnimeColor.pink,
@@ -325,15 +329,40 @@ struct AnimeSettingsView: View {
                         }
                         .animeCard(padding: 4, corner: 18)
 
+                        // 订阅管理
+                        NavigationLink {
+                            SubscriptionManagementView()
+                        } label: {
+                            settingsRow(icon: "square.stack.3d.up.fill", color: AnimeColor.purple,
+                                        title: L("订阅管理"),
+                                        detail: "\(store.allSites().count) 源")
+                        }
+                        .buttonStyle(.plain)
+                        .animeCard(padding: 4, corner: 18)
+
                         // 外观
                         VStack(alignment: .leading, spacing: 10) {
-                            Label("外观", systemImage: "circle.lefthalf.filled")
-                                .font(.system(size: 13, weight: .semibold))
+                            Label(L("外观"), systemImage: "circle.lefthalf.filled")
+                                .font(AnimeFont.s(size: 13, weight: .semibold))
                                 .foregroundStyle(AnimeColor.blue)
                             HStack(spacing: 8) {
                                 appearanceChip(id: "light", title: "浅色", icon: "sun.max.fill", color: AnimeColor.orange)
                                 appearanceChip(id: "dark", title: "深色", icon: "moon.fill", color: Color(red: 0.36, green: 0.40, blue: 0.90))
                                 appearanceChip(id: "system", title: "跟随系统", icon: "gearshape.fill", color: AnimeColor.blue)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .animeCard(padding: 14, corner: 18)
+
+                        // 语言
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label(L("语言"), systemImage: "globe")
+                                .font(AnimeFont.s(size: 13, weight: .semibold))
+                                .foregroundStyle(AnimeColor.blue)
+                            HStack(spacing: 8) {
+                                ForEach(AppLanguage.allCases) { lang in
+                                    languageChip(lang)
+                                }
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -402,14 +431,28 @@ struct AnimeSettingsView: View {
             AnimeTipSheet()
                 .environmentObject(toast)
         }
-        .alert("清空播放历史？", isPresented: $confirmClear) {
-            Button("取消", role: .cancel) {}
-            Button("清空", role: .destructive) {
+        .alert(L("切换语言"), isPresented: $showLangConfirm) {
+            Button(L("取消"), role: .cancel) { pendingLang = nil }
+            Button(L("切换")) {
+                if let target = pendingLang {
+                    LangStore.set(target)
+                    langRaw = target.rawValue
+                    pendingLang = nil
+                }
+            }
+        } message: {
+            if let target = pendingLang {
+                Text(switchMessage(target))
+            }
+        }
+        .alert(L("清空播放历史？"), isPresented: $confirmClear) {
+            Button(L("取消"), role: .cancel) {}
+            Button(L("清空"), role: .destructive) {
                 library.clearHistory()
                 toast.show("播放历史已清空")
             }
         } message: {
-            Text("清空后无法恢复，收藏不受影响。")
+            Text(L("清空后无法恢复，收藏不受影响。"))
         }
     }
 
@@ -430,10 +473,10 @@ struct AnimeSettingsView: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Comic City")
-                        .font(.system(size: 18, weight: .bold))
+                        .font(AnimeFont.s(size: 18, weight: .bold))
                         .foregroundStyle(Color.primary)
                     Text("版本 \(version)")
-                        .font(.system(size: 12))
+                        .font(AnimeFont.s(size: 12))
                         .foregroundStyle(Color.primary.opacity(0.5))
                 }
                 Spacer()
@@ -445,6 +488,38 @@ struct AnimeSettingsView: View {
         .padding(.top, 4)
     }
 
+    private func languageChip(_ lang: AppLanguage) -> some View {
+        let active = langRaw == lang.rawValue
+        return Button {
+            guard !active else { return }
+            pendingLang = lang
+            showLangConfirm = true
+        } label: {
+            Text(lang.title)
+                .font(AnimeFont.text(lang.title, size: 12.5, weight: active ? .semibold : .medium))
+                .foregroundStyle(active ? .white : Color.primary.opacity(0.72))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity)
+                .frame(height: 38)
+                .background(active ? AnimeColor.blue : Color.primary.opacity(0.055),
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(active ? Color.clear : Color.primary.opacity(0.07), lineWidth: 1)
+                }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func switchMessage(_ target: AppLanguage) -> String {
+        switch target {
+        case .zh: return L("确定要把界面语言切换为简体中文吗？切换后界面会重新加载。")
+        case .en: return L("确定要把界面语言切换为 English 吗？切换后界面会重新加载。")
+        case .ug: return L("确定要把界面语言切换为 ئۇيغۇرچە 吗？切换后界面会重新加载。")
+        }
+    }
+
     private func appearanceChip(id: String, title: String, icon: String, color: Color) -> some View {
         let active = appearance == id
         return Button {
@@ -452,10 +527,10 @@ struct AnimeSettingsView: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(AnimeFont.s(size: 11, weight: .semibold))
                     .foregroundStyle(active ? .white : color)
-                Text(title)
-                    .font(.system(size: 12.5, weight: active ? .semibold : .medium))
+                Text(L(title))
+                    .font(AnimeFont.s(size: 12.5, weight: active ? .semibold : .medium))
                     .foregroundStyle(active ? .white : Color.primary.opacity(0.72))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -475,22 +550,22 @@ struct AnimeSettingsView: View {
     private func settingsRow(icon: String, color: Color, title: String, detail: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
+                .font(AnimeFont.s(size: 13, weight: .semibold))
                 .foregroundStyle(color)
                 .frame(width: 28, height: 28)
                 .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            Text(title)
-                .font(.system(size: 14, weight: .medium))
+            Text(L(title))
+                .font(AnimeFont.s(size: 14, weight: .medium))
                 .foregroundStyle(Color.primary.opacity(0.88))
             Spacer()
             if !detail.isEmpty {
                 Text(detail)
-                    .font(.system(size: 12))
+                    .font(AnimeFont.s(size: 12))
                     .foregroundStyle(Color.primary.opacity(0.4))
                     .lineLimit(1)
             }
             Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .semibold))
+                .font(AnimeFont.s(size: 11, weight: .semibold))
                 .foregroundStyle(Color.primary.opacity(0.25))
         }
         .padding(.horizontal, 12)

@@ -38,7 +38,7 @@ struct AnimeSplashView: View {
                 // 星光
                 ForEach(Array(stars.enumerated()), id: \.offset) { index, star in
                     Image(systemName: index % 2 == 0 ? "sparkle" : "star.fill")
-                        .font(.system(size: star.size, weight: .semibold))
+                        .font(AnimeFont.s(size: star.size, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.85))
                         .position(x: geo.size.width * star.x, y: geo.size.height * star.y)
                         .opacity(twinkle ? 0.9 : 0.25)
@@ -68,11 +68,11 @@ struct AnimeSplashView: View {
 
                     VStack(spacing: 8) {
                         Text("Comic City")
-                            .font(.system(size: 32, weight: .heavy))
+                            .font(AnimeFont.s(size: 32, weight: .heavy))
                             .foregroundStyle(.white)
                             .shadow(color: AnimeColor.blue.opacity(0.6), radius: 12, x: 0, y: 4)
-                        Text("海量动漫 · 高清在线观看")
-                            .font(.system(size: 14, weight: .medium))
+                        Text(L("海量动漫 · 高清在线观看"))
+                            .font(AnimeFont.s(size: 14, weight: .medium))
                             .foregroundStyle(.white.opacity(0.65))
                             .tracking(1.5)
                     }
@@ -82,7 +82,7 @@ struct AnimeSplashView: View {
                     Spacer()
 
                     Text("Greasy")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(AnimeFont.s(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.4))
                         .padding(.bottom, 26)
                         .opacity(titleIn ? 1 : 0)
@@ -153,11 +153,11 @@ struct AnimeTermsGateView: View {
                         .frame(width: 56, height: 56)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .shadow(color: AnimeColor.blue.opacity(0.3), radius: 8, x: 0, y: 4)
-                    Text("用户协议与隐私政策")
-                        .font(.system(size: 21, weight: .bold))
+                    Text(L("用户协议与隐私政策"))
+                        .font(AnimeFont.s(size: 21, weight: .bold))
                         .foregroundStyle(Color.primary)
-                    Text("请仔细阅读以下条款，同意后方可进入Comic City")
-                        .font(.system(size: 12))
+                    Text(L("请仔细阅读以下条款，同意后方可进入Comic City"))
+                        .font(AnimeFont.s(size: 12))
                         .foregroundStyle(Color.primary.opacity(0.5))
                 }
                 .padding(.top, 26)
@@ -181,8 +181,8 @@ struct AnimeTermsGateView: View {
                             ("五、数据安全与联系", "本机数据保存在应用沙盒内，由系统沙盒机制保护。若你对本政策有疑问，或需要投诉侵权内容，可通过「设置 → 开发者」联系我们。")
                         ])
 
-                        Text("条款版本 v1.0 · 更新日期 2026-12-16")
-                            .font(.system(size: 11))
+                        Text(L("条款版本 v1.0 · 更新日期 2026-12-16"))
+                            .font(AnimeFont.s(size: 11))
                             .foregroundStyle(Color.primary.opacity(0.35))
                             .frame(maxWidth: .infinity, alignment: .center)
                             .padding(.top, 2)
@@ -200,8 +200,8 @@ struct AnimeTermsGateView: View {
                     Button {
                         onAgree()
                     } label: {
-                        Text("同意并进入")
-                            .font(.system(size: 16, weight: .bold))
+                        Text(L("同意并进入"))
+                            .font(AnimeFont.s(size: 16, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
@@ -213,8 +213,8 @@ struct AnimeTermsGateView: View {
                     Button {
                         declined = true
                     } label: {
-                        Text("不同意")
-                            .font(.system(size: 14, weight: .medium))
+                        Text(L("不同意"))
+                            .font(AnimeFont.s(size: 14, weight: .medium))
                             .foregroundStyle(Color.primary.opacity(0.5))
                             .frame(maxWidth: .infinity)
                             .frame(height: 40)
@@ -227,27 +227,27 @@ struct AnimeTermsGateView: View {
                 .background(.ultraThinMaterial)
             }
         }
-        .alert("需要同意协议才能进入", isPresented: $declined) {
-            Button("重新阅读", role: .cancel) {}
+        .alert(L("需要同意协议才能进入"), isPresented: $declined) {
+            Button(L("重新阅读"), role: .cancel) {}
         } message: {
-            Text("使用Comic City需要先阅读并同意《用户协议》和《隐私政策》。如果你不同意，请退出应用。")
+            Text(L("使用Comic City需要先阅读并同意《用户协议》和《隐私政策》。如果你不同意，请退出应用。"))
         }
     }
 
     private func termsSection(title: String, items: [(String, String)]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.system(size: 15, weight: .bold))
+                .font(AnimeFont.s(size: 15, weight: .bold))
                 .foregroundStyle(AnimeColor.blue)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(item.0)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(AnimeFont.s(size: 13, weight: .semibold))
                         .foregroundStyle(Color.primary.opacity(0.85))
                     Text(item.1)
-                        .font(.system(size: 12))
+                        .font(AnimeFont.s(size: 12))
                         .foregroundStyle(Color.primary.opacity(0.62))
                         .lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)

@@ -1,0 +1,293 @@
+import Foundation
+import SwiftUI
+
+// MARK: - TVBox 订阅模型
+
+struct TVBoxSite: Codable, Hashable, Identifiable {
+    var id: String { key.isEmpty ? name : key }
+    let key: String
+    let name: String
+    let type: Int?
+    let api: String
+    let ext: String
+    let searchable: Bool
+
+    /// 类型标签：JS / PY / JAR / JSON / API / 本地
+    var kindLabel: String {
+        let lower = api.lowercased()
+        if lower.hasSuffix(".js") || lower.contains(".js?") { return "JS" }
+        if lower.hasSuffix(".py") || lower.contains(".py?") { return "PY" }
+        if lower.hasSuffix(".jar") || lower.contains(".jar?") || lower.hasPrefix("csp_") { return "JAR" }
+        if lower.hasSuffix(".json") || lower.contains(".json?") { return "JSON" }
+        if lower.hasPrefix("http") { return "API" }
+        if lower.hasPrefix("builtin://") { return "BUILTIN" }
+        return "本地"
+    }
+
+    var isBuiltin: Bool { api == "builtin://comic-city" }
+
+    /// 是否能按通用 CMS JSON 接口直接请求
+    var isGenericPlayable: Bool {
+        if isBuiltin { return false }
+        let lower = api.lowercased()
+        guard lower.hasPrefix("http://") || lower.hasPrefix("https://") else { return false }
+        if lower.hasSuffix(".js") || lower.contains(".js?") { return false }
+        if lower.hasSuffix(".py") || lower.contains(".py?") { return false }
+        if lower.hasSuffix(".jar") || lower.contains(".jar?") { return false }
+        return true
+    }
+
+    var extPreview: String {
+        let v = ext.trimmingCharacters(in: .whitespacesAndNewlines)
+        if v.isEmpty { return "—" }
+        if v.count > 42 { return String(v.prefix(42)) + "…" }
+        return v
+    }
+}
+
+struct TVBoxLive: Codable, Hashable, Identifiable {
+    var id: String { "\(name)|\(url)" }
+    let name: String
+    let url: String
+    let group: String
+    let ua: String
+    let logo: String
+}
+
+struct TVBoxParse: Codable, Hashable, Identifiable {
+    var id: String { "\(name)|\(url)" }
+    let name: String
+    let url: String
+    let type: Int?
+}
+
+struct TVBoxSubscription: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var url: String
+    var builtin: Bool
+    var updatedAt: Double
+    var sites: [TVBoxSite]
+    var lives: [TVBoxLive]
+    var parses: [TVBoxParse]
+
+    static let builtinID = "builtin-comic-city"
+    static let builtinSiteKey = "comiccity"
+
+    static var builtin: TVBoxSubscription {
+        TVBoxSubscription(id: builtinID,
+                          name: "Comic City 内置源",
+                          url: "",
+                          builtin: true,
+                          updatedAt: 0,
+                          sites: [TVBoxSite(key: builtinSiteKey, name: "Comic City 动漫", type: nil,
+                                            api: "builtin://comic-city", ext: "", searchable: true)],
+                          lives: [],
+                          parses: [])
+    }
+}
+
+// MARK: - 订阅管理（持久化 + TVBox 解析）
+
+final class SubscriptionStore: ObservableObject {
+    static let shared = SubscriptionStore()
+
+    @Published var subscriptions: [TVBoxSubscription] = []
+    @Published var activeSiteKey: String {
+        didSet { UserDefaults.standard.set(activeSiteKey, forKey: Self.activeKey) }
+    }
+
+    private static let listKey = "anime.subscriptions.v1"
+    private static let activeKey = "anime.activeSite"
+
+    init() {
+        let savedActive = UserDefaults.standard.string(forKey: Self.activeKey)
+        activeSiteKey = savedActive ?? "\(TVBoxSubscription.builtinID)|\(TVBoxSubscription.builtinSiteKey)"
+        load()
+    }
+
+    private func load() {
+        if let data = UserDefaults.standard.data(forKey: Self.listKey),
+           let list = try? JSONDecoder().decode([TVBoxSubscription].self, from: data) {
+            subscriptions = list
+        }
+        if subscriptions.isEmpty {
+            subscriptions = [TVBoxSubscription.builtin]
+        } else if !subscriptions.contains(where: { $0.id == TVBoxSubscription.builtinID }) {
+            subscriptions.insert(TVBoxSubscription.builtin, at: 0)
+        }
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(subscriptions) {
+            UserDefaults.standard.set(data, forKey: Self.listKey)
+        }
+    }
+
+    /// 所有站点（带所属订阅）
+    func allSites() -> [(sub: TVBoxSubscription, site: TVBoxSite)] {
+        var out: [(TVBoxSubscription, TVBoxSite)] = []
+        for sub in subscriptions {
+            for site in sub.sites {
+                out.append((sub, site))
+            }
+        }
+        return out
+    }
+
+    var activeSite: TVBoxSite? {
+        let parts = activeSiteKey.split(separator: "|", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return subscriptions.first?.sites.first }
+        guard let sub = subscriptions.first(where: { $0.id == parts[0] }) else { return subscriptions.first?.sites.first }
+        return sub.sites.first(where: { $0.key == parts[1] }) ?? sub.sites.first ?? subscriptions.first?.sites.first
+    }
+
+    var activeSiteName: String {
+        activeSite?.name ?? "Comic City"
+    }
+
+    func select(sub: TVBoxSubscription, site: TVBoxSite) {
+        activeSiteKey = "\(sub.id)|\(site.key)"
+    }
+
+    func isActive(sub: TVBoxSubscription, site: TVBoxSite) -> Bool {
+        activeSiteKey == "\(sub.id)|\(site.key)"
+    }
+
+    /// 直播源（所有订阅汇总）
+    func allLiveSources() -> [TVBoxLive] {
+        var out: [TVBoxLive] = []
+        for sub in subscriptions {
+            out.append(contentsOf: sub.lives)
+        }
+        return out
+    }
+
+    // MARK: 订阅增删改
+
+    @discardableResult
+    func addSubscription(jsonData: Data, name: String, url: String) throws -> TVBoxSubscription {
+        let sub = try SubscriptionStore.parseTVBox(jsonData, name: name, url: url)
+        subscriptions.append(sub)
+        save()
+        return sub
+    }
+
+    func addSubscription(urlString: String) async throws -> TVBoxSubscription {
+        let raw = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { throw AnimeError.message("请输入订阅地址") }
+
+        // 支持直接粘贴 JSON 文本
+        if raw.hasPrefix("{"), let data = raw.data(using: .utf8) {
+            return try addSubscription(jsonData: data, name: "粘贴的订阅", url: "")
+        }
+        guard let url = URL(string: raw), raw.lowercased().hasPrefix("http") else {
+            throw AnimeError.message("订阅地址无效")
+        }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        request.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            throw AnimeError.message("下载订阅失败：\(error.localizedDescription)")
+        }
+        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+            throw AnimeError.message("订阅返回 HTTP \(http.statusCode)")
+        }
+        let host = url.host ?? "TVBox 订阅"
+        let name = url.lastPathComponent.replacingOccurrences(of: ".json", with: "").isEmpty ? host : url.lastPathComponent
+        return try addSubscription(jsonData: data, name: name, url: raw)
+    }
+
+    func refresh(_ sub: TVBoxSubscription) async throws -> TVBoxSubscription {
+        guard !sub.builtin, !sub.url.isEmpty else { throw AnimeError.message("该订阅无法刷新") }
+        guard let url = URL(string: sub.url) else { throw AnimeError.message("订阅地址无效") }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        request.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+            throw AnimeError.message("订阅返回 HTTP \(http.statusCode)")
+        }
+        var updated = try SubscriptionStore.parseTVBox(data, name: sub.name, url: sub.url)
+        updated.id = sub.id
+        if let idx = subscriptions.firstIndex(where: { $0.id == sub.id }) {
+            subscriptions[idx] = updated
+            save()
+        }
+        return updated
+    }
+
+    func remove(_ sub: TVBoxSubscription) {
+        guard !sub.builtin else { return }
+        subscriptions.removeAll { $0.id == sub.id }
+        if activeSiteKey.hasPrefix(sub.id + "|") {
+            activeSiteKey = "\(TVBoxSubscription.builtinID)|\(TVBoxSubscription.builtinSiteKey)"
+        }
+        save()
+    }
+
+    // MARK: TVBox JSON 解析
+
+    private static func str(_ any: Any?) -> String {
+        if let s = any as? String { return s }
+        if let n = any as? NSNumber { return n.stringValue }
+        return ""
+    }
+
+    static func parseTVBox(_ data: Data, name: String, url: String) throws -> TVBoxSubscription {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw AnimeError.message("不是有效的 TVBox 订阅 JSON")
+        }
+        guard root["sites"] != nil || root["lives"] != nil || root["parses"] != nil else {
+            throw AnimeError.message("JSON 中未找到 sites / lives / parses 字段")
+        }
+        var sites: [TVBoxSite] = []
+        if let rawSites = root["sites"] as? [[String: Any]] {
+            for row in rawSites {
+                let key = str(row["key"])
+                let siteName = str(row["name"])
+                guard !key.isEmpty || !siteName.isEmpty else { continue }
+                let api = str(row["api"])
+                let ext = str(row["ext"])
+                let type = (row["type"] as? NSNumber)?.intValue
+                let searchable = (row["searchable"] as? NSNumber)?.boolValue ?? true
+                sites.append(TVBoxSite(key: key, name: siteName.isEmpty ? key : siteName, type: type,
+                                       api: api, ext: ext, searchable: searchable))
+            }
+        }
+        var lives: [TVBoxLive] = []
+        if let rawLives = root["lives"] as? [[String: Any]] {
+            for row in rawLives {
+                let liveName = str(row["name"])
+                let liveURL = str(row["url"])
+                let group = str(row["group"])
+                let ua = str(row["ua"])
+                let logo = str(row["logo"])
+                guard !liveURL.isEmpty else { continue }
+                lives.append(TVBoxLive(name: liveName.isEmpty ? group : liveName, url: liveURL,
+                                       group: group, ua: ua, logo: logo))
+            }
+        }
+        var parses: [TVBoxParse] = []
+        if let rawParses = root["parses"] as? [[String: Any]] {
+            for row in rawParses {
+                let pname = str(row["name"])
+                let purl = str(row["url"])
+                guard !pname.isEmpty || !purl.isEmpty else { continue }
+                parses.append(TVBoxParse(name: pname, url: purl, type: (row["type"] as? NSNumber)?.intValue))
+            }
+        }
+        return TVBoxSubscription(id: UUID().uuidString,
+                                 name: name.isEmpty ? "TVBox 订阅" : name,
+                                 url: url,
+                                 builtin: false,
+                                 updatedAt: Date().timeIntervalSince1970,
+                                 sites: sites,
+                                 lives: lives,
+                                 parses: parses)
+    }
+}
