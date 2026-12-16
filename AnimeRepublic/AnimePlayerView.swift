@@ -607,11 +607,10 @@ struct AnimePlayerView: View {
                 showEpisodes = true
                 vm.bumpInteraction()
             } label: {
-                Label("选集", systemImage: "list.bullet")
-                    .font(.system(size: 12.5, weight: .semibold))
+                Image(systemName: "list.bullet")
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .frame(height: 34)
+                    .frame(width: 38, height: 34)
                     .background(.white.opacity(0.16), in: Capsule())
             }
             .buttonStyle(.plain)
