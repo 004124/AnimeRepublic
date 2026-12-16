@@ -6,6 +6,7 @@ struct AnimeDetailView: View {
 
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
+    @Environment(\.dismiss) private var dismiss
 
     @State private var detail: AnimeDetail?
     @State private var sources: [AnimeSource] = []
@@ -68,6 +69,34 @@ struct AnimeDetailView: View {
         }
         .navigationTitle(detail?.name ?? item.name)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Color.primary)
+                        .frame(width: 36, height: 36)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay {
+                            Circle().strokeBorder(
+                                LinearGradient(colors: [Color.white.opacity(0.75), Color.white.opacity(0.12)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                                lineWidth: 0.9)
+                        }
+                        .overlay(alignment: .top) {
+                            Circle()
+                                .strokeBorder(Color.white.opacity(0.5), lineWidth: 0.5)
+                                .blur(radius: 0.6)
+                                .padding(1)
+                        }
+                        .shadow(color: Color.black.opacity(0.18), radius: 8, x: 0, y: 4)
+                }
+                .buttonStyle(.plain)
+            }
+        }
         .fullScreenCover(item: $playRequest) { req in
             AnimePlayerView(request: req)
                 .environmentObject(library)
@@ -83,20 +112,7 @@ struct AnimeDetailView: View {
     private var detailBackground: some View {
         let poster = detail?.pic ?? item.pic
         if !poster.isEmpty {
-            GeometryReader { geo in
-                AnimeImage(urlString: poster, corner: 0)
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .clipped()
-                    .blur(radius: 46)
-                    .overlay(Color(uiColor: .systemBackground).opacity(0.52))
-                    .overlay(
-                        LinearGradient(colors: [Color(uiColor: .systemBackground).opacity(0.35), Color(uiColor: .systemBackground).opacity(0.92)],
-                                       startPoint: .top, endPoint: .bottom)
-                    )
-                    .clipped()
-            }
-            .ignoresSafeArea()
-            .animation(.easeInOut(duration: 0.35), value: poster)
+            BlurredPosterBackground(urlString: poster)
         } else {
             AnimeBackground()
         }
@@ -165,7 +181,7 @@ struct AnimeDetailView: View {
                 if isFav {
                     Capsule().fill(AnimeColor.pink.opacity(0.18))
                 } else {
-                    Capsule().fill(.ultraThinMaterial)
+                    Capsule().fill(Color.white.opacity(0.14))
                 }
             }
             }
@@ -229,7 +245,7 @@ struct AnimeDetailView: View {
                                         if active {
                                             Capsule().fill(AnimeColor.blue)
                                         } else {
-                                            Capsule().fill(.ultraThinMaterial)
+                                            Capsule().fill(Color.white.opacity(0.14))
                                         }
                                     }
                                     .overlay {
@@ -309,7 +325,7 @@ struct AnimeDetailView: View {
                 if watched {
                     RoundedRectangle(cornerRadius: 11, style: .continuous).fill(AnimeColor.blue)
                 } else {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.ultraThinMaterial)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.12))
                 }
             }
             .overlay {

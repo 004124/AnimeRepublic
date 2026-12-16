@@ -126,3 +126,31 @@ final class AnimeLibrary: ObservableObject {
         persistHistory()
     }
 }
+
+// MARK: - 搜索历史（UserDefaults，最多 12 条）
+
+enum AnimeSearchHistory {
+    private static let key = "anime.searchHistory.v1"
+
+    static func list() -> [String] {
+        UserDefaults.standard.stringArray(forKey: key) ?? []
+    }
+
+    static func add(_ keyword: String) {
+        let word = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !word.isEmpty else { return }
+        var items = list().filter { $0 != word }
+        items.insert(word, at: 0)
+        if items.count > 12 { items = Array(items.prefix(12)) }
+        UserDefaults.standard.set(items, forKey: key)
+    }
+
+    static func remove(_ keyword: String) {
+        let items = list().filter { $0 != keyword }
+        UserDefaults.standard.set(items, forKey: key)
+    }
+
+    static func clear() {
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+}

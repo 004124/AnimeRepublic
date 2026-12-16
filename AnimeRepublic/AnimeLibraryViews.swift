@@ -3,17 +3,32 @@ import SwiftUI
 // MARK: - 收藏
 
 struct AnimeFavoritesView: View {
+    var body: some View {
+        NavigationStack {
+            AnimeFavoritesList(showsHeader: true)
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: AnimeItem.self) { item in
+                    AnimeDetailView(item: item)
+                }
+        }
+    }
+}
+
+/// 收藏列表（可嵌入 Tab 或设置里 push 出来的独立页面）
+struct AnimeFavoritesList: View {
+    var showsHeader: Bool = true
+
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
 
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                AnimeBackground()
-                ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 12) {
+        ZStack {
+            AnimeBackground()
+            ScrollView(showsIndicators: false) {
+                LazyVStack(spacing: 12) {
+                    if showsHeader {
                         HStack(alignment: .center) {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("我的收藏")
@@ -26,62 +41,63 @@ struct AnimeFavoritesView: View {
                             Spacer()
                         }
                         .padding(.top, 4)
+                    } else if !library.favorites.isEmpty {
+                        Text("共 \(library.favorites.count) 部动漫")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.primary.opacity(0.45))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
 
-                        if library.favorites.isEmpty {
-                            VStack(spacing: 10) {
-                                Image(systemName: "heart")
-                                    .font(.system(size: 36, weight: .light))
-                                    .foregroundStyle(Color.primary.opacity(0.25))
-                                Text("还没有收藏")
-                                    .font(.system(size: 13.5, weight: .semibold))
-                                    .foregroundStyle(Color.primary.opacity(0.55))
-                                Text("在动漫详情页点「收藏」即可加入")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(Color.primary.opacity(0.38))
-                            }
-                            .padding(.top, 90)
-                        } else {
-                            LazyVGrid(columns: columns, spacing: 14) {
-                                ForEach(library.favorites) { fav in
-                                    ZStack(alignment: .topLeading) {
-                                        NavigationLink(value: fav.item) {
-                                            AnimeGridCard(item: fav.item)
-                                        }
-                                        .buttonStyle(.plain)
-
-                                        Button {
-                                            library.removeFavorite(fav.id)
-                                            toast.show("已取消收藏")
-                                        } label: {
-                                            Image(systemName: "xmark")
-                                                .font(.system(size: 9, weight: .bold))
-                                                .foregroundStyle(.white)
-                                                .frame(width: 22, height: 22)
-                                                .background(Color.black.opacity(0.55), in: Circle())
-                                        }
-                                        .buttonStyle(.plain)
-                                        .padding(6)
+                    if library.favorites.isEmpty {
+                        VStack(spacing: 10) {
+                            Image(systemName: "heart")
+                                .font(.system(size: 36, weight: .light))
+                                .foregroundStyle(Color.primary.opacity(0.25))
+                            Text("还没有收藏")
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(Color.primary.opacity(0.55))
+                            Text("在动漫详情页点「收藏」即可加入")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Color.primary.opacity(0.38))
+                        }
+                        .padding(.top, 90)
+                    } else {
+                        LazyVGrid(columns: columns, spacing: 14) {
+                            ForEach(library.favorites) { fav in
+                                ZStack(alignment: .topLeading) {
+                                    NavigationLink(value: fav.item) {
+                                        AnimeGridCard(item: fav.item)
                                     }
-                                    .contextMenu {
-                                        Button(role: .destructive) {
-                                            library.removeFavorite(fav.id)
-                                            toast.show("已取消收藏")
-                                        } label: {
-                                            Label("取消收藏", systemImage: "heart.slash")
-                                        }
+                                    .buttonStyle(.plain)
+
+                                    Button {
+                                        library.removeFavorite(fav.id)
+                                        toast.show("已取消收藏")
+                                    } label: {
+                                        Image(systemName: "xmark")
+                                            .font(.system(size: 9, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .frame(width: 22, height: 22)
+                                            .background(Color.black.opacity(0.55), in: Circle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .padding(6)
+                                }
+                                .contextMenu {
+                                    Button(role: .destructive) {
+                                        library.removeFavorite(fav.id)
+                                        toast.show("已取消收藏")
+                                    } label: {
+                                        Label("取消收藏", systemImage: "heart.slash")
                                     }
                                 }
                             }
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-                    .padding(.bottom, 120)
                 }
-            }
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: AnimeItem.self) { item in
-                AnimeDetailView(item: item)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, showsHeader ? 120 : 40)
             }
         }
     }
@@ -90,16 +106,28 @@ struct AnimeFavoritesView: View {
 // MARK: - 历史
 
 struct AnimeHistoryView: View {
+    var body: some View {
+        NavigationStack {
+            AnimeHistoryList(showsHeader: true)
+                .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+}
+
+/// 播放历史列表（可嵌入 Tab 或设置里 push 出来的独立页面）
+struct AnimeHistoryList: View {
+    var showsHeader: Bool = true
+
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
     @State private var confirmClear = false
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                AnimeBackground()
-                ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 10) {
+        ZStack {
+            AnimeBackground()
+            ScrollView(showsIndicators: false) {
+                LazyVStack(spacing: 10) {
+                    if showsHeader {
                         HStack(alignment: .center) {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("播放历史")
@@ -111,56 +139,67 @@ struct AnimeHistoryView: View {
                             }
                             Spacer()
                             if !library.history.isEmpty {
-                                Button {
-                                    confirmClear = true
-                                } label: {
-                                    Text("清空")
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(AnimeColor.pink)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 7)
-                                        .background(AnimeColor.pink.opacity(0.10), in: Capsule())
-                                }
-                                .buttonStyle(.plain)
+                                clearButton
                             }
                         }
                         .padding(.top, 4)
-
-                        if library.history.isEmpty {
-                            VStack(spacing: 10) {
-                                Image(systemName: "clock.arrow.circlepath")
-                                    .font(.system(size: 36, weight: .light))
-                                    .foregroundStyle(Color.primary.opacity(0.25))
-                                Text("还没有播放记录")
-                                    .font(.system(size: 13.5, weight: .semibold))
-                                    .foregroundStyle(Color.primary.opacity(0.55))
-                                Text("随便点开一集动画，这里就会记住进度")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(Color.primary.opacity(0.38))
-                            }
-                            .padding(.top, 90)
-                        } else {
-                            ForEach(library.history) { rec in
-                                historyRow(rec)
-                            }
+                    } else if !library.history.isEmpty {
+                        HStack {
+                            Text("共 \(library.history.count) 条记录")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Color.primary.opacity(0.45))
+                            Spacer()
+                            clearButton
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-                    .padding(.bottom, 120)
+
+                    if library.history.isEmpty {
+                        VStack(spacing: 10) {
+                            Image(systemName: "clock.arrow.circlepath")
+                                .font(.system(size: 36, weight: .light))
+                                .foregroundStyle(Color.primary.opacity(0.25))
+                            Text("还没有播放记录")
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(Color.primary.opacity(0.55))
+                            Text("随便点开一集动画，这里就会记住进度")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Color.primary.opacity(0.38))
+                        }
+                        .padding(.top, 90)
+                    } else {
+                        ForEach(library.history) { rec in
+                            historyRow(rec)
+                        }
+                    }
                 }
-            }
-            .toolbar(.hidden, for: .navigationBar)
-            .alert("清空播放历史？", isPresented: $confirmClear) {
-                Button("取消", role: .cancel) {}
-                Button("清空", role: .destructive) {
-                    library.clearHistory()
-                    toast.show("播放历史已清空")
-                }
-            } message: {
-                Text("清空后无法恢复，收藏不受影响。")
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, showsHeader ? 120 : 40)
             }
         }
+        .alert("清空播放历史？", isPresented: $confirmClear) {
+            Button("取消", role: .cancel) {}
+            Button("清空", role: .destructive) {
+                library.clearHistory()
+                toast.show("播放历史已清空")
+            }
+        } message: {
+            Text("清空后无法恢复，收藏不受影响。")
+        }
+    }
+
+    private var clearButton: some View {
+        Button {
+            confirmClear = true
+        } label: {
+            Text("清空")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(AnimeColor.pink)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(AnimeColor.pink.opacity(0.10), in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private func itemFor(_ rec: WatchRecord) -> AnimeItem {
@@ -237,8 +276,6 @@ struct AnimeHistoryView: View {
 // MARK: - 设置
 
 struct AnimeSettingsView: View {
-    var onSelectTab: (AnimeTab) -> Void = { _ in }
-
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
     @AppStorage("anime.appearance") private var appearance = "system"
@@ -253,161 +290,124 @@ struct AnimeSettingsView: View {
     }
 
     var body: some View {
-        ZStack {
-            AnimeBackground()
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("设置")
-                            .font(.system(size: 26, weight: .heavy))
-                            .foregroundStyle(Color.primary)
-                        Text("记录、外观、数据与关于")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Color.primary.opacity(0.45))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 4)
+        NavigationStack {
+            ZStack {
+                AnimeBackground()
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        profileHeader
 
-                    // 记录
-                    VStack(spacing: 0) {
-                        Button {
-                            onSelectTab(.history)
-                        } label: {
-                            settingsRow(icon: "clock.arrow.circlepath", color: AnimeColor.blue,
-                                        title: "播放历史",
-                                        detail: library.history.isEmpty ? "暂无记录" : "\(library.history.count) 条")
-                        }
-                        .buttonStyle(.plain)
-
-                        Divider().overlay(Color.primary.opacity(0.08)).padding(.leading, 50)
-
-                        Button {
-                            onSelectTab(.favorites)
-                        } label: {
-                            settingsRow(icon: "heart.fill", color: AnimeColor.pink,
-                                        title: "收藏记录",
-                                        detail: library.favorites.isEmpty ? "暂无收藏" : "\(library.favorites.count) 部")
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .animeCard(padding: 4, corner: 18)
-
-                    // 外观
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label("外观", systemImage: "circle.lefthalf.filled")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(AnimeColor.blue)
-                        HStack(spacing: 8) {
-                            appearanceChip(id: "light", title: "浅色", icon: "sun.max.fill", color: AnimeColor.orange)
-                            appearanceChip(id: "dark", title: "深色", icon: "moon.fill", color: Color(red: 0.36, green: 0.40, blue: 0.90))
-                            appearanceChip(id: "system", title: "跟随系统", icon: "gearshape.fill", color: AnimeColor.blue)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .animeCard(padding: 14, corner: 18)
-
-                    // 数据
-                    VStack(spacing: 0) {
-                        Button {
-                            confirmClear = true
-                        } label: {
-                            settingsRow(icon: "trash.fill", color: AnimeColor.pink,
-                                        title: "清空播放历史",
-                                        detail: library.history.isEmpty ? "暂无记录" : "\(library.history.count) 条")
-                        }
-                        .buttonStyle(.plain)
-
-                        Divider().overlay(Color.primary.opacity(0.08)).padding(.leading, 50)
-
-                        Button {
-                            AnimeImageLoader.shared.clear()
-                            AnimeQRLoader.cache.removeAllObjects()
-                            URLCache.shared.removeAllCachedResponses()
-                            toast.show("封面缓存已清除")
-                        } label: {
-                            settingsRow(icon: "photo.stack.fill", color: AnimeColor.orange,
-                                        title: "清除封面缓存", detail: "")
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .animeCard(padding: 4, corner: 18)
-
-                    // 开发者
-                    VStack(spacing: 0) {
-                        Button {
-                            openDeveloper()
-                        } label: {
-                            settingsRow(icon: "person.2.fill", color: AnimeColor.blue,
-                                        title: "开发者", detail: "QQ 1628818830")
-                        }
-                        .buttonStyle(.plain)
-
-                        Divider().overlay(Color.primary.opacity(0.08)).padding(.leading, 50)
-
-                        Button {
-                            showTip = true
-                        } label: {
-                            settingsRow(icon: "heart.fill", color: AnimeColor.pink,
-                                        title: "赞赏开发者", detail: "为爱发电")
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .animeCard(padding: 4, corner: 18)
-
-                    // 关于
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 12) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(LinearGradient(colors: [AnimeColor.blue, AnimeColor.purple],
-                                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                                Image(systemName: "play.fill")
-                                    .font(.system(size: 22, weight: .bold))
-                                    .foregroundStyle(.white)
+                        // 记录
+                        VStack(spacing: 0) {
+                            NavigationLink {
+                                AnimeHistoryList(showsHeader: false)
+                                    .navigationTitle("播放历史")
+                                    .navigationBarTitleDisplayMode(.inline)
+                            } label: {
+                                settingsRow(icon: "clock.arrow.circlepath", color: AnimeColor.blue,
+                                            title: "播放历史",
+                                            detail: library.history.isEmpty ? "暂无记录" : "\(library.history.count) 条")
                             }
-                            .frame(width: 54, height: 54)
+                            .buttonStyle(.plain)
 
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("动漫共和国")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundStyle(Color.primary)
-                                Text("版本 \(version)")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(Color.primary.opacity(0.5))
+                            Divider().overlay(Color.primary.opacity(0.08)).padding(.leading, 50)
+
+                            NavigationLink {
+                                AnimeFavoritesList(showsHeader: false)
+                                    .navigationTitle("收藏记录")
+                                    .navigationBarTitleDisplayMode(.inline)
+                            } label: {
+                                settingsRow(icon: "heart.fill", color: AnimeColor.pink,
+                                            title: "收藏记录",
+                                            detail: library.favorites.isEmpty ? "暂无收藏" : "\(library.favorites.count) 部")
                             }
-                            Spacer()
+                            .buttonStyle(.plain)
                         }
+                        .animeCard(padding: 4, corner: 18)
 
-                        Divider().overlay(Color.primary.opacity(0.08))
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("功能")
-                                .font(.system(size: 12.5, weight: .semibold))
+                        // 外观
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label("外观", systemImage: "circle.lefthalf.filled")
+                                .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(AnimeColor.blue)
-                            Text("日漫 / 国漫 / 剧场版 / 美漫 / 特摄 / 少儿 / 动态漫 分类浏览；按类型、地区、年份、排序筛选；搜索；多线路与画质切换（4K / 1080P 等）；在线播放；自动连播下一集；倍速播放（0.5x – 2x）；收藏与播放历史（自动记忆进度、断点续播）。")
-                                .font(.system(size: 12))
-                                .foregroundStyle(Color.primary.opacity(0.66))
+                            HStack(spacing: 8) {
+                                appearanceChip(id: "light", title: "浅色", icon: "sun.max.fill", color: AnimeColor.orange)
+                                appearanceChip(id: "dark", title: "深色", icon: "moon.fill", color: Color(red: 0.36, green: 0.40, blue: 0.90))
+                                appearanceChip(id: "system", title: "跟随系统", icon: "gearshape.fill", color: AnimeColor.blue)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .animeCard(padding: 14, corner: 18)
+
+                        // 数据
+                        VStack(spacing: 0) {
+                            Button {
+                                confirmClear = true
+                            } label: {
+                                settingsRow(icon: "trash.fill", color: AnimeColor.pink,
+                                            title: "清空播放历史",
+                                            detail: library.history.isEmpty ? "暂无记录" : "\(library.history.count) 条")
+                            }
+                            .buttonStyle(.plain)
+
+                            Divider().overlay(Color.primary.opacity(0.08)).padding(.leading, 50)
+
+                            Button {
+                                AnimeImageLoader.shared.clear()
+                                AnimeQRLoader.cache.removeAllObjects()
+                                URLCache.shared.removeAllCachedResponses()
+                                toast.show("封面缓存已清除")
+                            } label: {
+                                settingsRow(icon: "photo.stack.fill", color: AnimeColor.orange,
+                                            title: "清除封面缓存", detail: "")
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .animeCard(padding: 4, corner: 18)
+
+                        // 开发者
+                        VStack(spacing: 0) {
+                            Button {
+                                openDeveloper()
+                            } label: {
+                                settingsRow(icon: "person.2.fill", color: AnimeColor.blue,
+                                            title: "开发者", detail: "Greasy")
+                            }
+                            .buttonStyle(.plain)
+
+                            Divider().overlay(Color.primary.opacity(0.08)).padding(.leading, 50)
+
+                            Button {
+                                showTip = true
+                            } label: {
+                                settingsRow(icon: "heart.fill", color: AnimeColor.pink,
+                                            title: "赞赏开发者", detail: "为爱发电")
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .animeCard(padding: 4, corner: 18)
+
+                        // 免责声明
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label("免责声明", systemImage: "exclamationmark.shield.fill")
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(AnimeColor.orange)
+                            Text("本应用为第三方开源客户端，所有影片信息、播放地址均由第三方接口（漫国动漫 / bkbfdm.cenmo.fun、播放服务 jxbfdm.cenmo.fun）提供，本应用不存储、不分发任何视频内容。影片版权归原作者及版权方所有，仅供个人学习与交流使用，请勿用于任何商业用途。")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(Color.primary.opacity(0.55))
+                                .lineSpacing(3)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        .animeCard(padding: 14, corner: 18)
                     }
-                    .animeCard(padding: 14, corner: 20)
-
-                    // 免责声明
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label("免责声明", systemImage: "exclamationmark.shield.fill")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(AnimeColor.orange)
-                        Text("本应用为第三方开源客户端，所有影片信息、播放地址均由第三方接口（漫国动漫 / bkbfdm.cenmo.fun、播放服务 jxbfdm.cenmo.fun）提供，本应用不存储、不分发任何视频内容。影片版权归原作者及版权方所有，仅供个人学习与交流使用，请勿用于任何商业用途。")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Color.primary.opacity(0.55))
-                            .lineSpacing(3)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .animeCard(padding: 14, corner: 18)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 120)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 120)
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: AnimeItem.self) { item in
+                AnimeDetailView(item: item)
             }
         }
         .sheet(isPresented: $showTip) {
@@ -423,6 +423,50 @@ struct AnimeSettingsView: View {
         } message: {
             Text("清空后无法恢复，收藏不受影响。")
         }
+    }
+
+    // 顶部：App 图标（同桌面图标）+ 名称版本 + 软件功能介绍
+    private var profileHeader: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Image("AppLogo")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 62, height: 62)
+                    .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                    }
+                    .shadow(color: AnimeColor.blue.opacity(0.28), radius: 10, x: 0, y: 5)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("动漫共和国")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(Color.primary)
+                    Text("版本 \(version)")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color.primary.opacity(0.5))
+                }
+                Spacer()
+            }
+
+            Divider().overlay(Color.primary.opacity(0.08))
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text("软件介绍")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(AnimeColor.blue)
+                Text("日漫 / 国漫 / 剧场版 / 美漫 / 特摄 / 少儿 / 动态漫 分类浏览；按类型、地区、年份、排序筛选；搜索（带搜索历史）；多线路与画质切换（4K / 1080P 等，H265 标注）；在线播放；自动连播下一集；倍速播放（0.5x – 2x）；收藏与播放历史（自动记忆进度、断点续播）；浅色 / 深色 / 跟随系统外观；语言与设置齐全。")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color.primary.opacity(0.66))
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animeCard(padding: 14, corner: 20)
+        .padding(.top, 4)
     }
 
     private func appearanceChip(id: String, title: String, icon: String, color: Color) -> some View {

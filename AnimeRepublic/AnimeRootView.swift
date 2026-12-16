@@ -59,9 +59,7 @@ struct AnimeRootView: View {
                     .opacity(tab == .history ? 1 : 0)
                     .allowsHitTesting(tab == .history)
 
-                AnimeSettingsView(onSelectTab: { target in
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.9)) { tab = target }
-                })
+                AnimeSettingsView()
                     .opacity(tab == .settings ? 1 : 0)
                     .allowsHitTesting(tab == .settings)
             }
@@ -87,6 +85,7 @@ struct AnimeRootView: View {
 
 struct AnimeTabBar: View {
     @Binding var selection: AnimeTab
+    @Namespace private var lens
 
     var body: some View {
         HStack(spacing: 0) {
@@ -97,12 +96,43 @@ struct AnimeTabBar: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 5)
         .background {
-            Capsule().fill(.regularMaterial)
+            ZStack {
+                Capsule().fill(.ultraThinMaterial)
+                Capsule().fill(
+                    LinearGradient(colors: [Color.white.opacity(0.34), Color.white.opacity(0.05), Color.white.opacity(0.12)],
+                                   startPoint: .top, endPoint: .bottom)
+                )
+                Capsule().fill(
+                    RadialGradient(colors: [Color.white.opacity(0.28), Color.clear],
+                                   center: .topLeading, startRadius: 2, endRadius: 170)
+                )
+            }
         }
         .overlay {
-            Capsule().strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+            Capsule().strokeBorder(
+                LinearGradient(colors: [Color.white.opacity(0.72), Color.white.opacity(0.10), Color.white.opacity(0.36)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                lineWidth: 1
+            )
         }
-        .shadow(color: Color.black.opacity(0.22), radius: 12, x: 0, y: 6)
+        .overlay(alignment: .top) {
+            Capsule()
+                .fill(LinearGradient(colors: [.clear, Color.white.opacity(0.78), .clear],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(height: 1)
+                .padding(.horizontal, 28)
+                .blur(radius: 0.6)
+        }
+        .overlay(alignment: .bottom) {
+            Capsule()
+                .fill(LinearGradient(colors: [.clear, Color.white.opacity(0.22), .clear],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(height: 0.8)
+                .padding(.horizontal, 40)
+                .blur(radius: 0.5)
+        }
+        .shadow(color: Color.black.opacity(0.20), radius: 22, x: 0, y: 11)
+        .shadow(color: Color.black.opacity(0.07), radius: 3, x: 0, y: 1)
         .padding(.bottom, 6)
     }
 
@@ -111,7 +141,7 @@ struct AnimeTabBar: View {
         let isSelected = selection == item
         Button {
             guard !isSelected else { return }
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.9)) {
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.76)) {
                 selection = item
             }
         } label: {
@@ -122,9 +152,35 @@ struct AnimeTabBar: View {
                 Text(item.title)
                     .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
             }
-            .foregroundStyle(isSelected ? AnimeColor.blue : Color.primary.opacity(0.45))
+            .foregroundStyle(isSelected ? AnimeColor.blue : Color.primary.opacity(0.5))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
+            .background {
+                if isSelected {
+                    Capsule()
+                        .fill(.ultraThinMaterial)
+                        .overlay {
+                            Capsule().fill(LinearGradient(colors: [Color.white.opacity(0.30), Color.white.opacity(0.06)],
+                                                          startPoint: .top, endPoint: .bottom))
+                        }
+                        .overlay {
+                            Capsule().strokeBorder(
+                                LinearGradient(colors: [Color.white.opacity(0.80), Color.white.opacity(0.12)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                                lineWidth: 0.9
+                            )
+                        }
+                        .overlay(alignment: .top) {
+                            Capsule()
+                                .fill(Color.white.opacity(0.55))
+                                .frame(height: 0.8)
+                                .padding(.horizontal, 14)
+                                .blur(radius: 0.4)
+                        }
+                        .shadow(color: Color.black.opacity(0.12), radius: 7, x: 0, y: 3)
+                        .matchedGeometryEffect(id: "dockLens", in: lens)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

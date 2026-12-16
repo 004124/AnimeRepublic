@@ -101,27 +101,26 @@ final class AnimeImageLoader {
 
     func cached(_ url: String) -> UIImage? { cache.object(forKey: url as NSString) }
 
-    func load(_ urlString: String) async -> UIImage? {
+    func load(_ urlString: String, maxPixel: CGFloat = 600) async -> UIImage? {
         guard !urlString.isEmpty else { return nil }
         let safe = urlString.hasPrefix("http://") ? "https://" + urlString.dropFirst("http://".count) : urlString
-        if let hit = cache.object(forKey: safe as NSString) { return hit }
-        if let hit = cache.object(forKey: urlString as NSString) { return hit }
+        let cacheKey = "\(safe)#\(Int(maxPixel))" as NSString
+        if let hit = cache.object(forKey: cacheKey) { return hit }
         guard let url = URL(string: urlString) ?? URL(string: safe) else { return nil }
         var request = URLRequest(url: url)
         request.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
         request.setValue("https://www.cinemo.fun/", forHTTPHeaderField: "Referer")
         if let (data, _) = try? await session.data(for: request), let image = UIImage(data: data) {
-            let down = downscale(image, maxPixel: 600)
-            cache.setObject(down, forKey: safe as NSString)
-            cache.setObject(down, forKey: urlString as NSString)
+            let down = downscale(image, maxPixel: maxPixel)
+            cache.setObject(down, forKey: cacheKey)
             return down
         }
         if safe != urlString, let url2 = URL(string: safe) {
             var request2 = URLRequest(url: url2)
             request2.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
             if let (data, _) = try? await session.data(for: request2), let image = UIImage(data: data) {
-                let down = downscale(image, maxPixel: 600)
-                cache.setObject(down, forKey: safe as NSString)
+                let down = downscale(image, maxPixel: maxPixel)
+                cache.setObject(down, forKey: cacheKey)
                 return down
             }
         }
@@ -171,7 +170,7 @@ struct AnimeImage: View {
                 image = hit
                 return
             }
-            image = await AnimeImageLoader.shared.load(urlString)
+            image = await AnimeImageLoader.shared.load(urlString, maxPixel: 600)
         }
     }
 }
@@ -239,5 +238,34 @@ struct AnimeGlassCardModifier: ViewModifier {
 extension View {
     func animeGlassCard(padding: CGFloat = 14, corner: CGFloat = 18) -> some View {
         modifier(AnimeGlassCardModifier(padding: padding, corner: corner))
+    }
+}
+
+/// 详情页海报模糊背景：加载 64px 小图直接放大铺满（天然高斯模糊效果，几乎不占 GPU）
+struct BlurredPosterBackground: View {
+    let urlString: String
+    @State private var image: UIImage?
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color(uiColor: .systemGroupedBackground)
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .interpolation(.medium)
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                }
+                Color(uiColor: .systemBackground).opacity(0.50)
+                LinearGradient(colors: [Color(uiColor: .systemBackground).opacity(0.18), Color(uiColor: .systemBackground).opacity(0.88)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+        }
+        .ignoresSafeArea()
+        .task(id: urlString) {
+            image = await AnimeImageLoader.shared.load(urlString, maxPixel: 64)
+        }
     }
 }
