@@ -345,7 +345,26 @@ enum GenericCMS {
     }
 }
 
+
 // MARK: - 当前源路由（内置 Comic City 源 / TVBox 订阅源）
+
+struct GlobalSearchGroup: Identifiable {
+    let id: String
+    let subID: String
+    let siteKey: String
+    let siteName: String
+    let kind: String
+    var items: [AnimeItem]
+    var error: String?
+}
+
+struct GlobalSearchResult {
+    let groups: [GlobalSearchGroup]
+    let skipped: Int
+    let failed: Int
+
+    var totalItems: Int { groups.reduce(0) { $0 + $1.items.count } }
+}
 
 enum ContentService {
     static var store: SubscriptionStore { SubscriptionStore.shared }
@@ -354,9 +373,7 @@ enum ContentService {
 
     static var isBuiltin: Bool { activeSite?.isBuiltin ?? true }
 
-    private static func isBaxlanActive() -> Bool {
-        activeSite?.isBaxlan ?? false
-    }
+    private static func target(_ site: TVBoxSite?) -> TVBoxSite? { site ?? activeSite }
 
     /// drpy2 JS 规则源（api 是 .js 引擎、ext 是规则 js）
     static func isDrpySite(_ site: TVBoxSite?) -> Bool {
@@ -364,12 +381,23 @@ enum ContentService {
         return site.kindLabel == "JS" && !site.ext.isEmpty && !site.ext.hasSuffix(".jar")
     }
 
+    static func canSearch(_ site: TVBoxSite) -> Bool {
+        if site.isBuiltin { return true }
+        if isDrpySite(site) { return true }
+        return site.isGenericPlayable
+    }
+
     static func categories() async throws -> [AnimeChannel] {
-        if isBaxlanActive() { return BuiltinBaxlan.categories() }
-        if isDrpySite(activeSite), let site = activeSite {
+        try await categories(site: nil)
+    }
+
+    static func categories(site: TVBoxSite?) async throws -> [AnimeChannel] {
+        let site = target(site)
+        if site?.isBaxlan == true { return BuiltinBaxlan.categories() }
+        if isDrpySite(site), let site {
             return try await DrpyEngine.shared.categories(site: site)
         }
-        guard let site = activeSite, !site.isBuiltin else {
+        guard let site, !site.isBuiltin else {
             return try await AnimeAPI.channels()
         }
         guard site.isGenericPlayable else {
@@ -379,13 +407,18 @@ enum ContentService {
     }
 
     static func videos(channel: String, page: Int, filters: AnimeFilters) async throws -> (items: [AnimeItem], total: Int) {
-        if isBaxlanActive() {
+        try await videos(channel: channel, page: page, filters: filters, site: nil)
+    }
+
+    static func videos(channel: String, page: Int, filters: AnimeFilters, site: TVBoxSite?) async throws -> (items: [AnimeItem], total: Int) {
+        let site = target(site)
+        if site?.isBaxlan == true {
             return try await BuiltinBaxlan.videos(channel: channel, page: page)
         }
-        if isDrpySite(activeSite), let site = activeSite {
+        if isDrpySite(site), let site {
             return try await DrpyEngine.shared.videos(site: site, tid: channel, page: page)
         }
-        guard let site = activeSite, !site.isBuiltin else {
+        guard let site, !site.isBuiltin else {
             return try await AnimeAPI.videos(channel: channel, page: page, filters: filters)
         }
         guard site.isGenericPlayable else {
@@ -395,13 +428,18 @@ enum ContentService {
     }
 
     static func search(key: String, page: Int) async throws -> [AnimeItem] {
-        if isBaxlanActive() {
+        try await search(key: key, page: page, site: nil)
+    }
+
+    static func search(key: String, page: Int, site: TVBoxSite?) async throws -> [AnimeItem] {
+        let site = target(site)
+        if site?.isBaxlan == true {
             return try await BuiltinBaxlan.search(key: key, page: page)
         }
-        if isDrpySite(activeSite), let site = activeSite {
+        if isDrpySite(site), let site {
             return try await DrpyEngine.shared.search(site: site, key: key, page: page)
         }
-        guard let site = activeSite, !site.isBuiltin else {
+        guard let site, !site.isBuiltin else {
             return try await AnimeAPI.search(key: key, page: page)
         }
         guard site.isGenericPlayable else {
@@ -411,13 +449,18 @@ enum ContentService {
     }
 
     static func detail(id: String) async throws -> AnimeDetail {
-        if isBaxlanActive() {
+        try await detail(id: id, site: nil)
+    }
+
+    static func detail(id: String, site: TVBoxSite?) async throws -> AnimeDetail {
+        let site = target(site)
+        if site?.isBaxlan == true {
             return try await BuiltinBaxlan.detail(id: id)
         }
-        if isDrpySite(activeSite), let site = activeSite {
+        if isDrpySite(site), let site {
             return try await DrpyEngine.shared.detail(site: site, id: id)
         }
-        guard let site = activeSite, !site.isBuiltin else {
+        guard let site, !site.isBuiltin else {
             return try await AnimeAPI.detail(id: id)
         }
         guard site.isGenericPlayable else {
@@ -427,7 +470,12 @@ enum ContentService {
     }
 
     static func buildSources(detail: AnimeDetail) async -> [AnimeSource] {
-        if let site = activeSite, isDrpySite(site), !detail.parts.isEmpty {
+        await buildSources(detail: detail, site: nil)
+    }
+
+    static func buildSources(detail: AnimeDetail, site: TVBoxSite?) async -> [AnimeSource] {
+        let site = target(site)
+        if let site, isDrpySite(site), !detail.parts.isEmpty {
             return detail.parts.map { part in
                 AnimeSource(id: part.play, name: part.playZh, play: part.play, quality: "",
                             episodes: part.episodes, directURLs: part.directURLs, drpyExt: site.ext)
@@ -439,5 +487,101 @@ enum ContentService {
             }
         }
         return await AnimeAPI.buildSources(detail: detail)
+    }
+
+    // MARK: - 聚合搜索（所有已添加源并发搜索）
+
+    private static func unavailableReason(_ site: TVBoxSite) -> String? {
+        if site.isBuiltin { return nil }
+        if isDrpySite(site) { return nil }
+        if site.isGenericPlayable { return nil }
+        return "该源类型为 \(site.kindLabel)，当前无法执行搜索"
+    }
+
+    private static func runWithTimeout<T>(seconds: Double, operation: @escaping () async throws -> T) async -> Result<T, Error> {
+        await withTaskGroup(of: Result<T, Error>?.self) { group -> Result<T, Error> in
+            group.addTask {
+                do { return .success(try await operation()) }
+                catch { return .failure(error) }
+            }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                return nil
+            }
+            if let first = await group.next(), let result = first {
+                group.cancelAll()
+                return result
+            }
+            group.cancelAll()
+            return .failure(AnimeError.message("搜索超时"))
+        }
+    }
+
+    static func aggregateSearch(key: String, page: Int = 1) async -> GlobalSearchResult {
+        let all = store.allSites()
+        var supported: [(sub: TVBoxSubscription, site: TVBoxSite)] = []
+        var skipped = 0
+        for item in all {
+            if canSearch(item.site) {
+                supported.append(item)
+            } else {
+                skipped += 1
+            }
+        }
+
+        let outcome: [Int: Result<[AnimeItem], Error>] = await withTaskGroup(of: (Int, Result<[AnimeItem], Error>).self) { group in
+            for (index, item) in supported.enumerated() {
+                let site = item.site
+                group.addTask {
+                    let result = await runWithTimeout(seconds: 12) {
+                        try await ContentService.search(key: key, page: page, site: site)
+                    }
+                    return (index, result)
+                }
+            }
+            var map: [Int: Result<[AnimeItem], Error>] = [:]
+            for await (index, result) in group {
+                map[index] = result
+            }
+            return map
+        }
+
+        var groups: [GlobalSearchGroup] = []
+        var failed = 0
+        for (index, item) in supported.enumerated() {
+            let groupID = "\(item.sub.id)|\(item.site.key)"
+            switch outcome[index] {
+            case .some(.success(let items)):
+                let annotated = items.map { original -> AnimeItem in
+                    var x = original
+                    x.siteSubID = item.sub.id
+                    x.siteKey = item.site.key
+                    x.siteName = item.site.name
+                    return x
+                }
+                if !annotated.isEmpty {
+                    groups.append(GlobalSearchGroup(id: groupID, subID: item.sub.id, siteKey: item.site.key,
+                                                    siteName: item.site.name, kind: item.site.kindLabel,
+                                                    items: annotated, error: nil))
+                }
+            case .some(.failure(let error)):
+                failed += 1
+                let message = error.localizedDescription
+                if !message.contains("超时") && !message.contains("暂不支持") {
+                    // 单源失败不阻塞其它源；仅在没有任何结果时用于界面提示
+                    groups.append(GlobalSearchGroup(id: groupID, subID: item.sub.id, siteKey: item.site.key,
+                                                    siteName: item.site.name, kind: item.site.kindLabel,
+                                                    items: [], error: message))
+                }
+            case .none:
+                failed += 1
+            }
+        }
+        // 有结果的源排前面，空/失败组仅用于诊断展示
+        groups.sort { a, b in
+            if a.items.isEmpty != b.items.isEmpty { return !a.items.isEmpty }
+            return a.siteName < b.siteName
+        }
+        return GlobalSearchResult(groups: groups, skipped: skipped, failed: failed)
     }
 }

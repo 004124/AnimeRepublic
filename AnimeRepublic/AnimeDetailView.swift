@@ -6,6 +6,7 @@ struct AnimeDetailView: View {
 
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
+    @EnvironmentObject private var store: SubscriptionStore
 
     @State private var detail: AnimeDetail?
     @State private var sources: [AnimeSource] = []
@@ -21,6 +22,10 @@ struct AnimeDetailView: View {
 
     private var isFav: Bool { library.isFavorite(item.id) }
     private var history: WatchRecord? { library.record(for: item.id) }
+    /// 聚合搜索/收藏带过来的源；为空时回退当前首页源
+    private var itemSite: TVBoxSite? {
+        store.site(subID: item.siteSubID, key: item.siteKey)
+    }
     private var currentSource: AnimeSource? {
         sources.indices.contains(sourceIndex) ? sources[sourceIndex] : nil
     }
@@ -350,13 +355,14 @@ struct AnimeDetailView: View {
         loading = true
         errorText = nil
         do {
-            let d = try await ContentService.detail(id: item.id)
+            let site = itemSite
+            let d = try await ContentService.detail(id: item.id, site: site)
             await MainActor.run {
                 detail = d
                 loading = false
             }
             buildingSources = true
-            let built = await ContentService.buildSources(detail: d)
+            let built = await ContentService.buildSources(detail: d, site: site)
             await MainActor.run {
                 sources = built
                 buildingSources = false

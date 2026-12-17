@@ -5,6 +5,7 @@ import SwiftUI
 struct SubscriptionManagementView: View {
     @EnvironmentObject private var store: SubscriptionStore
     @EnvironmentObject private var toast: AnimeToastCenter
+    @Environment(\.dismiss) private var dismiss
 
     @State private var showAdd = false
     @State private var refreshingID: String?
@@ -27,6 +28,13 @@ struct SubscriptionManagementView: View {
         }
         .navigationTitle(L("订阅管理"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(L("关闭")) { dismiss() }
+                    .font(AnimeFont.s(size: 15, weight: .semibold))
+                    .foregroundStyle(AnimeColor.blue)
+            }
+        }
         .sheet(isPresented: $showAdd) {
             AddSubscriptionSheet()
                 .environmentObject(store)
@@ -371,6 +379,7 @@ struct AddSubscriptionSheet: View {
 struct LiveSubscriptionView: View {
     @EnvironmentObject private var store: SubscriptionStore
     @EnvironmentObject private var toast: AnimeToastCenter
+    @Environment(\.dismiss) private var dismiss
 
     @State private var showAdd = false
     @State private var refreshingID: String?
@@ -414,6 +423,13 @@ struct LiveSubscriptionView: View {
         }
         .navigationTitle(L("直播订阅"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(L("关闭")) { dismiss() }
+                    .font(AnimeFont.s(size: 15, weight: .semibold))
+                    .foregroundStyle(AnimeColor.blue)
+            }
+        }
         .sheet(isPresented: $showAdd) {
             AddLiveSubscriptionSheet()
                 .environmentObject(store)

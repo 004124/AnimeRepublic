@@ -204,6 +204,16 @@ final class SubscriptionStore: ObservableObject {
         return sub.sites.first(where: { $0.key == parts[1] }) ?? sub.sites.first ?? subscriptions.first?.sites.first
     }
 
+    /// 按订阅 id + 站点 key 查找具体源（聚合搜索结果跳转详情时使用）
+    func site(subID: String, key: String) -> TVBoxSite? {
+        guard !subID.isEmpty, !key.isEmpty else { return nil }
+        if let sub = subscriptions.first(where: { $0.id == subID }),
+           let site = sub.sites.first(where: { $0.key == key }) {
+            return site
+        }
+        return nil
+    }
+
     var activeSiteName: String {
         activeSite?.name ?? "Comic City"
     }

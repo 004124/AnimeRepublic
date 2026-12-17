@@ -435,15 +435,34 @@ struct AnimeGridCard: View {
 
 struct AnimeSearchView: View {
     @State private var query = ""
-    @State private var results: [AnimeItem] = []
+    @State private var groups: [GlobalSearchGroup] = []
+    @State private var selectedGroupID: String? = nil
     @State private var searchHistory: [String] = AnimeSearchHistory.list()
     @State private var page = 1
     @State private var loading = false
     @State private var loadingMore = false
     @State private var searched = false
+    @State private var hasMore = true
+    @State private var skippedCount = 0
+    @State private var failedCount = 0
     @State private var errorText: String?
 
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+
+    private var nonEmptyGroups: [GlobalSearchGroup] {
+        groups.filter { !$0.items.isEmpty }
+    }
+
+    private var totalResults: Int {
+        nonEmptyGroups.reduce(0) { $0 + $1.items.count }
+    }
+
+    private var displayGroups: [GlobalSearchGroup] {
+        if let selectedGroupID, let hit = nonEmptyGroups.first(where: { $0.id == selectedGroupID }) {
+            return [hit]
+        }
+        return nonEmptyGroups
+    }
 
     var body: some View {
         ZStack {
@@ -455,10 +474,10 @@ struct AnimeSearchView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 60)
+                .padding(.bottom, 80)
             }
         }
-        .navigationTitle(L("搜索"))
+        .navigationTitle("聚合搜索")
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -467,7 +486,7 @@ struct AnimeSearchView: View {
             Image(systemName: "magnifyingglass")
                 .font(AnimeFont.s(size: 14, weight: .semibold))
                 .foregroundStyle(AnimeColor.blue)
-            TextField("搜索动漫名称", text: $query)
+            TextField("搜索动漫名称（聚合全部源）", text: $query)
                 .font(AnimeFont.s(size: 14))
                 .foregroundStyle(Color.primary)
                 .textInputAutocapitalization(.never)
@@ -477,9 +496,7 @@ struct AnimeSearchView: View {
             if !query.isEmpty {
                 Button {
                     query = ""
-                    results = []
-                    searched = false
-                    errorText = nil
+                    resetSearch()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(Color.primary.opacity(0.3))
@@ -512,52 +529,136 @@ struct AnimeSearchView: View {
         if loading {
             VStack(spacing: 12) {
                 ProgressView()
-                Text(L("正在搜索…"))
+                Text("正在并发搜索全部源…")
                     .font(AnimeFont.s(size: 12))
                     .foregroundStyle(Color.primary.opacity(0.45))
             }
             .padding(.top, 70)
-        } else if let errorText {
-            VStack(spacing: 12) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(AnimeFont.s(size: 28))
-                    .foregroundStyle(AnimeColor.orange)
-                Text(errorText)
-                    .font(AnimeFont.s(size: 13))
-                    .foregroundStyle(Color.primary.opacity(0.6))
-                    .multilineTextAlignment(.center)
-                AnimeMainButton(title: "重试", icon: "arrow.clockwise") { startSearch() }
-                    .frame(width: 130)
-            }
-            .padding(.top, 50)
         } else if !searched {
             searchHistorySection
-        } else if results.isEmpty {
-            VStack(spacing: 8) {
-                Image(systemName: "film")
-                    .font(AnimeFont.s(size: 34, weight: .light))
-                    .foregroundStyle(Color.primary.opacity(0.25))
-                Text(L("没有找到相关动漫"))
-                    .font(AnimeFont.s(size: 13))
-                    .foregroundStyle(Color.primary.opacity(0.45))
-            }
-            .padding(.top, 70)
-        } else {
-            LazyVGrid(columns: columns, spacing: 14) {
-                ForEach(results) { item in
-                    NavigationLink(value: HomeRoute.detail(item)) {
-                        AnimeGridCard(item: item)
+        } else if nonEmptyGroups.isEmpty {
+            if let errorText {
+                VStack(spacing: 12) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(AnimeFont.s(size: 28))
+                        .foregroundStyle(AnimeColor.orange)
+                    Text(errorText)
+                        .font(AnimeFont.s(size: 13))
+                        .foregroundStyle(Color.primary.opacity(0.6))
+                        .multilineTextAlignment(.center)
+                    AnimeMainButton(title: "重试", icon: "arrow.clockwise") { startSearch() }
+                        .frame(width: 130)
+                }
+                .padding(.top, 50)
+            } else {
+                VStack(spacing: 10) {
+                    Image(systemName: "film")
+                        .font(AnimeFont.s(size: 34, weight: .light))
+                        .foregroundStyle(Color.primary.opacity(0.25))
+                    Text(L("没有找到相关动漫"))
+                        .font(AnimeFont.s(size: 13))
+                        .foregroundStyle(Color.primary.opacity(0.45))
+                    if skippedCount > 0 {
+                        Text("已跳过 \(skippedCount) 个不支持的 JAR / PY 源")
+                            .font(AnimeFont.s(size: 11.5))
+                            .foregroundStyle(Color.primary.opacity(0.35))
                     }
-                    .buttonStyle(.plain)
-                    .onAppear {
-                        if item.id == results.last?.id { loadMore() }
+                }
+                .padding(.top, 70)
+            }
+        } else {
+            summaryBar
+            sourceFilterChips
+            ForEach(displayGroups) { group in
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Text(group.siteName)
+                            .font(AnimeFont.s(size: 14, weight: .bold))
+                            .foregroundStyle(Color.primary.opacity(0.88))
+                            .lineLimit(1)
+                        AnimeTag(text: group.kind, color: group.kind == "JS" ? AnimeColor.orange : AnimeColor.blue)
+                        Spacer()
+                        Text("\(group.items.count) 条")
+                            .font(AnimeFont.s(size: 11.5))
+                            .foregroundStyle(Color.primary.opacity(0.4))
+                    }
+                    LazyVGrid(columns: columns, spacing: 14) {
+                        ForEach(group.items) { item in
+                            NavigationLink(value: HomeRoute.detail(item)) {
+                                AnimeGridCard(item: item)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.bottom, 4)
+            }
+            if hasMore {
+                Button {
+                    loadMore()
+                } label: {
+                    HStack(spacing: 6) {
+                        if loadingMore { ProgressView().scaleEffect(0.8) }
+                        Text(loadingMore ? "正在加载更多…" : "加载更多结果")
+                            .font(AnimeFont.s(size: 13, weight: .semibold))
+                            .foregroundStyle(AnimeColor.blue)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
+                    .background(AnimeColor.blue.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(loadingMore)
+                .padding(.top, 4)
+            }
+        }
+    }
+
+    private var summaryBar: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "square.stack.3d.up.fill")
+                .font(AnimeFont.s(size: 11, weight: .semibold))
+                .foregroundStyle(AnimeColor.blue)
+            Text("聚合 \(nonEmptyGroups.count) 个源 · \(totalResults) 条结果")
+                .font(AnimeFont.s(size: 12, weight: .medium))
+                .foregroundStyle(Color.primary.opacity(0.55))
+            Spacer()
+            if skippedCount > 0 {
+                Text("跳过 \(skippedCount) 个 JAR/PY 源")
+                    .font(AnimeFont.s(size: 10.5))
+                    .foregroundStyle(Color.primary.opacity(0.35))
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    private var sourceFilterChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                filterChip(title: "全部 \(totalResults)", active: selectedGroupID == nil) {
+                    selectedGroupID = nil
+                }
+                ForEach(nonEmptyGroups) { group in
+                    filterChip(title: "\(group.siteName) \(group.items.count)", active: selectedGroupID == group.id) {
+                        selectedGroupID = selectedGroupID == group.id ? nil : group.id
                     }
                 }
             }
-            if loadingMore {
-                ProgressView().padding(.vertical, 10)
-            }
+            .padding(.vertical, 1)
         }
+    }
+
+    private func filterChip(title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(AnimeFont.s(size: 12, weight: active ? .semibold : .medium))
+                .foregroundStyle(active ? .white : Color.primary.opacity(0.68))
+                .lineLimit(1)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 7)
+                .background(active ? AnimeColor.blue : Color.primary.opacity(0.055), in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private var searchHistorySection: some View {
@@ -586,6 +687,9 @@ struct AnimeSearchView: View {
                     Text(L("输入片名开始搜索，比如「进击的巨人」"))
                         .font(AnimeFont.s(size: 13))
                         .foregroundStyle(Color.primary.opacity(0.45))
+                    Text("会同时搜索内置源与所有已添加的可用 TVBox 源")
+                        .font(AnimeFont.s(size: 11.5))
+                        .foregroundStyle(Color.primary.opacity(0.32))
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 50)
@@ -626,6 +730,17 @@ struct AnimeSearchView: View {
         .padding(.top, 6)
     }
 
+    private func resetSearch() {
+        groups = []
+        selectedGroupID = nil
+        searched = false
+        errorText = nil
+        page = 1
+        hasMore = true
+        skippedCount = 0
+        failedCount = 0
+    }
+
     private func startSearch() {
         let key = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return }
@@ -635,43 +750,55 @@ struct AnimeSearchView: View {
         loading = true
         searched = true
         errorText = nil
+        groups = []
+        selectedGroupID = nil
         page = 1
+        hasMore = true
         Task {
-            do {
-                let list = try await ContentService.search(key: key, page: 1)
-                await MainActor.run {
-                    results = list
-                    loading = false
-                }
-            } catch {
-                await MainActor.run {
-                    loading = false
-                    results = []
-                    errorText = error.localizedDescription
+            let result = await ContentService.aggregateSearch(key: key, page: 1)
+            await MainActor.run {
+                groups = result.groups
+                skippedCount = result.skipped
+                failedCount = result.failed
+                loading = false
+                if result.groups.allSatisfy({ $0.items.isEmpty }) {
+                    let reasons = result.groups.compactMap { $0.error }
+                    errorText = reasons.isEmpty ? nil : reasons.prefix(2).joined(separator: "\n")
+                    hasMore = false
+                } else {
+                    hasMore = true
                 }
             }
         }
     }
 
     private func loadMore() {
-        guard !loadingMore, !loading else { return }
+        guard !loadingMore, searched, hasMore else { return }
         let key = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return }
         loadingMore = true
         let nextPage = page + 1
         Task {
-            do {
-                let list = try await ContentService.search(key: key, page: nextPage)
-                await MainActor.run {
-                    let existing = Set(results.map { $0.id })
-                    let fresh = list.filter { !existing.contains($0.id) }
-                    results.append(contentsOf: fresh)
-                    page = nextPage
-                    loadingMore = false
-                    if fresh.isEmpty { loadingMore = false }
+            let result = await ContentService.aggregateSearch(key: key, page: nextPage)
+            await MainActor.run {
+                var added = false
+                for group in result.groups where !group.items.isEmpty {
+                    if let idx = groups.firstIndex(where: { $0.id == group.id }) {
+                        let existing = Set(groups[idx].items.map { $0.id })
+                        let fresh = group.items.filter { !existing.contains($0.id) }
+                        if !fresh.isEmpty {
+                            groups[idx].items.append(contentsOf: fresh)
+                            added = true
+                        }
+                    } else {
+                        groups.append(group)
+                        added = true
+                    }
                 }
-            } catch {
-                await MainActor.run { loadingMore = false }
+                page = added ? nextPage : page
+                hasMore = added
+                loadingMore = false
+                skippedCount = max(skippedCount, result.skipped)
             }
         }
     }

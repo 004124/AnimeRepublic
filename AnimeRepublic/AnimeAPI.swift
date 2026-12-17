@@ -18,6 +18,10 @@ struct AnimeItem: Identifiable, Hashable {
     let year: String
     let area: String
     var cid: String = ""
+    /// 聚合搜索时记录条目所属的订阅/站点，详情与播放按该源解析
+    var siteSubID: String = ""
+    var siteKey: String = ""
+    var siteName: String = ""
 }
 
 struct AnimePart: Hashable {

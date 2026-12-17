@@ -11,9 +11,13 @@ struct FavAnime: Codable, Identifiable, Hashable {
     let year: String
     let area: String
     var addedAt: Double
+    var siteSubID: String? = nil
+    var siteKey: String? = nil
+    var siteName: String? = nil
 
     var item: AnimeItem {
-        AnimeItem(id: id, name: name, pic: pic, remark: remark, year: year, area: area)
+        AnimeItem(id: id, name: name, pic: pic, remark: remark, year: year, area: area,
+                  siteSubID: siteSubID ?? "", siteKey: siteKey ?? "", siteName: siteName ?? "")
     }
 }
 
@@ -93,7 +97,10 @@ final class AnimeLibrary: ObservableObject {
                                       remark: item.remark,
                                       year: item.year,
                                       area: item.area,
-                                      addedAt: Date().timeIntervalSince1970), at: 0)
+                                      addedAt: Date().timeIntervalSince1970,
+                                      siteSubID: item.siteSubID.isEmpty ? nil : item.siteSubID,
+                                      siteKey: item.siteKey.isEmpty ? nil : item.siteKey,
+                                      siteName: item.siteName.isEmpty ? nil : item.siteName), at: 0)
         }
         persistFavorites()
     }

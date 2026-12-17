@@ -510,7 +510,7 @@ enum TSRemuxer {
 
     // MARK: 媒体分片
 
-    private struct VideoSample {
+    struct VideoSample {
         let data: Data
         let dts: Int64
         let pts: Int64
@@ -617,7 +617,7 @@ enum TSRemuxer {
         return RemuxResult(params: params, segment: segment)
     }
 
-    private static func buildSegment(video: [VideoSample], audio: [RemuxAudioSample], videoTfdt: Int64, audioTfdt: Int64, seq: Int) -> Data {
+    static func buildSegment(video: [VideoSample], audio: [RemuxAudioSample], videoTfdt: Int64, audioTfdt: Int64, seq: Int) -> Data {
         // styp
         var stypW = ByteWriter()
         stypW.fourcc("msdh"); stypW.u32(0); stypW.fourcc("msdh"); stypW.fourcc("msix")

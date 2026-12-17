@@ -51,6 +51,7 @@ final class AnimePlayerViewModel: ObservableObject {
     private var loadToken = 0
     private var savedOnExit = false
     private var remuxServer: RemuxHLSServer?
+    private var mp4RemuxServer: MP4RemuxHLSServer?
     private var mediaProxy: MediaProxyServer?
 
     init(request: PlayRequest) {
@@ -88,6 +89,8 @@ final class AnimePlayerViewModel: ObservableObject {
         loadToken += 1
         remuxServer?.stop()
         remuxServer = nil
+        mp4RemuxServer?.stop()
+        mp4RemuxServer = nil
         mediaProxy?.stop()
         mediaProxy = nil
         player.pause()
@@ -379,6 +382,7 @@ final class AnimePlayerViewModel: ObservableObject {
                 var options = AnimePlayerViewModel.assetOptions(for: url)
                 var playURL = url
                 var localRemux: RemuxHLSServer?
+                var localMP4Remux: MP4RemuxHLSServer?
                 var localProxy: MediaProxyServer?
 
                 let lower = urlString.lowercased()
@@ -409,24 +413,36 @@ final class AnimePlayerViewModel: ObservableObject {
                     if needsProxy {
                         let referer: String? = (host.contains("xhscdn") || host.contains("xiaohongshu"))
                             ? "https://www.xiaohongshu.com/" : nil
-                        let proxy = try await MediaProxyServer.start(remoteURL: url,
-                                                                      userAgent: AnimeAPI.ua,
-                                                                      referer: referer,
-                                                                      fileExtension: "mp4")
-                        localProxy = proxy
-                        playURL = proxy.localURL
-                        options = [:]
+                        // HEVC MP4（如小红书 CDN）在部分 iOS 版本直接播放失败：本地解析 samples 转成 fMP4 HLS
+                        if let mp4 = try? await MP4RemuxHLSServer.start(remoteURL: url,
+                                                                        userAgent: AnimeAPI.ua,
+                                                                        referer: referer) {
+                            localMP4Remux = mp4
+                            playURL = mp4.localPlaylistURL
+                            options = [:]
+                        } else {
+                            let proxy = try await MediaProxyServer.start(remoteURL: url,
+                                                                          userAgent: AnimeAPI.ua,
+                                                                          referer: referer,
+                                                                          fileExtension: "mp4")
+                            localProxy = proxy
+                            playURL = proxy.localURL
+                            options = [:]
+                        }
                     }
                 }
 
                 await MainActor.run {
                     guard token == self.loadToken else {
                         localRemux?.stop()
+                        localMP4Remux?.stop()
                         localProxy?.stop()
                         return
                     }
                     self.remuxServer?.stop()
                     self.remuxServer = localRemux
+                    self.mp4RemuxServer?.stop()
+                    self.mp4RemuxServer = localMP4Remux
                     self.mediaProxy?.stop()
                     self.mediaProxy = localProxy
                     let asset = AVURLAsset(url: playURL, options: options)

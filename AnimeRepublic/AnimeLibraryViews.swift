@@ -284,6 +284,8 @@ struct AnimeSettingsView: View {
 
     @State private var confirmClear = false
     @State private var showTip = false
+    @State private var showSubscriptions = false
+    @State private var showLiveSubscriptions = false
     @State private var pendingLang: AppLanguage?
     @State private var showLangConfirm = false
 
@@ -329,9 +331,9 @@ struct AnimeSettingsView: View {
                         }
                         .animeCard(padding: 4, corner: 18)
 
-                        // 订阅管理
-                        NavigationLink {
-                            SubscriptionManagementView()
+                        // 订阅管理（独立弹窗页面，不走二级导航）
+                        Button {
+                            showSubscriptions = true
                         } label: {
                             settingsRow(icon: "square.stack.3d.up.fill", color: AnimeColor.purple,
                                         title: L("订阅管理"),
@@ -340,9 +342,9 @@ struct AnimeSettingsView: View {
                         .buttonStyle(.plain)
                         .animeCard(padding: 4, corner: 18)
 
-                        // 直播订阅
-                        NavigationLink {
-                            LiveSubscriptionView()
+                        // 直播订阅（独立弹窗页面）
+                        Button {
+                            showLiveSubscriptions = true
                         } label: {
                             settingsRow(icon: "tv.fill", color: AnimeColor.green,
                                         title: L("直播订阅"),
@@ -438,9 +440,23 @@ struct AnimeSettingsView: View {
                 AnimeDetailView(item: item)
             }
         }
-        .sheet(isPresented: $showTip) {
+        .fullScreenCover(isPresented: $showTip) {
             AnimeTipSheet()
                 .environmentObject(toast)
+        }
+        .fullScreenCover(isPresented: $showSubscriptions) {
+            NavigationStack {
+                SubscriptionManagementView()
+            }
+            .environmentObject(store)
+            .environmentObject(toast)
+        }
+        .fullScreenCover(isPresented: $showLiveSubscriptions) {
+            NavigationStack {
+                LiveSubscriptionView()
+            }
+            .environmentObject(store)
+            .environmentObject(toast)
         }
         .alert(L("切换语言"), isPresented: $showLangConfirm) {
             Button(L("取消"), role: .cancel) { pendingLang = nil }
