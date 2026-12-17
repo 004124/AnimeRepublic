@@ -66,8 +66,16 @@ struct AnimeDetailView: View {
                 .padding(.bottom, 50)
             }
         }
-        .navigationTitle(detail?.name ?? item.name)
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(detail?.name ?? item.name)
+                    .font(AnimeFont.s(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(1)
+            }
+        }
         .fullScreenCover(item: $playRequest) { req in
             AnimePlayerView(request: req, onClose: { playRequest = nil })
                 .environmentObject(library)
@@ -94,7 +102,7 @@ struct AnimeDetailView: View {
     private func headerCard(_ d: AnimeDetail) -> some View {
         HStack(alignment: .top, spacing: 14) {
             AnimeImage(urlString: d.pic.isEmpty ? item.pic : d.pic, corner: 14)
-                .frame(width: 108, height: 150)
+                .frame(width: 108, height: 144)
                 .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 6)
 
             VStack(alignment: .leading, spacing: 8) {

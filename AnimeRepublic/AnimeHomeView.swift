@@ -387,7 +387,6 @@ struct AnimeGridCard: View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topTrailing) {
                 AnimeImage(urlString: item.pic, corner: 11)
-                    .aspectRatio(3.0 / 4.0, contentMode: .fit)
                 if !item.remark.isEmpty {
                     Text(item.remark)
                         .font(AnimeFont.s(size: 9, weight: .bold))

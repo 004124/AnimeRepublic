@@ -151,6 +151,24 @@ enum AnimeFont {
         if let provider = CGDataProvider(url: url as CFURL), let font = CGFont(provider) {
             cgFont = font
         }
+        applyGlobalAppearance()
+    }
+
+    /// 系统导航栏 / 返回按钮 / 大标题也统一使用 Uyfonts11，覆盖 SwiftUI navigationTitle。
+    private static func applyGlobalAppearance() {
+        let titleFont = customUIFont(size: 17) ?? UIFont.systemFont(ofSize: 17, weight: .semibold)
+        let largeFont = customUIFont(size: 34) ?? UIFont.systemFont(ofSize: 34, weight: .bold)
+        let buttonFont = customUIFont(size: 15) ?? UIFont.systemFont(ofSize: 15, weight: .semibold)
+        let appearance = UINavigationBarAppearance()
+        appearance.configureWithDefaultBackground()
+        appearance.titleTextAttributes = [.font: titleFont]
+        appearance.largeTitleTextAttributes = [.font: largeFont]
+        let nav = UINavigationBar.appearance()
+        nav.standardAppearance = appearance
+        nav.scrollEdgeAppearance = appearance
+        nav.compactAppearance = appearance
+        UIBarButtonItem.appearance().setTitleTextAttributes([.font: buttonFont], for: .normal)
+        UIBarButtonItem.appearance().setTitleTextAttributes([.font: buttonFont], for: .highlighted)
     }
 
     private static func customUIFont(size: CGFloat) -> UIFont? {

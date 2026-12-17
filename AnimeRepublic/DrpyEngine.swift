@@ -15,7 +15,7 @@ final class DrpyHost: NSObject, DrpyHostJSExports {
         config.timeoutIntervalForResource = 24
         config.httpShouldSetCookies = true
         config.httpCookieAcceptPolicy = .always
-        return URLSession(configuration: config)
+        return URLSession(configuration: config, delegate: AnimeSessionDelegate.shared, delegateQueue: nil)
     }()
 
     private static func decode(_ data: Data) -> String {
@@ -42,6 +42,12 @@ final class DrpyHost: NSObject, DrpyHostJSExports {
         }
         if headers.keys.first(where: { $0.lowercased() == "user-agent" }) == nil {
             headers["User-Agent"] = AnimeAPI.ua
+        }
+        if headers.keys.first(where: { $0.lowercased() == "accept" }) == nil {
+            headers["Accept"] = "application/json, text/plain, */*"
+        }
+        if headers.keys.first(where: { $0.lowercased() == "accept-language" }) == nil {
+            headers["Accept-Language"] = "zh-CN,zh;q=0.9,en;q=0.8"
         }
 
         var request = URLRequest(url: url)
@@ -72,6 +78,8 @@ final class DrpyHost: NSObject, DrpyHostJSExports {
                 } else {
                     bodyData = Self.formEncode(d).data(using: .utf8)
                 }
+            } else if let a = data as? [Any] {
+                bodyData = try? JSONSerialization.data(withJSONObject: a)
             }
         }
         if let bodyData {
@@ -79,16 +87,33 @@ final class DrpyHost: NSObject, DrpyHostJSExports {
             if request.httpMethod == "GET" { request.httpMethod = "POST" }
         }
 
-        let sem = DispatchSemaphore(value: 0)
-        var resultData: Data?
-        var resultResponse: URLResponse?
-        let task = session.dataTask(with: request) { data, response, _ in
-            resultData = data
-            resultResponse = response
-            sem.signal()
+        func perform(_ req: URLRequest) -> (Data?, URLResponse?) {
+            let sem = DispatchSemaphore(value: 0)
+            var dataOut: Data?
+            var responseOut: URLResponse?
+            let task = session.dataTask(with: req) { data, response, _ in
+                dataOut = data
+                responseOut = response
+                sem.signal()
+            }
+            task.resume()
+            _ = sem.wait(timeout: .now() + 20)
+            return (dataOut, responseOut)
         }
-        task.resume()
-        _ = sem.wait(timeout: .now() + 20)
+
+        var (resultData, resultResponse) = perform(request)
+        let firstStatus = (resultResponse as? HTTPURLResponse)?.statusCode ?? 0
+        // 某些接口对客户端 UA 返回 403/412；GET 失败时用浏览器 UA 再试一次
+        if method == "GET", firstStatus >= 400 {
+            var retry = request
+            retry.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
+            let (data2, response2) = perform(retry)
+            let status2 = (response2 as? HTTPURLResponse)?.statusCode ?? 0
+            if data2 != nil, status2 < 400 || (resultData?.isEmpty ?? true) {
+                resultData = data2
+                resultResponse = response2
+            }
+        }
 
         let http = resultResponse as? HTTPURLResponse
         var hdrs: [String: String] = [:]
@@ -229,7 +254,7 @@ final class DrpyEngine {
     private func resetContext() {
         context = nil
         loadedExt = ""
-        host = nil
+        // 保留 DrpyHost 与 Cookie/会话，重建上下文重试时不会丢掉规则初始化阶段拿到的 Cookie。
     }
 
     private func ensureContext(ext: String) throws -> JSContext {
@@ -240,7 +265,7 @@ final class DrpyEngine {
         guard let ctx = JSContext() else {
             throw AnimeError.message("无法创建 JavaScript 引擎上下文")
         }
-        let host = DrpyHost()
+        let host = self.host ?? DrpyHost()
         self.host = host
         ctx.setObject(host, forKeyedSubscript: "__host" as NSString)
         ctx.evaluateScript(Self.shimJS)

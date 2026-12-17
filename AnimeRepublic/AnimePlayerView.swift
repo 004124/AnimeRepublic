@@ -225,22 +225,37 @@ final class AnimePlayerViewModel: ObservableObject {
 
     /// 只对确认的 HLS + MPEG-TS + HEVC(0x24) 返回 true
     static func isHEVCTSPlaylist(_ url: URL) async -> Bool {
-        var preq = URLRequest(url: url)
-        preq.timeoutInterval = 8
-        preq.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
-        guard let (pd, _) = try? await URLSession.shared.data(for: preq) else { return false }
-        let text = String(data: pd, encoding: .utf8) ?? ""
+        var current = url
+        var text = ""
+        // 跟随 master playlist（最多 3 层），并自动选择带视频轨的码率最高的 variant
+        for _ in 0..<3 {
+            var preq = URLRequest(url: current)
+            preq.timeoutInterval = 8
+            preq.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
+            guard let (pd, _) = try? await URLSession.shared.data(for: preq), !pd.isEmpty else { return false }
+            text = String(data: pd, encoding: .utf8) ?? String(decoding: pd, as: UTF8.self)
+            guard text.contains("#EXTM3U") else { return false }
+            if text.contains("#EXT-X-STREAM-INF") {
+                guard let variant = TSRemuxer.bestVariantURL(text, base: current), variant != current else { return false }
+                current = variant
+                continue
+            }
+            break
+        }
         guard text.contains("#EXTM3U"), !text.contains("EXT-X-MAP") else { return false }
         let lines = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && !$0.hasPrefix("#") }
-        guard let first = lines.first, let segURL = URL(string: first, relativeTo: url)?.absoluteURL else { return false }
-        var sreq = URLRequest(url: segURL)
-        sreq.timeoutInterval = 8
-        sreq.setValue("bytes=0-262143", forHTTPHeaderField: "Range")
-        sreq.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
-        guard let (sd, _) = try? await URLSession.shared.data(for: sreq), !sd.isEmpty else { return false }
-        return tsContainsHEVC([UInt8](sd))
+        for first in lines.prefix(2) {
+            guard let segURL = URL(string: first, relativeTo: current)?.absoluteURL else { continue }
+            var sreq = URLRequest(url: segURL)
+            sreq.timeoutInterval = 8
+            sreq.setValue("bytes=0-524287", forHTTPHeaderField: "Range")
+            sreq.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
+            guard let (sd, _) = try? await URLSession.shared.data(for: sreq), !sd.isEmpty else { continue }
+            if tsContainsHEVC([UInt8](sd)) { return true }
+        }
+        return false
     }
 
     /// 解析 TS 的 PAT/PMT，判断是否有 stream_type 0x24 (HEVC)
@@ -349,13 +364,14 @@ final class AnimePlayerViewModel: ObservableObject {
 
                 // iOS 的 AVPlayer 不支持 HLS(MPEG-TS 封装) 里的 HEVC(H265)：改由本地转封装服务
                 // 把 TS 分片实时转成 fMP4 HLS（HEVC + AAC）再交给 AVPlayer 播放
-                if urlString.lowercased().contains(".m3u8") {
-                    if await AnimePlayerViewModel.isHEVCTSPlaylist(url) {
-                        let server = try await RemuxHLSServer.start(playlistURL: url, userAgent: AnimeAPI.ua)
-                        localRemux = server
-                        playURL = server.localPlaylistURL
-                        options = [:]
-                    }
+                let lower = urlString.lowercased()
+                let shouldProbeHLS = lower.contains(".m3u8") || request.isLive
+                    || (!lower.contains(".mp4") && !lower.contains(".flv") && !lower.contains(".mkv"))
+                if shouldProbeHLS, await AnimePlayerViewModel.isHEVCTSPlaylist(url) {
+                    let server = try await RemuxHLSServer.start(playlistURL: url, userAgent: AnimeAPI.ua)
+                    localRemux = server
+                    playURL = server.localPlaylistURL
+                    options = [:]
                 }
 
                 await MainActor.run {

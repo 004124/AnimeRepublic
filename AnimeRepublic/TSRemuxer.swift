@@ -715,15 +715,47 @@ enum TSRemuxer {
     }
 
     static func firstVariantURL(_ text: String, base: URL) -> URL? {
-        var sawStreamInf = false
+        bestVariantURL(text, base: base)
+    }
+
+    /// 从 master playlist 中选择带视频轨、码率最高的 variant（避免选中音频轨导致「有声音没画面」）。
+    static func bestVariantURL(_ text: String, base: URL) -> URL? {
+        var pendingAttrs: String?
+        var best: (url: URL, hasVideo: Bool, bandwidth: Int)?
         for rawLine in text.components(separatedBy: .newlines) {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
             if line.isEmpty { continue }
-            if line.hasPrefix("#EXT-X-STREAM-INF") { sawStreamInf = true; continue }
-            if sawStreamInf && !line.hasPrefix("#") {
-                return URL(string: line, relativeTo: base)?.absoluteURL
+            if line.hasPrefix("#EXT-X-STREAM-INF:") {
+                pendingAttrs = line
+                continue
+            }
+            guard let attrs = pendingAttrs, !line.hasPrefix("#") else { continue }
+            pendingAttrs = nil
+            guard let url = URL(string: line, relativeTo: base)?.absoluteURL else { continue }
+            let upper = attrs.uppercased()
+            let hasVideoCodec = upper.contains("AVC1") || upper.contains("AVC3") || upper.contains("HVC1")
+                || upper.contains("HEV1") || upper.contains("VP09") || upper.contains("AV01")
+            let hasResolution = upper.contains("RESOLUTION=")
+            // 有些源不写 CODECS，但有 RESOLUTION 通常也是视频轨；纯音频轨一般两者都没有。
+            let hasVideo = hasVideoCodec || hasResolution
+            let bandwidth = Self.attributeInt("BANDWIDTH", in: upper)
+            if let current = best {
+                if hasVideo != current.hasVideo {
+                    if hasVideo { best = (url, hasVideo, bandwidth) }
+                } else if bandwidth > current.bandwidth {
+                    best = (url, hasVideo, bandwidth)
+                }
+            } else {
+                best = (url, hasVideo, bandwidth)
             }
         }
-        return nil
+        return best?.url
+    }
+
+    private static func attributeInt(_ name: String, in upperLine: String) -> Int {
+        guard let range = upperLine.range(of: name + "=") else { return 0 }
+        let rest = upperLine[range.upperBound...]
+        let digits = rest.prefix { $0.isNumber }
+        return Int(digits) ?? 0
     }
 }

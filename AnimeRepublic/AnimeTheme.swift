@@ -101,22 +101,61 @@ final class AnimeImageLoader {
 
     func cached(_ url: String) -> UIImage? { cache.object(forKey: url as NSString) }
 
+    private static func normalize(_ raw: String) -> String {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty else { return s }
+        s = s.replacingOccurrences(of: "&amp;", with: "&")
+        s = s.replacingOccurrences(of: "\\/", with: "/")
+        if s.hasPrefix("//") {
+            s = "https:" + s
+        } else if s.hasPrefix("http://") {
+            s = "https://" + s.dropFirst("http://".count)
+        }
+        if s.hasPrefix("data:image/") { return s }
+        return AnimeURL.encode(s)
+    }
+
+    private func cacheResult(_ image: UIImage, maxPixel: CGFloat, key: NSString) -> UIImage {
+        let down = downscale(image, maxPixel: maxPixel)
+        cache.setObject(down, forKey: key)
+        return down
+    }
+
     func load(_ urlString: String, maxPixel: CGFloat = 600) async -> UIImage? {
-        guard !urlString.isEmpty else { return nil }
-        let safe = urlString.hasPrefix("http://") ? "https://" + urlString.dropFirst("http://".count) : urlString
+        let safe = Self.normalize(urlString)
+        guard !safe.isEmpty else { return nil }
         let cacheKey = "\(safe)#\(Int(maxPixel))" as NSString
         if let hit = cache.object(forKey: cacheKey) { return hit }
-        let rawURL = URL(string: urlString)
-        let safeURL = URL(string: safe) ?? rawURL
-        guard let primaryURL = rawURL ?? safeURL else { return nil }
 
-        // 微信公众号图床（mmbiz.qpic.cn）校验 Referer：带别的站点 Referer 会返回占位小图，
-        // 必须用 mp.weixin.qq.com 或不带 Referer；两种都取，选像素更大的那张。
-        let host = (safeURL ?? primaryURL).host?.lowercased() ?? ""
+        // data:image/... base64 内嵌图（部分规则源直接返回）
+        if safe.hasPrefix("data:image/"), let comma = safe.firstIndex(of: ",") {
+            let meta = String(safe[..<comma]).lowercased()
+            let payload = String(safe[safe.index(after: comma)...])
+            let data: Data?
+            if meta.contains(";base64") {
+                data = Data(base64Encoded: payload, options: .ignoreUnknownCharacters)
+            } else {
+                data = payload.removingPercentEncoding?.data(using: .utf8)
+            }
+            if let data, let image = UIImage(data: data) {
+                return cacheResult(image, maxPixel: maxPixel, key: cacheKey)
+            }
+            return nil
+        }
+
+        // 常见脏数据修正后再解析：协议相对 //、HTML 转义、中文/空格路径、转义斜杠
+        let rawURL = URL(string: safe)
+        let originalSafe = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fallbackRaw = originalSafe.hasPrefix("http://") ? "https://" + originalSafe.dropFirst("http://".count) : originalSafe
+        let fallbackURL = URL(string: AnimeURL.encode(fallbackRaw))
+        guard let primaryURL = rawURL ?? fallbackURL else { return nil }
+        let host = (rawURL ?? fallbackURL)?.host?.lowercased() ?? ""
+
+        // 微信公众号图床（mmbiz.qpic.cn）会按 Referer 返回 1x1 占位图：
+        // 不能带 cinemo 的 Referer，分别带 mp.weixin.qq.com 与不带 Referer 请求，选像素更大的。
         if host == "mmbiz.qpic.cn" || host.hasSuffix(".mmbiz.qpic.cn") {
-            var urls: [URL] = []
-            if let safeURL { urls.append(safeURL) }
-            if let rawURL, rawURL != safeURL { urls.append(rawURL) }
+            var urls: [URL] = [primaryURL]
+            if let fallbackURL, fallbackURL != primaryURL { urls.append(fallbackURL) }
             var best: (image: UIImage, bytes: Int)?
             for candidate in urls {
                 async let withWeChatReferer = fetch(candidate, referer: "https://mp.weixin.qq.com/")
@@ -135,23 +174,23 @@ final class AnimeImageLoader {
                 }
             }
             if let best {
-                let down = downscale(best.image, maxPixel: maxPixel)
-                cache.setObject(down, forKey: cacheKey)
-                return down
+                return cacheResult(best.image, maxPixel: maxPixel, key: cacheKey)
             }
             return nil
         }
 
-        if let fetched = await fetch(primaryURL, referer: "https://www.cinemo.fun/") {
-            let down = downscale(fetched.image, maxPixel: maxPixel)
-            cache.setObject(down, forKey: cacheKey)
-            return down
+        // 其它图床：先带站点 Referer，失败后尝试裸请求（很多 CDN 拒绝外站 Referer）
+        var attempts: [(URL, String?)] = [(primaryURL, "https://www.cinemo.fun/")]
+        if let fallbackURL, fallbackURL != primaryURL {
+            attempts.append((fallbackURL, "https://www.cinemo.fun/"))
         }
-        if safe != urlString, let url2 = URL(string: safe),
-           let fetched = await fetch(url2, referer: nil) {
-            let down = downscale(fetched.image, maxPixel: maxPixel)
-            cache.setObject(down, forKey: cacheKey)
-            return down
+        attempts.append((primaryURL, nil))
+        if !host.isEmpty { attempts.append((primaryURL, "https://\(host)/")) }
+        if let fallbackURL, fallbackURL != primaryURL { attempts.append((fallbackURL, nil)) }
+        for (url, referer) in attempts {
+            if let fetched = await fetch(url, referer: referer) {
+                return cacheResult(fetched.image, maxPixel: maxPixel, key: cacheKey)
+            }
         }
         return nil
     }
@@ -159,6 +198,8 @@ final class AnimeImageLoader {
     private func fetch(_ url: URL, referer: String?) async -> (image: UIImage, bytes: Int)? {
         var request = URLRequest(url: url)
         request.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
+        request.setValue("image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
+        request.setValue("zh-CN,zh;q=0.9,en;q=0.8", forHTTPHeaderField: "Accept-Language")
         if let referer, !referer.isEmpty {
             request.setValue(referer, forHTTPHeaderField: "Referer")
         }
@@ -191,32 +232,41 @@ final class AnimeImageLoader {
 }
 
 struct AnimeImage: View {
+    /// 全站统一影片封面比例 3:4，避免不同来源图片把卡片撑高/拉宽。
+    static let posterRatio: CGFloat = 3.0 / 4.0
+
     let urlString: String
     var corner: CGFloat = 12
     @State private var image: UIImage?
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: corner, style: .continuous)
-                .fill(Color.primary.opacity(0.07))
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Image(systemName: "photo")
-                    .font(AnimeFont.s(size: 22, weight: .light))
-                    .foregroundStyle(Color.primary.opacity(0.18))
+        Color.clear
+            .aspectRatio(Self.posterRatio, contentMode: .fit)
+            .overlay {
+                ZStack {
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                        .fill(Color.primary.opacity(0.07))
+                    if let image {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .clipped()
+                    } else {
+                        Image(systemName: "photo")
+                            .font(AnimeFont.s(size: 22, weight: .light))
+                            .foregroundStyle(Color.primary.opacity(0.18))
+                    }
+                }
             }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        .task(id: urlString) {
-            if let hit = AnimeImageLoader.shared.cached(urlString) {
-                image = hit
-                return
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .task(id: urlString) {
+                if let hit = AnimeImageLoader.shared.cached(urlString) {
+                    image = hit
+                    return
+                }
+                image = await AnimeImageLoader.shared.load(urlString, maxPixel: 600)
             }
-            image = await AnimeImageLoader.shared.load(urlString, maxPixel: 600)
-        }
     }
 }
 

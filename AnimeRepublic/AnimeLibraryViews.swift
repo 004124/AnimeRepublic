@@ -213,7 +213,7 @@ struct AnimeHistoryList: View {
             } label: {
                 HStack(spacing: 12) {
                     AnimeImage(urlString: rec.pic, corner: 10)
-                        .frame(width: 62, height: 82)
+                        .frame(width: 60, height: 80)
 
                     VStack(alignment: .leading, spacing: 5) {
                         Text(rec.name)
