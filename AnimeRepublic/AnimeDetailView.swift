@@ -69,7 +69,7 @@ struct AnimeDetailView: View {
         .navigationTitle(detail?.name ?? item.name)
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $playRequest) { req in
-            AnimePlayerView(request: req)
+            AnimePlayerView(request: req, onClose: { playRequest = nil })
                 .environmentObject(library)
         }
         .task {

@@ -14,6 +14,14 @@ struct PlayRequest: Identifiable, Hashable {
     let resumePosition: Double
     var saveHistory: Bool = true
     var isLive: Bool = false
+    var liveChannels: [LiveChannelRef] = []
+    var liveIndex: Int = 0
+}
+
+struct LiveChannelRef: Hashable {
+    let name: String
+    let url: String
+    let group: String
 }
 
 // MARK: - 播放器视图模型
@@ -30,6 +38,7 @@ final class AnimePlayerViewModel: ObservableObject {
     @Published var controlsVisible = true
     @Published var speed: Double = 1.0
     @Published var currentIndex: Int
+    @Published var liveIndex: Int
 
     var onSaveProgress: ((Double, Double, Int, Bool) -> Void)?
 
@@ -45,6 +54,7 @@ final class AnimePlayerViewModel: ObservableObject {
     init(request: PlayRequest) {
         self.request = request
         self.currentIndex = request.startIndex
+        self.liveIndex = request.liveIndex
         player.allowsExternalPlayback = true
         prepareAudioSession()
         addTimeObserver()
@@ -168,9 +178,24 @@ final class AnimePlayerViewModel: ObservableObject {
     }
 
     var episodeTitle: String {
+        if request.isLive {
+            let list = request.liveChannels
+            return list.indices.contains(liveIndex) ? list[liveIndex].name : request.animeName
+        }
         let eps = request.source.episodes
         return eps.indices.contains(currentIndex) ? eps[currentIndex] : "第 \(currentIndex + 1) 集"
     }
+
+    /// 直播切换频道（offset = ±1 循环切换）
+    func switchLive(offset: Int) {
+        guard request.isLive, !request.liveChannels.isEmpty else { return }
+        let count = request.liveChannels.count
+        liveIndex = (liveIndex + offset + count) % count
+        load(index: currentIndex, resume: 0)
+    }
+
+    var hasLivePrev: Bool { request.isLive && request.liveChannels.count > 1 }
+    var hasLiveNext: Bool { request.isLive && request.liveChannels.count > 1 }
 
     var hasNext: Bool { currentIndex + 1 < request.source.episodes.count }
     var hasPrevious: Bool { currentIndex > 0 }
@@ -219,7 +244,9 @@ final class AnimePlayerViewModel: ObservableObject {
         Task {
             do {
                 let urlString: String
-                if request.source.directURLs.indices.contains(index) {
+                if request.isLive, request.liveChannels.indices.contains(liveIndex) {
+                    urlString = request.liveChannels[liveIndex].url
+                } else if request.source.directURLs.indices.contains(index) {
                     urlString = request.source.directURLs[index]
                 } else {
                     urlString = try await AnimeAPI.resolvePlayURL(vid: vid, play: play, episode: episode, quality: quality)
@@ -229,12 +256,13 @@ final class AnimePlayerViewModel: ObservableObject {
                 }
                 await MainActor.run {
                     guard token == self.loadToken else { return }
-                    var options: [String: Any] = [
-                        "AVURLAssetHTTPHeaderFieldsKey": [
-                            "User-Agent": AnimeAPI.ua,
-                            "Referer": "https://www.cinemo.fun/"
-                        ]
-                    ]
+                    let host = url.host?.lowercased() ?? ""
+                    var headerFields: [String: String] = ["User-Agent": AnimeAPI.ua]
+                    // 小红书 CDN（xhscdn）带其它 Referer 会返回 403，必须不带或带小红书自己的
+                    if host.contains("xhscdn") || host.contains("xiaohongshu") {
+                        headerFields["Referer"] = "https://www.xiaohongshu.com/"
+                    }
+                    var options: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": headerFields]
                     // 部分源把 MP4 文件伪装成 .png（服务器返回 Content-Type: image/png），
                     // 告诉 AVFoundation 实际类型是 MP4，否则它按图片处理拒绝播放
                     let ext = url.pathExtension.lowercased()
@@ -325,6 +353,7 @@ struct AnimePlayerSurface: UIViewRepresentable {
 
 struct AnimePlayerView: View {
     let request: PlayRequest
+    var onClose: (() -> Void)?
 
     @EnvironmentObject private var library: AnimeLibrary
     @Environment(\.dismiss) private var dismiss
@@ -350,9 +379,19 @@ struct AnimePlayerView: View {
     @State private var hudVisible = false
     @State private var dragIgnored = false
 
-    init(request: PlayRequest) {
+    init(request: PlayRequest, onClose: (() -> Void)? = nil) {
         self.request = request
+        self.onClose = onClose
         _vm = StateObject(wrappedValue: AnimePlayerViewModel(request: request))
+    }
+
+    private func closePlayer() {
+        vm.stop()
+        if let onClose {
+            onClose()
+        } else {
+            dismiss()
+        }
     }
 
     var body: some View {
@@ -488,19 +527,19 @@ struct AnimePlayerView: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Button {
-                    vm.stop()
-                    dismiss()
+                    closePlayer()
                 } label: {
                     Image(systemName: "chevron.left")
                         .font(AnimeFont.s(size: 18, weight: .semibold))
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.6), radius: 4, x: 0, y: 1)
-                        .frame(width: 38, height: 38)
+                        .frame(width: 46, height: 46)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(request.animeName)
+                    Text(request.isLive ? vm.episodeTitle : request.animeName)
                         .font(AnimeFont.s(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.6), radius: 4, x: 0, y: 1)
@@ -553,6 +592,42 @@ struct AnimePlayerView: View {
 
     private var liveBottomButtons: some View {
         HStack(spacing: 10) {
+            Button {
+                vm.switchLive(offset: -1)
+                vm.bumpInteraction()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "backward.end.fill")
+                        .font(AnimeFont.s(size: 13, weight: .semibold))
+                    Text("上一频道")
+                        .font(AnimeFont.s(size: 12, weight: .semibold))
+                }
+                .foregroundStyle(vm.hasLivePrev ? .white : .white.opacity(0.35))
+                .padding(.horizontal, 9)
+                .frame(height: 32)
+                .background(.white.opacity(0.16), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(!vm.hasLivePrev)
+
+            Button {
+                vm.switchLive(offset: 1)
+                vm.bumpInteraction()
+            } label: {
+                HStack(spacing: 4) {
+                    Text("下一频道")
+                        .font(AnimeFont.s(size: 12, weight: .semibold))
+                    Image(systemName: "forward.end.fill")
+                        .font(AnimeFont.s(size: 13, weight: .semibold))
+                }
+                .foregroundStyle(vm.hasLiveNext ? .white : .white.opacity(0.35))
+                .padding(.horizontal, 9)
+                .frame(height: 32)
+                .background(.white.opacity(0.16), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(!vm.hasLiveNext)
+
             Spacer(minLength: 0)
             Menu {
                 ForEach(0..<4, id: \.self) { idx in

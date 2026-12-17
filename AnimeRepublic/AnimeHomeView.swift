@@ -245,16 +245,28 @@ struct AnimeHomeView: View {
                 Image(systemName: "wifi.exclamationmark")
                     .font(AnimeFont.s(size: 34, weight: .light))
                     .foregroundStyle(Color.primary.opacity(0.3))
+                Text("当前源无法加载内容")
+                    .font(AnimeFont.s(size: 14, weight: .semibold))
+                    .foregroundStyle(Color.primary.opacity(0.75))
                 Text(errorText)
                     .font(AnimeFont.s(size: 13))
                     .foregroundStyle(Color.primary.opacity(0.6))
                     .multilineTextAlignment(.center)
+                if !ContentService.isBuiltin {
+                    Text("提示：TVBox 的 JS / PY / JAR（drpy2 等）爬虫源需要脚本引擎才能取数据，客户端无法执行脚本；仅支持苹果CMS JSON / XML 接口源。可在「设置 → 订阅管理」里切回内置 Comic City 源或添加 CMS 源。")
+                        .font(AnimeFont.s(size: 11.5))
+                        .foregroundStyle(Color.primary.opacity(0.42))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 8)
+                }
                 AnimeMainButton(title: "重新加载", icon: "arrow.clockwise") {
-                    Task { await reload() }
+                    Task { await initialLoad() }
                 }
                 .frame(width: 150)
             }
-            .padding(.top, 60)
+            .padding(.top, 50)
+            .padding(.horizontal, 16)
         } else if loading && items.isEmpty {
             VStack(spacing: 12) {
                 ProgressView()

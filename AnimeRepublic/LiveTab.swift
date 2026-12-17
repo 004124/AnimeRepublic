@@ -186,7 +186,7 @@ struct AnimeLiveView: View {
             Task { await ensureLoaded() }
         }
         .fullScreenCover(item: $playing) { req in
-            AnimePlayerView(request: req)
+            AnimePlayerView(request: req, onClose: { playing = nil })
                 .environmentObject(library)
         }
     }
@@ -427,7 +427,11 @@ struct AnimeLiveView: View {
     private func play(_ ch: LiveChannel) {
         let source = AnimeSource(id: "live|\(ch.name)", name: ch.group, play: "live", quality: "",
                                  episodes: [ch.name], directURLs: [ch.url])
+        let list = filtered.isEmpty ? channels : filtered
+        let refs = list.map { LiveChannelRef(name: $0.name, url: $0.url, group: $0.group) }
+        let idx = list.firstIndex(where: { $0.id == ch.id }) ?? 0
         playing = PlayRequest(animeId: "live|\(ch.url)", animeName: ch.name, pic: "",
-                              source: source, startIndex: 0, resumePosition: 0, saveHistory: false, isLive: true)
+                              source: source, startIndex: 0, resumePosition: 0,
+                              saveHistory: false, isLive: true, liveChannels: refs, liveIndex: idx)
     }
 }
