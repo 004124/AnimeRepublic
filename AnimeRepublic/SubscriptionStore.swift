@@ -1,6 +1,40 @@
 import Foundation
 import SwiftUI
 
+// MARK: - URL 编码（兼容中文 / emoji 路径与规则文件名）
+
+enum AnimeURL {
+    private static let allowed: CharacterSet = {
+        var set = CharacterSet.urlQueryAllowed
+        set.insert(charactersIn: "#[]@:/?&=+;,!$'()*~%")
+        return set
+    }()
+
+    /// 把中文、emoji、空格等非 ASCII / 非法字符做 UTF-8 百分号编码，保留 URL 结构与已有的 %XX。
+    static func encode(_ raw: String) -> String {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return value }
+        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+    }
+
+    /// 优先直接解析；失败时先编码再解析（iOS 16 的 URL(string:) 遇到未编码中文 / emoji 会返回 nil）。
+    static func make(_ raw: String) -> URL? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return nil }
+        if let url = URL(string: value), url.scheme != nil { return url }
+        let encoded = encode(value)
+        if let url = URL(string: encoded) { return url }
+        return URL(string: value)
+    }
+
+    static func fileStem(_ url: URL) -> String {
+        let component = url.lastPathComponent
+        let decoded = component.removingPercentEncoding ?? component
+        let stem = (decoded as NSString).deletingPathExtension
+        return stem.isEmpty ? decoded : stem
+    }
+}
+
 // MARK: - TVBox 订阅模型
 
 struct TVBoxSite: Codable, Hashable, Identifiable {
@@ -207,10 +241,11 @@ final class SubscriptionStore: ObservableObject {
         let probe = TVBoxLive(name: name, url: raw, group: "直播订阅", ua: "", logo: "")
         let channels = try await LiveService.load(source: probe)
         let autoName: String
+        let parsed = AnimeURL.make(raw)
         if !name.trimmingCharacters(in: .whitespaces).isEmpty {
             autoName = name.trimmingCharacters(in: .whitespaces)
-        } else if let host = URL(string: raw)?.host {
-            autoName = host + (URL(string: raw)?.path == "/" ? "" : (URL(string: raw)?.path ?? ""))
+        } else if let host = parsed?.host {
+            autoName = host + (parsed?.path == "/" ? "" : (parsed?.path ?? ""))
         } else {
             autoName = "直播源"
         }
@@ -257,12 +292,18 @@ final class SubscriptionStore: ObservableObject {
         if raw.hasPrefix("{"), let data = raw.data(using: .utf8) {
             return try addSubscription(jsonData: data, name: "粘贴的订阅", url: "")
         }
-        guard let url = URL(string: raw), raw.lowercased().hasPrefix("http") else {
+        guard let url = AnimeURL.make(raw), raw.lowercased().hasPrefix("http") else {
             throw AnimeError.message("订阅地址无效")
         }
         let data = try await SubscriptionStore.fetchConfigData(raw)
-        let pathName = url.lastPathComponent.isEmpty ? (url.host ?? "TVBox 订阅") : url.lastPathComponent
-        let name = pathName.replacingOccurrences(of: ".json", with: "") + " · " + (url.host ?? "")
+        let pathName: String
+        if url.lastPathComponent.isEmpty {
+            pathName = url.host ?? "TVBox 订阅"
+        } else {
+            let component = url.lastPathComponent
+            pathName = component.removingPercentEncoding ?? component
+        }
+        let name = (pathName as NSString).deletingPathExtension + " · " + (url.host ?? "")
         return try addSubscription(jsonData: data, name: name, url: raw)
     }
 
@@ -290,7 +331,7 @@ final class SubscriptionStore: ObservableObject {
     /// 带 UA 回退的订阅抓取：TVBox 订阅 / 接口经常校验 UA（okhttp / Dalvik），
     /// 浏览器 UA 会返回空内容或「非法访问，请使用TVBox来订阅配置」
     static func fetchConfigData(_ urlString: String) async throws -> Data {
-        guard let url = URL(string: urlString) else { throw AnimeError.message("订阅地址无效") }
+        guard let url = AnimeURL.make(urlString) else { throw AnimeError.message("订阅地址无效") }
         let agents = [AnimeAPI.tvboxUA, AnimeAPI.tvboxDalvikUA, AnimeAPI.ua]
         var lastError: Error = AnimeError.message("下载订阅失败")
         for ua in agents {
@@ -332,11 +373,13 @@ final class SubscriptionStore: ObservableObject {
 
     private static func resolveRelative(_ value: String, base: URL?) -> String {
         let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !v.isEmpty, let base else { return v }
+        guard !v.isEmpty else { return v }
+        let encoded = AnimeURL.encode(v)
         if v.hasPrefix("./") || v.hasPrefix("../") || v.hasPrefix("/") {
-            return URL(string: v, relativeTo: base)?.absoluteURL.absoluteString ?? v
+            guard let base else { return encoded }
+            return URL(string: encoded, relativeTo: base)?.absoluteURL.absoluteString ?? encoded
         }
-        return v
+        return encoded
     }
 
     static func parseTVBox(_ data: Data, name: String, url: String) throws -> TVBoxSubscription {
@@ -346,7 +389,7 @@ final class SubscriptionStore: ObservableObject {
         guard root["sites"] != nil || root["lives"] != nil || root["parses"] != nil else {
             throw AnimeError.message("JSON 中未找到 sites / lives / parses 字段")
         }
-        let baseURL = URL(string: url)
+        let baseURL = AnimeURL.make(url)
         var sites: [TVBoxSite] = []
         if let rawSites = root["sites"] as? [[String: Any]] {
             for row in rawSites {

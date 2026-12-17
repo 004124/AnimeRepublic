@@ -30,7 +30,7 @@ final class DrpyHost: NSObject, DrpyHostJSExports {
         guard let pdata = payload.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: pdata) as? [String: Any],
               let urlString = obj["url"] as? String,
-              let url = URL(string: urlString) else {
+              let url = AnimeURL.make(urlString) else {
             return empty
         }
         let method = ((obj["method"] as? String) ?? "GET").uppercased()
@@ -130,24 +130,7 @@ final class DrpyEngine {
     private var loadedExt = ""
     private var host: DrpyHost?
 
-    private static let shimJS = """
-    var console = { log: function(){}, warn: function(){}, error: function(){}, info: function(){}, debug: function(){} };
-    function req(url, obj) {
-        var opts = obj || {};
-        var payload = JSON.stringify({
-            url: String(url),
-            method: opts.method || 'GET',
-            headers: opts.headers || {},
-            body: opts.body === undefined ? null : opts.body,
-            data: opts.data === undefined ? null : opts.data
-        });
-        try {
-            return JSON.parse(__host.req(payload));
-        } catch (e) {
-            return { content: '', headers: {}, code: 0 };
-        }
-    }
-    """
+    private static let shimJS = DrpyShim.js
 
     private static func str(_ any: Any?) -> String {
         if let s = any as? String { return s }
@@ -159,6 +142,12 @@ final class DrpyEngine {
         if let n = any as? NSNumber { return n.intValue }
         if let s = any as? String { return Int(s) ?? 0 }
         return 0
+    }
+
+    private static func preview(_ obj: [String: Any]) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: obj),
+              let text = String(data: data, encoding: .utf8) else { return "{}" }
+        return String(text.prefix(400))
     }
 
     private func bundleSource() -> String? {
@@ -177,6 +166,72 @@ final class DrpyEngine {
         }
     }
 
+    private struct DrpyCallError: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    private static func ruleLabel(_ ext: String) -> String {
+        let value = ext.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.isEmpty { return "空规则" }
+        if value.lowercased().hasPrefix("http"), let url = AnimeURL.make(value) {
+            let name = AnimeURL.fileStem(url)
+            if !name.isEmpty { return name }
+        }
+        let oneLine = value.replacingOccurrences(of: "\n", with: " ")
+        return String(oneLine.prefix(120))
+    }
+
+    private static func errorMessage(_ error: Error) -> String {
+        if let localized = error as? LocalizedError, let description = localized.errorDescription {
+            return description
+        }
+        return error.localizedDescription
+    }
+
+    private static func jsString(_ value: JSValue?) -> String {
+        guard let value, !value.isUndefined, !value.isNull else { return "" }
+        return value.toString() ?? ""
+    }
+
+    private func describeJSException(_ exception: JSValue?) -> String {
+        guard let exception else { return "未知 JS 异常" }
+        var detail = exception.toString() ?? "未知 JS 异常"
+        if exception.isObject {
+            let name = Self.jsString(exception.objectForKeyedSubscript("name"))
+            let message = Self.jsString(exception.objectForKeyedSubscript("message"))
+            if !message.isEmpty, !detail.contains(message) {
+                detail = (name.isEmpty ? "" : name + ": ") + message
+            }
+            let line = Self.jsString(exception.objectForKeyedSubscript("line"))
+            let column = Self.jsString(exception.objectForKeyedSubscript("column"))
+            let source = Self.jsString(exception.objectForKeyedSubscript("sourceURL"))
+            var location: [String] = []
+            if !line.isEmpty { location.append("line \(line)") }
+            if !column.isEmpty { location.append("col \(column)") }
+            if !source.isEmpty { location.append(source) }
+            if !location.isEmpty { detail += " @ " + location.joined(separator: " ") }
+            let stack = Self.jsString(exception.objectForKeyedSubscript("stack"))
+            if !stack.isEmpty { detail += "\nstack: " + String(stack.prefix(1200)) }
+        }
+        return detail
+    }
+
+    private static func jsArguments(_ args: [Any], in ctx: JSContext) -> [Any] {
+        args.map { arg -> Any in
+            if let dict = arg as? [String: Any], dict.isEmpty {
+                if let object = JSValue(newObjectIn: ctx) { return object }
+            }
+            return arg
+        }
+    }
+
+    private func resetContext() {
+        context = nil
+        loadedExt = ""
+        host = nil
+    }
+
     private func ensureContext(ext: String) throws -> JSContext {
         if let ctx = context, loadedExt == ext { return ctx }
         guard let src = bundleSource() else {
@@ -189,43 +244,77 @@ final class DrpyEngine {
         self.host = host
         ctx.setObject(host, forKeyedSubscript: "__host" as NSString)
         ctx.evaluateScript(Self.shimJS)
+        if let exc = ctx.exception {
+            ctx.exception = nil
+            throw AnimeError.message("JS polyfill 初始化失败：\(describeJSException(exc))")
+        }
         ctx.evaluateScript(src)
         if let exc = ctx.exception {
             ctx.exception = nil
-            throw AnimeError.message("JS 引擎加载失败：\(exc.toString() ?? "")")
+            throw AnimeError.message("JS 引擎加载失败（\(Self.ruleLabel(ext))）：\(describeJSException(exc))")
         }
-        guard let drpy = ctx.objectForKeyedSubscript("__drpy"), !drpy.isUndefined,
-              let initFn = drpy.objectForKeyedSubscript("init"), !initFn.isUndefined else {
-            throw AnimeError.message("JS 引擎初始化失败")
+        guard let drpy = ctx.objectForKeyedSubscript("__drpy"), !drpy.isUndefined, !drpy.isNull,
+              let initFn = drpy.objectForKeyedSubscript("init"), !initFn.isUndefined, !initFn.isNull else {
+            throw AnimeError.message("JS 引擎初始化失败（\(Self.ruleLabel(ext))）：缺少 __drpy.init")
         }
         let extArg: Any = ext
+        ctx.exception = nil
         initFn.call(withArguments: [extArg])
         if let exc = ctx.exception {
             ctx.exception = nil
-            throw AnimeError.message("drpy 规则初始化失败：\(exc.toString() ?? "")")
+            throw AnimeError.message("drpy 规则初始化失败（\(Self.ruleLabel(ext))）：\(describeJSException(exc))")
         }
         self.context = ctx
         self.loadedExt = ext
         return ctx
     }
 
-    private func callJSON(ext: String, fn: String, args: [Any]) throws -> [String: Any] {
+    private func callJSONOnce(ext: String, fn: String, args: [Any]) throws -> [String: Any] {
         let ctx = try ensureContext(ext: ext)
-        guard let drpy = ctx.objectForKeyedSubscript("__drpy"),
-              let fnValue = drpy.objectForKeyedSubscript(fn), !fnValue.isUndefined else {
-            throw AnimeError.message("JS 引擎缺少方法 \(fn)")
+        guard let drpy = ctx.objectForKeyedSubscript("__drpy"), !drpy.isUndefined, !drpy.isNull else {
+            throw DrpyCallError(message: "JS 引擎缺少 __drpy 对象")
         }
-        let result = fnValue.call(withArguments: args)
+        guard let fnValue = drpy.objectForKeyedSubscript(fn), !fnValue.isUndefined, !fnValue.isNull else {
+            throw DrpyCallError(message: "JS 引擎缺少方法 \(fn)")
+        }
+        let jsArgs = Self.jsArguments(args, in: ctx)
+        ctx.exception = nil
+        let result = fnValue.call(withArguments: jsArgs)
         if let exc = ctx.exception {
             ctx.exception = nil
-            throw AnimeError.message("规则执行失败（\(fn)）：\(exc.toString() ?? "")")
+            throw DrpyCallError(message: "规则执行失败（\(fn)）：\(describeJSException(exc))")
         }
-        let text = result?.toString() ?? ""
-        guard let data = text.data(using: .utf8),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw AnimeError.message("规则未返回有效数据")
+        guard let result, !result.isUndefined, !result.isNull else {
+            throw DrpyCallError(message: "规则 \(fn) 返回空值（undefined/null）")
+        }
+        let text = result.toString() ?? ""
+        guard let data = text.data(using: .utf8) else {
+            throw DrpyCallError(message: "规则 \(fn) 返回值无法编码为 UTF-8")
+        }
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw DrpyCallError(message: "规则 \(fn) 未返回有效 JSON：\(String(text.prefix(300)))")
         }
         return obj
+    }
+
+    private func callJSON(ext: String, fn: String, args: [Any]) throws -> [String: Any] {
+        let label = Self.ruleLabel(ext)
+        var firstFailure: String?
+        for attempt in 0..<2 {
+            if attempt == 1 { resetContext() }
+            do {
+                return try callJSONOnce(ext: ext, fn: fn, args: args)
+            } catch {
+                let message = Self.errorMessage(error)
+                if attempt == 0 {
+                    firstFailure = message
+                    continue
+                }
+                let first = firstFailure.map { "｜首次：\($0)" } ?? ""
+                throw AnimeError.message("规则[\(label)] 调用 \(fn) 失败（已重建 JSContext 重试）｜重试：\(message)\(first)")
+            }
+        }
+        throw AnimeError.message("规则[\(label)] 调用 \(fn) 失败")
     }
 
     private func item(_ row: [String: Any], cid: String) -> AnimeItem? {
@@ -281,7 +370,9 @@ final class DrpyEngine {
         return try await runOnQueue {
             let obj = try self.callJSON(ext: ext, fn: "detail", args: [id])
             let list = obj["list"] as? [[String: Any]] ?? []
-            guard let row = list.first else { throw AnimeError.message("规则未返回详情") }
+            guard let row = list.first else {
+                throw AnimeError.message("规则[\(Self.ruleLabel(ext))] detail 未返回详情（list 为空）：\(Self.preview(obj))")
+            }
             let froms = Self.str(row["vod_play_from"]).components(separatedBy: "$$$")
             let groups = Self.str(row["vod_play_url"]).components(separatedBy: "$$$")
             var parts: [AnimePart] = []
@@ -321,7 +412,9 @@ final class DrpyEngine {
         try await runOnQueue {
             let obj = try self.callJSON(ext: ext, fn: "play", args: [flag, id])
             let url = Self.str(obj["url"])
-            guard !url.isEmpty else { throw AnimeError.message("规则未返回播放地址") }
+            guard !url.isEmpty else {
+                throw AnimeError.message("规则[\(Self.ruleLabel(ext))] play 未返回播放地址：\(Self.preview(obj))")
+            }
             return url
         }
     }

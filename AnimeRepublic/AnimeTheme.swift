@@ -106,25 +106,70 @@ final class AnimeImageLoader {
         let safe = urlString.hasPrefix("http://") ? "https://" + urlString.dropFirst("http://".count) : urlString
         let cacheKey = "\(safe)#\(Int(maxPixel))" as NSString
         if let hit = cache.object(forKey: cacheKey) { return hit }
-        guard let url = URL(string: urlString) ?? URL(string: safe) else { return nil }
-        var request = URLRequest(url: url)
-        request.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
-        request.setValue("https://www.cinemo.fun/", forHTTPHeaderField: "Referer")
-        if let (data, _) = try? await session.data(for: request), let image = UIImage(data: data) {
-            let down = downscale(image, maxPixel: maxPixel)
-            cache.setObject(down, forKey: cacheKey)
-            return down
-        }
-        if safe != urlString, let url2 = URL(string: safe) {
-            var request2 = URLRequest(url: url2)
-            request2.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
-            if let (data, _) = try? await session.data(for: request2), let image = UIImage(data: data) {
-                let down = downscale(image, maxPixel: maxPixel)
+        let rawURL = URL(string: urlString)
+        let safeURL = URL(string: safe) ?? rawURL
+        guard let primaryURL = rawURL ?? safeURL else { return nil }
+
+        // 微信公众号图床（mmbiz.qpic.cn）校验 Referer：带别的站点 Referer 会返回占位小图，
+        // 必须用 mp.weixin.qq.com 或不带 Referer；两种都取，选像素更大的那张。
+        let host = (safeURL ?? primaryURL).host?.lowercased() ?? ""
+        if host == "mmbiz.qpic.cn" || host.hasSuffix(".mmbiz.qpic.cn") {
+            var urls: [URL] = []
+            if let safeURL { urls.append(safeURL) }
+            if let rawURL, rawURL != safeURL { urls.append(rawURL) }
+            var best: (image: UIImage, bytes: Int)?
+            for candidate in urls {
+                async let withWeChatReferer = fetch(candidate, referer: "https://mp.weixin.qq.com/")
+                async let withoutReferer = fetch(candidate, referer: nil)
+                let pair = await (withWeChatReferer, withoutReferer)
+                for item in [pair.0, pair.1].compactMap({ $0 }) {
+                    if let current = best {
+                        let currentPixels = Self.pixelCount(current.image)
+                        let newPixels = Self.pixelCount(item.image)
+                        if newPixels > currentPixels || (newPixels == currentPixels && item.bytes > current.bytes) {
+                            best = item
+                        }
+                    } else {
+                        best = item
+                    }
+                }
+            }
+            if let best {
+                let down = downscale(best.image, maxPixel: maxPixel)
                 cache.setObject(down, forKey: cacheKey)
                 return down
             }
+            return nil
+        }
+
+        if let fetched = await fetch(primaryURL, referer: "https://www.cinemo.fun/") {
+            let down = downscale(fetched.image, maxPixel: maxPixel)
+            cache.setObject(down, forKey: cacheKey)
+            return down
+        }
+        if safe != urlString, let url2 = URL(string: safe),
+           let fetched = await fetch(url2, referer: nil) {
+            let down = downscale(fetched.image, maxPixel: maxPixel)
+            cache.setObject(down, forKey: cacheKey)
+            return down
         }
         return nil
+    }
+
+    private func fetch(_ url: URL, referer: String?) async -> (image: UIImage, bytes: Int)? {
+        var request = URLRequest(url: url)
+        request.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
+        if let referer, !referer.isEmpty {
+            request.setValue(referer, forHTTPHeaderField: "Referer")
+        }
+        guard let (data, _) = try? await session.data(for: request),
+              let image = UIImage(data: data) else { return nil }
+        return (image, data.count)
+    }
+
+    private static func pixelCount(_ image: UIImage) -> Int {
+        if let cg = image.cgImage { return cg.width * cg.height }
+        return Int(max(image.size.width, 0) * max(image.size.height, 0))
     }
 
     func clear() {
