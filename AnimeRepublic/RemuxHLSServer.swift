@@ -59,16 +59,17 @@ final class RemuxHLSServer {
         var request = URLRequest(url: playlistURL)
         request.timeoutInterval = 15
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await session.data(for: request)
+        let (data, firstResp) = try await session.data(for: request)
         var text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
-        var base = playlistURL
+        // 302 重定向后必须以最终地址作为相对路径基准（否则 variant 会拼到 iptv 站点的域名下 404）
+        var base = firstResp.url ?? playlistURL
         if text.contains("#EXT-X-STREAM-INF"), let variant = TSRemuxer.bestVariantURL(text, base: base) {
             var r2 = URLRequest(url: variant)
             r2.timeoutInterval = 15
             r2.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-            let (d2, _) = try await session.data(for: r2)
+            let (d2, secondResp) = try await session.data(for: r2)
             text = String(data: d2, encoding: .utf8) ?? String(decoding: d2, as: UTF8.self)
-            base = variant
+            base = secondResp.url ?? variant
         }
         let entries = TSRemuxer.parsePlaylist(text, base: base)
         guard !entries.isEmpty else { throw AnimeError.message("无法解析 HLS 播放列表") }

@@ -51,6 +51,7 @@ final class AnimePlayerViewModel: ObservableObject {
     private var loadToken = 0
     private var savedOnExit = false
     private var remuxServer: RemuxHLSServer?
+    private var mediaProxy: MediaProxyServer?
 
     init(request: PlayRequest) {
         self.request = request
@@ -87,6 +88,8 @@ final class AnimePlayerViewModel: ObservableObject {
         loadToken += 1
         remuxServer?.stop()
         remuxServer = nil
+        mediaProxy?.stop()
+        mediaProxy = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
         isPlaying = false
@@ -223,26 +226,35 @@ final class AnimePlayerViewModel: ObservableObject {
         }
     }
 
-    /// 只对确认的 HLS + MPEG-TS + HEVC(0x24) 返回 true
-    static func isHEVCTSPlaylist(_ url: URL) async -> Bool {
+    struct HLSProbeResult {
+        let mediaURL: URL
+        let isHEVC: Bool
+    }
+
+    /// 解析 HLS：跟随 302 与 master playlist，选出真实媒体 m3u8，并判断是否为 HEVC-in-MPEG-TS。
+    static func probeHLS(_ url: URL) async -> HLSProbeResult? {
         var current = url
         var text = ""
-        // 跟随 master playlist（最多 3 层），并自动选择带视频轨的码率最高的 variant
         for _ in 0..<3 {
             var preq = URLRequest(url: current)
             preq.timeoutInterval = 8
             preq.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
-            guard let (pd, _) = try? await URLSession.shared.data(for: preq), !pd.isEmpty else { return false }
+            guard let (pd, presp) = try? await URLSession.shared.data(for: preq), !pd.isEmpty else { return nil }
+            // 直播源经常 302 到其它域名的真实 m3u8，后续相对路径必须基于重定向后的最终地址解析
+            if let finalURL = presp.url { current = finalURL }
             text = String(data: pd, encoding: .utf8) ?? String(decoding: pd, as: UTF8.self)
-            guard text.contains("#EXTM3U") else { return false }
+            guard text.contains("#EXTM3U") else { return nil }
             if text.contains("#EXT-X-STREAM-INF") {
-                guard let variant = TSRemuxer.bestVariantURL(text, base: current), variant != current else { return false }
+                guard let variant = TSRemuxer.bestVariantURL(text, base: current), variant != current else { return nil }
                 current = variant
                 continue
             }
             break
         }
-        guard text.contains("#EXTM3U"), !text.contains("EXT-X-MAP") else { return false }
+        guard text.contains("#EXTM3U") else { return nil }
+        if text.contains("EXT-X-MAP") {
+            return HLSProbeResult(mediaURL: current, isHEVC: false)
+        }
         let lines = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && !$0.hasPrefix("#") }
@@ -253,9 +265,15 @@ final class AnimePlayerViewModel: ObservableObject {
             sreq.setValue("bytes=0-524287", forHTTPHeaderField: "Range")
             sreq.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
             guard let (sd, _) = try? await URLSession.shared.data(for: sreq), !sd.isEmpty else { continue }
-            if tsContainsHEVC([UInt8](sd)) { return true }
+            if tsContainsHEVC([UInt8](sd)) {
+                return HLSProbeResult(mediaURL: current, isHEVC: true)
+            }
         }
-        return false
+        return HLSProbeResult(mediaURL: current, isHEVC: false)
+    }
+
+    static func isHEVCTSPlaylist(_ url: URL) async -> Bool {
+        await probeHLS(url)?.isHEVC ?? false
     }
 
     /// 解析 TS 的 PAT/PMT，判断是否有 stream_type 0x24 (HEVC)
@@ -361,26 +379,56 @@ final class AnimePlayerViewModel: ObservableObject {
                 var options = AnimePlayerViewModel.assetOptions(for: url)
                 var playURL = url
                 var localRemux: RemuxHLSServer?
+                var localProxy: MediaProxyServer?
+
+                let lower = urlString.lowercased()
+                let host = url.host?.lowercased() ?? ""
+                let pathExt = url.pathExtension.lowercased()
 
                 // iOS 的 AVPlayer 不支持 HLS(MPEG-TS 封装) 里的 HEVC(H265)：改由本地转封装服务
                 // 把 TS 分片实时转成 fMP4 HLS（HEVC + AAC）再交给 AVPlayer 播放
-                let lower = urlString.lowercased()
-                let shouldProbeHLS = lower.contains(".m3u8") || request.isLive
-                    || (!lower.contains(".mp4") && !lower.contains(".flv") && !lower.contains(".mkv"))
-                if shouldProbeHLS, await AnimePlayerViewModel.isHEVCTSPlaylist(url) {
-                    let server = try await RemuxHLSServer.start(playlistURL: url, userAgent: AnimeAPI.ua)
-                    localRemux = server
-                    playURL = server.localPlaylistURL
-                    options = [:]
+                let isHLS = lower.contains(".m3u8") || request.isLive
+                if isHLS {
+                    if let probe = await AnimePlayerViewModel.probeHLS(url) {
+                        playURL = probe.mediaURL
+                        if probe.isHEVC {
+                            let server = try await RemuxHLSServer.start(playlistURL: probe.mediaURL, userAgent: AnimeAPI.ua)
+                            localRemux = server
+                            playURL = server.localPlaylistURL
+                            options = [:]
+                        } else {
+                            options = AnimePlayerViewModel.assetOptions(for: probe.mediaURL)
+                        }
+                    }
+                } else {
+                    // 无扩展名 / 伪装成 .png 的直链 MP4（如小红书 CDN）走本地代理，
+                    // 让 AVPlayer 看到标准 video.mp4 地址并由代理补齐 UA / Referer / Range。
+                    let needsProxy = host.contains("xhscdn") || host.contains("xiaohongshu")
+                        || pathExt.isEmpty
+                        || ["png", "jpg", "jpeg", "webp", "gif", "bmp"].contains(pathExt)
+                    if needsProxy {
+                        let referer: String? = (host.contains("xhscdn") || host.contains("xiaohongshu"))
+                            ? "https://www.xiaohongshu.com/" : nil
+                        let proxy = try await MediaProxyServer.start(remoteURL: url,
+                                                                      userAgent: AnimeAPI.ua,
+                                                                      referer: referer,
+                                                                      fileExtension: "mp4")
+                        localProxy = proxy
+                        playURL = proxy.localURL
+                        options = [:]
+                    }
                 }
 
                 await MainActor.run {
                     guard token == self.loadToken else {
                         localRemux?.stop()
+                        localProxy?.stop()
                         return
                     }
                     self.remuxServer?.stop()
                     self.remuxServer = localRemux
+                    self.mediaProxy?.stop()
+                    self.mediaProxy = localProxy
                     let asset = AVURLAsset(url: playURL, options: options)
                     let item = AVPlayerItem(asset: asset)
                     item.preferredForwardBufferDuration = 6

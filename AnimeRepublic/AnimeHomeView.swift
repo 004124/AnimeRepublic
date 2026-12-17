@@ -238,6 +238,20 @@ struct AnimeHomeView: View {
         .background(active ? AnimeColor.blue.opacity(0.12) : Color.primary.opacity(0.055), in: Capsule())
     }
 
+    private var sourceHint: String? {
+        guard let site = ContentService.activeSite, !site.isBuiltin else { return nil }
+        switch site.kindLabel {
+        case "JS":
+            return "已启用内置 drpy2 / JavaScriptCore 规则引擎执行 JS 源；上方是规则返回的具体错误，可在「订阅管理」切换其它 JS / API / JSON 源。"
+        case "JAR":
+            return "该源使用 Android TVBox Spider JAR / DEX（csp_ 类），不是 JS 规则；iOS 无法直接运行 JVM/DEX 字节码。请在「订阅管理」选择 JS、API 或 JSON 类型源。"
+        case "PY":
+            return "该源是 Python（.py）爬虫，当前客户端不执行 Python 脚本；请切换 JS / API / JSON 类型源。"
+        default:
+            return "可切换其它源，或在「设置 → 订阅管理」里切回内置 Comic City 源。"
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
         if let errorText, items.isEmpty {
@@ -252,8 +266,8 @@ struct AnimeHomeView: View {
                     .font(AnimeFont.s(size: 13))
                     .foregroundStyle(Color.primary.opacity(0.6))
                     .multilineTextAlignment(.center)
-                if !ContentService.isBuiltin {
-                    Text("提示：TVBox 的 JS / PY / JAR（drpy2 等）爬虫源需要脚本引擎才能取数据，客户端无法执行脚本；仅支持苹果CMS JSON / XML 接口源。可在「设置 → 订阅管理」里切回内置 Comic City 源或添加 CMS 源。")
+                if let sourceHint {
+                    Text(sourceHint)
                         .font(AnimeFont.s(size: 11.5))
                         .foregroundStyle(Color.primary.opacity(0.42))
                         .multilineTextAlignment(.center)

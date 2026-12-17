@@ -49,10 +49,11 @@ struct TVBoxSite: Codable, Hashable, Identifiable {
     /// 类型标签：JS / PY / JAR / JSON / API / 本地
     var kindLabel: String {
         let lower = api.lowercased()
-        if lower.hasSuffix(".js") || lower.contains(".js?") { return "JS" }
-        if lower.hasSuffix(".py") || lower.contains(".py?") { return "PY" }
-        if lower.hasSuffix(".jar") || lower.contains(".jar?") || lower.hasPrefix("csp_") { return "JAR" }
-        if lower.hasSuffix(".json") || lower.contains(".json?") { return "JSON" }
+        let urlPath = (URL(string: api)?.path ?? "").lowercased()
+        if urlPath.hasSuffix(".js") || lower.hasSuffix(".js") || lower.contains(".js?") { return "JS" }
+        if urlPath.hasSuffix(".py") || lower.hasSuffix(".py") || lower.contains(".py?") { return "PY" }
+        if urlPath.hasSuffix(".jar") || lower.hasSuffix(".jar") || lower.contains(".jar?") || lower.hasPrefix("csp_") { return "JAR" }
+        if urlPath.hasSuffix(".json") || lower.hasSuffix(".json") || lower.contains(".json?") { return "JSON" }
         if lower.hasPrefix("http") { return "API" }
         if lower.hasPrefix("builtin://") { return "BUILTIN" }
         return "本地"
@@ -348,6 +349,8 @@ final class SubscriptionStore: ObservableObject {
                 let text = String(data: data, encoding: .utf8) ?? ""
                 let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 if trimmed.isEmpty {
+                    // 嗷呜等源会把 JSON 以 base64 拼在 PNG 图片末尾，二进制无法按 UTF-8 解码
+                    if SubscriptionStore.extractTVBoxRoot(data) != nil { return data }
                     lastError = AnimeError.message("订阅返回为空（已尝试 TVBox UA：\(ua)）")
                     continue
                 }
@@ -368,7 +371,40 @@ final class SubscriptionStore: ObservableObject {
     private static func str(_ any: Any?) -> String {
         if let s = any as? String { return s }
         if let n = any as? NSNumber { return n.stringValue }
+        if let d = any as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: d),
+           let s = String(data: data, encoding: .utf8) { return s }
+        if let a = any as? [Any], let data = try? JSONSerialization.data(withJSONObject: a),
+           let s = String(data: data, encoding: .utf8) { return s }
         return ""
+    }
+
+    /// 兼容 TVBox 订阅的多种封装：标准 JSON、HTML 文本中夹带 JSON、
+    /// 以及部分源站（如嗷呜）把 JSON base64 后拼在 PNG 图片末尾并用 `**` 分隔的格式。
+    static func extractTVBoxRoot(_ data: Data) -> [String: Any]? {
+        if let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            return root
+        }
+        let markerData = Data("**".utf8)
+        var searchStart = data.startIndex
+        while searchStart < data.endIndex,
+              let marker = data.range(of: markerData, in: searchStart..<data.endIndex) {
+            let tail = String(decoding: data[marker.upperBound...], as: UTF8.self)
+            let base64Chars = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=")
+            let cleaned = String(tail.prefix { base64Chars.contains($0) })
+            if let decoded = Data(base64Encoded: cleaned, options: .ignoreUnknownCharacters),
+               let root = try? JSONSerialization.jsonObject(with: decoded) as? [String: Any] {
+                return root
+            }
+            searchStart = marker.upperBound
+        }
+        let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+        if let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start < end {
+            let slice = String(text[start...end])
+            if let root = try? JSONSerialization.jsonObject(with: Data(slice.utf8)) as? [String: Any] {
+                return root
+            }
+        }
+        return nil
     }
 
     private static func resolveRelative(_ value: String, base: URL?) -> String {
@@ -383,8 +419,8 @@ final class SubscriptionStore: ObservableObject {
     }
 
     static func parseTVBox(_ data: Data, name: String, url: String) throws -> TVBoxSubscription {
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw AnimeError.message("不是有效的 TVBox 订阅 JSON（返回可能是 HTML 或纯文本）")
+        guard let root = extractTVBoxRoot(data) else {
+            throw AnimeError.message("不是有效的 TVBox 订阅 JSON（返回可能是 HTML、加密数据或纯文本）")
         }
         guard root["sites"] != nil || root["lives"] != nil || root["parses"] != nil else {
             throw AnimeError.message("JSON 中未找到 sites / lives / parses 字段")

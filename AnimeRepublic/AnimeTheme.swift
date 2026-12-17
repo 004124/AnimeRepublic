@@ -101,18 +101,37 @@ final class AnimeImageLoader {
 
     func cached(_ url: String) -> UIImage? { cache.object(forKey: url as NSString) }
 
-    private static func normalize(_ raw: String) -> String {
+    private static func clean(_ raw: String) -> String {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return s }
         s = s.replacingOccurrences(of: "&amp;", with: "&")
         s = s.replacingOccurrences(of: "\\/", with: "/")
-        if s.hasPrefix("//") {
-            s = "https:" + s
-        } else if s.hasPrefix("http://") {
-            s = "https://" + s.dropFirst("http://".count)
+        return s
+    }
+
+    /// 返回按优先级排列的候选地址（保留原始 http，失败时再尝试 https；反之亦然）。
+    private static func urlCandidates(_ raw: String) -> [String] {
+        let s = clean(raw)
+        if s.hasPrefix("data:image/") { return [s] }
+        var out: [String] = []
+        func add(_ value: String) {
+            guard !value.isEmpty else { return }
+            let encoded = value.hasPrefix("data:") ? value : AnimeURL.encode(value)
+            if !out.contains(encoded) { out.append(encoded) }
         }
-        if s.hasPrefix("data:image/") { return s }
-        return AnimeURL.encode(s)
+        if s.hasPrefix("//") {
+            add("https:" + s)
+            add("http:" + s)
+        } else if s.hasPrefix("http://") {
+            add(s)
+            add("https://" + s.dropFirst("http://".count))
+        } else if s.hasPrefix("https://") {
+            add(s)
+            add("http://" + s.dropFirst("https://".count))
+        } else {
+            add(s)
+        }
+        return out
     }
 
     private func cacheResult(_ image: UIImage, maxPixel: CGFloat, key: NSString) -> UIImage {
@@ -122,8 +141,8 @@ final class AnimeImageLoader {
     }
 
     func load(_ urlString: String, maxPixel: CGFloat = 600) async -> UIImage? {
-        let safe = Self.normalize(urlString)
-        guard !safe.isEmpty else { return nil }
+        let candidates = Self.urlCandidates(urlString)
+        guard let safe = candidates.first, !safe.isEmpty else { return nil }
         let cacheKey = "\(safe)#\(Int(maxPixel))" as NSString
         if let hit = cache.object(forKey: cacheKey) { return hit }
 
@@ -143,19 +162,13 @@ final class AnimeImageLoader {
             return nil
         }
 
-        // 常见脏数据修正后再解析：协议相对 //、HTML 转义、中文/空格路径、转义斜杠
-        let rawURL = URL(string: safe)
-        let originalSafe = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
-        let fallbackRaw = originalSafe.hasPrefix("http://") ? "https://" + originalSafe.dropFirst("http://".count) : originalSafe
-        let fallbackURL = URL(string: AnimeURL.encode(fallbackRaw))
-        guard let primaryURL = rawURL ?? fallbackURL else { return nil }
-        let host = (rawURL ?? fallbackURL)?.host?.lowercased() ?? ""
+        let urls = candidates.compactMap { URL(string: $0) }
+        guard let primaryURL = urls.first else { return nil }
+        let host = primaryURL.host?.lowercased() ?? ""
 
         // 微信公众号图床（mmbiz.qpic.cn）会按 Referer 返回 1x1 占位图：
         // 不能带 cinemo 的 Referer，分别带 mp.weixin.qq.com 与不带 Referer 请求，选像素更大的。
         if host == "mmbiz.qpic.cn" || host.hasSuffix(".mmbiz.qpic.cn") {
-            var urls: [URL] = [primaryURL]
-            if let fallbackURL, fallbackURL != primaryURL { urls.append(fallbackURL) }
             var best: (image: UIImage, bytes: Int)?
             for candidate in urls {
                 async let withWeChatReferer = fetch(candidate, referer: "https://mp.weixin.qq.com/")
@@ -179,14 +192,19 @@ final class AnimeImageLoader {
             return nil
         }
 
-        // 其它图床：先带站点 Referer，失败后尝试裸请求（很多 CDN 拒绝外站 Referer）
-        var attempts: [(URL, String?)] = [(primaryURL, "https://www.cinemo.fun/")]
-        if let fallbackURL, fallbackURL != primaryURL {
-            attempts.append((fallbackURL, "https://www.cinemo.fun/"))
+        // 其它图床：先带站点 Referer，失败后尝试裸请求 / 同域 Referer（兼容 http 与 https 原始/升级候选）
+        var attempts: [(URL, String?)] = []
+        for url in urls {
+            attempts.append((url, "https://www.cinemo.fun/"))
         }
-        attempts.append((primaryURL, nil))
-        if !host.isEmpty { attempts.append((primaryURL, "https://\(host)/")) }
-        if let fallbackURL, fallbackURL != primaryURL { attempts.append((fallbackURL, nil)) }
+        for url in urls {
+            attempts.append((url, nil))
+        }
+        if !host.isEmpty {
+            for url in urls {
+                attempts.append((url, "https://\(host)/"))
+            }
+        }
         for (url, referer) in attempts {
             if let fetched = await fetch(url, referer: referer) {
                 return cacheResult(fetched.image, maxPixel: maxPixel, key: cacheKey)
