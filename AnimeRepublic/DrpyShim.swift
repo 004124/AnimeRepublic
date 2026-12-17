@@ -325,9 +325,21 @@ var console = { log: function(){}, warn: function(){}, error: function(){}, info
       return b.protocol + b.slashes + b.authority + path + search + hash;
     };
     var __encodePath = function(p) {
-      try {
-        return encodeURI(String(p)).replace(/#/g, '%23').replace(/\?/g, '%3F');
-      } catch (e) { return String(p); }
+      var chunks = String(p).split(/(%[0-9A-Fa-f]{2})/g);
+      var out = [];
+      for (var i = 0; i < chunks.length; i++) {
+        var chunk = chunks[i];
+        if (/^%[0-9A-Fa-f]{2}$/.test(chunk)) {
+          out.push(chunk);
+        } else {
+          try {
+            out.push(encodeURI(chunk).replace(/#/g, '%23').replace(/\?/g, '%3F'));
+          } catch (e) {
+            out.push(chunk);
+          }
+        }
+      }
+      return out.join('');
     };
     var URL = function URL(input, base) {
       if (!(this instanceof URL)) throw new TypeError("Failed to construct 'URL': Please use the 'new' operator");
