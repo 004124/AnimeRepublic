@@ -87,17 +87,28 @@ struct TVBoxSubscription: Codable, Identifiable, Hashable {
     }
 }
 
+/// 独立直播订阅（m3u / m3u8 / txt）
+struct LiveSubscription: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var url: String
+    var channelCount: Int
+    var updatedAt: Double
+}
+
 // MARK: - 订阅管理（持久化 + TVBox 解析）
 
 final class SubscriptionStore: ObservableObject {
     static let shared = SubscriptionStore()
 
     @Published var subscriptions: [TVBoxSubscription] = []
+    @Published var liveSubscriptions: [LiveSubscription] = []
     @Published var activeSiteKey: String {
         didSet { UserDefaults.standard.set(activeSiteKey, forKey: Self.activeKey) }
     }
 
     private static let listKey = "anime.subscriptions.v1"
+    private static let liveListKey = "anime.liveSubscriptions.v1"
     private static let activeKey = "anime.activeSite"
 
     init() {
@@ -116,11 +127,21 @@ final class SubscriptionStore: ObservableObject {
         } else if !subscriptions.contains(where: { $0.id == TVBoxSubscription.builtinID }) {
             subscriptions.insert(TVBoxSubscription.builtin, at: 0)
         }
+        if let data = UserDefaults.standard.data(forKey: Self.liveListKey),
+           let list = try? JSONDecoder().decode([LiveSubscription].self, from: data) {
+            liveSubscriptions = list
+        }
     }
 
     private func save() {
         if let data = try? JSONEncoder().encode(subscriptions) {
             UserDefaults.standard.set(data, forKey: Self.listKey)
+        }
+    }
+
+    private func saveLiveSubscriptions() {
+        if let data = try? JSONEncoder().encode(liveSubscriptions) {
+            UserDefaults.standard.set(data, forKey: Self.liveListKey)
         }
     }
 
@@ -154,13 +175,62 @@ final class SubscriptionStore: ObservableObject {
         activeSiteKey == "\(sub.id)|\(site.key)"
     }
 
-    /// 直播源（所有订阅汇总）
+    /// 直播源（独立直播订阅 + 所有 TVBox 订阅的 lives 汇总，按 url 去重）
     func allLiveSources() -> [TVBoxLive] {
         var out: [TVBoxLive] = []
+        var seen = Set<String>()
         for sub in subscriptions {
-            out.append(contentsOf: sub.lives)
+            for live in sub.lives where seen.insert(live.url).inserted {
+                out.append(live)
+            }
+        }
+        for liveSub in liveSubscriptions where seen.insert(liveSub.url).inserted {
+            out.append(TVBoxLive(name: liveSub.name, url: liveSub.url, group: "直播订阅", ua: "", logo: ""))
         }
         return out
+    }
+
+    // MARK: 独立直播订阅管理
+
+    func addLiveSubscription(urlString: String, name: String = "") async throws -> LiveSubscription {
+        let raw = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard raw.lowercased().hasPrefix("http") else { throw AnimeError.message("直播源地址无效（需要 http/https 链接）") }
+        if liveSubscriptions.contains(where: { $0.url == raw }) {
+            throw AnimeError.message("这个直播源已经添加过了")
+        }
+        let probe = TVBoxLive(name: name, url: raw, group: "直播订阅", ua: "", logo: "")
+        let channels = try await LiveService.load(source: probe)
+        let autoName: String
+        if !name.trimmingCharacters(in: .whitespaces).isEmpty {
+            autoName = name.trimmingCharacters(in: .whitespaces)
+        } else if let host = URL(string: raw)?.host {
+            autoName = host + (URL(string: raw)?.path == "/" ? "" : (URL(string: raw)?.path ?? ""))
+        } else {
+            autoName = "直播源"
+        }
+        let sub = LiveSubscription(id: UUID().uuidString, name: autoName, url: raw,
+                                   channelCount: channels.count, updatedAt: Date().timeIntervalSince1970)
+        liveSubscriptions.append(sub)
+        saveLiveSubscriptions()
+        return sub
+    }
+
+    func refreshLiveSubscription(_ sub: LiveSubscription) async throws -> LiveSubscription {
+        let probe = TVBoxLive(name: sub.name, url: sub.url, group: "直播订阅", ua: "", logo: "")
+        let channels = try await LiveService.load(source: probe)
+        var updated = sub
+        updated.channelCount = channels.count
+        updated.updatedAt = Date().timeIntervalSince1970
+        if let idx = liveSubscriptions.firstIndex(where: { $0.id == sub.id }) {
+            liveSubscriptions[idx] = updated
+            saveLiveSubscriptions()
+        }
+        return updated
+    }
+
+    func removeLiveSubscription(_ sub: LiveSubscription) {
+        liveSubscriptions.removeAll { $0.id == sub.id }
+        saveLiveSubscriptions()
     }
 
     // MARK: 订阅增删改

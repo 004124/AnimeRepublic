@@ -1,6 +1,65 @@
 import Foundation
 
-// MARK: - 通用 CMS（苹果CMS / TVBox type 0/1 API）JSON 解析
+// MARK: - 通用 TVBox CMS 客户端（支持苹果CMS JSON(type 1) 与 XML(type 0)）
+
+final class CMSXMLNode {
+    let name: String
+    var attrs: [String: String] = [:]
+    var children: [CMSXMLNode] = []
+    var text: String = ""
+
+    init(_ name: String) { self.name = name }
+
+    var trimmedText: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    func child(_ name: String) -> CMSXMLNode? {
+        children.first { $0.name.lowercased() == name.lowercased() }
+    }
+
+    func descendants(_ name: String) -> [CMSXMLNode] {
+        var out: [CMSXMLNode] = []
+        for c in children {
+            if c.name.lowercased() == name.lowercased() { out.append(c) }
+            out.append(contentsOf: c.descendants(name))
+        }
+        return out
+    }
+
+    func value(_ name: String) -> String {
+        child(name)?.trimmedText ?? ""
+    }
+}
+
+final class CMSXMLTreeBuilder: NSObject, XMLParserDelegate {
+    private var stack: [CMSXMLNode] = []
+    private var root: CMSXMLNode?
+
+    static func parse(_ data: Data) -> CMSXMLNode? {
+        let builder = CMSXMLTreeBuilder()
+        let parser = XMLParser(data: data)
+        parser.delegate = builder
+        parser.shouldProcessNamespaces = false
+        parser.parse()
+        return builder.root
+    }
+
+    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
+                qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
+        let node = CMSXMLNode(elementName)
+        node.attrs = attributeDict
+        if let parent = stack.last { parent.children.append(node) } else { root = node }
+        stack.append(node)
+    }
+
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        stack.last?.text += string
+    }
+
+    func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?,
+                qualifiedName qName: String?) {
+        if !stack.isEmpty { stack.removeLast() }
+    }
+}
 
 enum GenericCMS {
     private static let session: URLSession = {
@@ -9,6 +68,12 @@ enum GenericCMS {
         config.timeoutIntervalForResource = 26
         return URLSession(configuration: config, delegate: AnimeSessionDelegate.shared, delegateQueue: nil)
     }()
+
+    struct Raw {
+        let data: Data
+        let text: String
+        let status: Int
+    }
 
     private static func str(_ any: Any?) -> String {
         if let s = any as? String { return s }
@@ -30,7 +95,9 @@ enum GenericCMS {
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static func get(_ api: String, params: [String: String]) async throws -> [String: Any] {
+    // MARK: 请求
+
+    private static func fetch(_ api: String, _ params: [String: String]) async throws -> Raw {
         var urlString = api.trimmingCharacters(in: .whitespacesAndNewlines)
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-_.~")
@@ -44,6 +111,8 @@ enum GenericCMS {
         var request = URLRequest(url: url)
         request.timeoutInterval = 16
         request.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
+
         let data: Data
         let response: URLResponse
         do {
@@ -51,29 +120,61 @@ enum GenericCMS {
         } catch {
             throw AnimeError.message("请求源接口失败：\(error.localizedDescription)")
         }
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw AnimeError.message("源接口返回 HTTP \(http.statusCode)")
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+        if status >= 400 {
+            throw AnimeError.message("源接口返回 HTTP \(status)")
         }
-        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw AnimeError.message("该源返回的不是 JSON 接口（可能是 JS / PY 爬虫源，仅支持在订阅管理中展示配置）")
+        let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            throw AnimeError.message("接口返回为空（HTTP \(status)，0 字节）。该源可能是需要 TVBox 客户端环境的爬虫接口（JS/PY/JAR）或缺少 ext 参数，无法按 CMS 接口直接请求；可在订阅管理中查看它的配置。")
+        }
+        return Raw(data: data, text: text, status: status)
+    }
+
+    private static func jsonDict(_ raw: Raw) -> [String: Any]? {
+        guard let obj = try? JSONSerialization.jsonObject(with: raw.data) as? [String: Any] else { return nil }
+        // 兼容 {"code":200,"data":{...}} 这种包一层的返回
+        if let wrapper = obj["data"] as? [String: Any],
+           obj["list"] == nil, obj["class"] == nil {
+            return wrapper
         }
         return obj
     }
 
-    static func categories(api: String) async throws -> [AnimeChannel] {
-        var obj = try? await get(api, params: ["ac": "list"])
-        var classArr = obj?["class"] as? [[String: Any]] ?? []
-        if classArr.isEmpty {
-            obj = try await get(api, params: [:])
-            classArr = obj?["class"] as? [[String: Any]] ?? []
-        }
-        return classArr.compactMap { row -> AnimeChannel? in
-            let id = str(row["type_id"])
-            let name = str(row["type_name"])
-            guard !id.isEmpty || !name.isEmpty else { return nil }
-            return AnimeChannel(id: id.isEmpty ? name : id, name: name.isEmpty ? id : name, types: [], areas: [], years: [])
-        }
+    private static func looksLikeXML(_ raw: Raw) -> Bool {
+        let t = raw.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.hasPrefix("<")
     }
+
+    // MARK: 分类
+
+    static func categories(api: String) async throws -> [AnimeChannel] {
+        let raw = try await fetch(api, ["ac": "list"])
+        if let obj = jsonDict(raw) {
+            var arr = obj["class"] as? [[String: Any]] ?? []
+            if arr.isEmpty, let raw2 = try? await fetch(api, [:]), let obj2 = jsonDict(raw2) {
+                arr = obj2["class"] as? [[String: Any]] ?? []
+            }
+            return arr.compactMap { row -> AnimeChannel? in
+                let id = str(row["type_id"])
+                let name = str(row["type_name"])
+                guard !id.isEmpty || !name.isEmpty else { return nil }
+                return AnimeChannel(id: id.isEmpty ? name : id, name: name.isEmpty ? id : name, types: [], areas: [], years: [])
+            }
+        }
+        if looksLikeXML(raw), let root = CMSXMLTreeBuilder.parse(raw.data) {
+            let tys = root.descendants("ty")
+            return tys.compactMap { node -> AnimeChannel? in
+                let id = node.attrs["id"] ?? node.value("id")
+                let name = node.trimmedText.isEmpty ? node.value("name") : node.trimmedText
+                guard !id.isEmpty || !name.isEmpty else { return nil }
+                return AnimeChannel(id: id.isEmpty ? name : id, name: name.isEmpty ? id : name, types: [], areas: [], years: [])
+            }
+        }
+        throw AnimeError.message("该源返回的不是 CMS JSON / XML 接口（可能是 JS / PY / JAR 爬虫源，仅支持在订阅管理中展示配置）")
+    }
+
+    // MARK: 列表 & 搜索
 
     private static func parseItem(_ row: [String: Any], cid: String) -> AnimeItem? {
         let id = str(row["vod_id"])
@@ -87,32 +188,55 @@ enum GenericCMS {
                          cid: cid)
     }
 
+    private static func parseXMLItem(_ node: CMSXMLNode, cid: String) -> AnimeItem? {
+        let id = node.value("id")
+        guard !id.isEmpty else { return nil }
+        return AnimeItem(id: id,
+                         name: node.value("name"),
+                         pic: node.value("pic"),
+                         remark: node.value("note"),
+                         year: node.value("year"),
+                         area: node.value("area"),
+                         cid: cid)
+    }
+
     static func videos(api: String, tid: String, page: Int) async throws -> (items: [AnimeItem], total: Int) {
-        var obj = try await get(api, params: ["ac": "videolist", "t": tid, "pg": String(page)])
-        var list = obj["list"] as? [[String: Any]] ?? []
-        if list.isEmpty {
-            obj = try await get(api, params: ["ac": "detail", "t": tid, "pg": String(page)])
-            list = obj["list"] as? [[String: Any]] ?? []
+        let raw = try await fetch(api, ["ac": "videolist", "t": tid, "pg": String(page)])
+        if let obj = jsonDict(raw) {
+            var list = obj["list"] as? [[String: Any]] ?? []
+            var total = int(obj["total"])
+            if list.isEmpty, let raw2 = try? await fetch(api, ["ac": "detail", "t": tid, "pg": String(page)]),
+               let obj2 = jsonDict(raw2) {
+                list = obj2["list"] as? [[String: Any]] ?? []
+                total = int(obj2["total"])
+            }
+            let items = list.compactMap { parseItem($0, cid: tid) }
+            return (items, max(total, items.count))
         }
-        let items = list.compactMap { parseItem($0, cid: tid) }
-        return (items, max(int(obj["total"]), items.count))
+        if looksLikeXML(raw), let root = CMSXMLTreeBuilder.parse(raw.data) {
+            let vids = root.descendants("video")
+            let items = vids.compactMap { parseXMLItem($0, cid: tid) }
+            let total = root.descendants("list").first.flatMap { Int($0.attrs["total"] ?? "") } ?? items.count
+            return (items, max(total, items.count))
+        }
+        throw AnimeError.message("该源返回的不是 CMS 接口数据")
     }
 
     static func search(api: String, key: String, page: Int) async throws -> [AnimeItem] {
-        let obj = try await get(api, params: ["ac": "videolist", "wd": key, "pg": String(page)])
-        let list = obj["list"] as? [[String: Any]] ?? []
-        return list.compactMap { parseItem($0, cid: "") }
+        let raw = try await fetch(api, ["ac": "videolist", "wd": key, "pg": String(page)])
+        if let obj = jsonDict(raw) {
+            let list = obj["list"] as? [[String: Any]] ?? []
+            return list.compactMap { parseItem($0, cid: "") }
+        }
+        if looksLikeXML(raw), let root = CMSXMLTreeBuilder.parse(raw.data) {
+            return root.descendants("video").compactMap { parseXMLItem($0, cid: "") }
+        }
+        throw AnimeError.message("该源不支持搜索或返回格式异常")
     }
 
-    static func detail(api: String, id: String) async throws -> AnimeDetail {
-        var obj = try? await get(api, params: ["ac": "videolist", "ids": id])
-        var list = obj?["list"] as? [[String: Any]] ?? []
-        if list.isEmpty {
-            let obj2 = try await get(api, params: ["ac": "detail", "ids": id])
-            list = obj2["list"] as? [[String: Any]] ?? []
-        }
-        guard let row = list.first else { throw AnimeError.message("未找到该影片详情") }
+    // MARK: 详情
 
+    private static func detailFromJSONRow(_ row: [String: Any], fallbackId: String) -> AnimeDetail {
         let fromNames = str(row["vod_play_from"]).components(separatedBy: "$$$")
         let groups = str(row["vod_play_url"]).components(separatedBy: "$$$")
         var parts: [AnimePart] = []
@@ -139,7 +263,7 @@ enum GenericCMS {
             let name = index < fromNames.count && !fromNames[index].isEmpty ? fromNames[index] : "线路\(index + 1)"
             parts.append(AnimePart(play: "g\(index)", playZh: name, episodes: titles, directURLs: urls))
         }
-        return AnimeDetail(id: id,
+        return AnimeDetail(id: str(row["vod_id"]).isEmpty ? fallbackId : str(row["vod_id"]),
                            name: str(row["vod_name"]),
                            pic: str(row["vod_pic"]),
                            year: str(row["vod_year"]),
@@ -149,6 +273,61 @@ enum GenericCMS {
                            director: str(row["vod_director"]),
                            content: clean(str(row["vod_content"])),
                            parts: parts)
+    }
+
+    static func detail(api: String, id: String) async throws -> AnimeDetail {
+        let raw = try await fetch(api, ["ac": "videolist", "ids": id])
+        if let obj = jsonDict(raw) {
+            var list = obj["list"] as? [[String: Any]] ?? []
+            if list.isEmpty, let raw2 = try? await fetch(api, ["ac": "detail", "ids": id]), let obj2 = jsonDict(raw2) {
+                list = obj2["list"] as? [[String: Any]] ?? []
+            }
+            guard let row = list.first else { throw AnimeError.message("未找到该影片详情") }
+            return detailFromJSONRow(row, fallbackId: id)
+        }
+        if looksLikeXML(raw), let root = CMSXMLTreeBuilder.parse(raw.data) {
+            guard let video = root.descendants("video").first else {
+                throw AnimeError.message("未找到该影片详情")
+            }
+            var parts: [AnimePart] = []
+            let dds = video.descendants("dd")
+            for (index, dd) in dds.enumerated() {
+                let flag = dd.attrs["flag"]?.isEmpty == false ? dd.attrs["flag"]! : "线路\(index + 1)"
+                let body = dd.trimmedText
+                let rawEps = body.components(separatedBy: "#").filter { !$0.isEmpty }
+                var titles: [String] = []
+                var urls: [String] = []
+                for ep in rawEps {
+                    let comps = ep.components(separatedBy: "$")
+                    if comps.count >= 2 {
+                        let title = comps[0].isEmpty ? "第\(titles.count + 1)集" : comps[0]
+                        let link = comps[1]
+                        let full = link.hasPrefix("http") ? link : (link.hasPrefix("//") ? "https:" + link : link)
+                        if full.hasPrefix("http") {
+                            titles.append(title)
+                            urls.append(full)
+                        }
+                    } else if ep.hasPrefix("http") {
+                        titles.append("第\(titles.count + 1)集")
+                        urls.append(ep)
+                    }
+                }
+                guard !titles.isEmpty else { continue }
+                parts.append(AnimePart(play: "g\(index)", playZh: flag, episodes: titles, directURLs: urls))
+            }
+            let content = video.value("des").isEmpty ? video.value("content") : video.value("des")
+            return AnimeDetail(id: video.value("id").isEmpty ? id : video.value("id"),
+                               name: video.value("name"),
+                               pic: video.value("pic"),
+                               year: video.value("year"),
+                               area: video.value("area"),
+                               remark: video.value("note"),
+                               actor: video.value("actor"),
+                               director: video.value("director"),
+                               content: clean(content),
+                               parts: parts)
+        }
+        throw AnimeError.message("该源返回的不是 CMS 接口数据")
     }
 }
 

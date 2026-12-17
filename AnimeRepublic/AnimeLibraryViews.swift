@@ -340,6 +340,17 @@ struct AnimeSettingsView: View {
                         .buttonStyle(.plain)
                         .animeCard(padding: 4, corner: 18)
 
+                        // 直播订阅
+                        NavigationLink {
+                            LiveSubscriptionView()
+                        } label: {
+                            settingsRow(icon: "tv.fill", color: AnimeColor.green,
+                                        title: L("直播订阅"),
+                                        detail: "\(store.liveSubscriptions.count) 个")
+                        }
+                        .buttonStyle(.plain)
+                        .animeCard(padding: 4, corner: 18)
+
                         // 外观
                         VStack(alignment: .leading, spacing: 10) {
                             Label(L("外观"), systemImage: "circle.lefthalf.filled")

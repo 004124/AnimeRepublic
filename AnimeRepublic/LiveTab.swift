@@ -25,8 +25,32 @@ enum LiveService {
         }
         let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
         let list = parse(text: text)
-        if list.isEmpty { throw AnimeError.message("没有解析到直播频道") }
-        return list
+        if !list.isEmpty { return list }
+        // 网页形式（直播源导航页）：尝试找页面里的 m3u/m3u8/txt 链接
+        if text.lowercased().contains("<html") || text.lowercased().contains("<!doctype") {
+            if let link = firstPlaylistLink(in: text, base: url), let second = try? await loadText(link, ua: source.ua) {
+                let subList = parse(text: second)
+                if !subList.isEmpty { return subList }
+            }
+        }
+        throw AnimeError.message("没有解析到直播频道（内容不是有效的 m3u / m3u8 / TVBox txt 直播源）")
+    }
+
+    private static func loadText(_ url: URL, ua: String) async throws -> String {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 16
+        request.setValue(ua.isEmpty ? AnimeAPI.ua : ua, forHTTPHeaderField: "User-Agent")
+        let (data, _) = try await URLSession.shared.data(for: request)
+        return String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+    }
+
+    private static func firstPlaylistLink(in html: String, base: URL) -> URL? {
+        let pattern = "href=[\"']([^\"']+\\.(?:m3u8?|txt)(?:\\?[^\"']*)?)[\"']"
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        let ns = html as NSString
+        guard let m = regex.firstMatch(in: html, range: NSRange(location: 0, length: ns.length)), m.numberOfRanges > 1 else { return nil }
+        let link = ns.substring(with: m.range(at: 1))
+        return URL(string: link, relativeTo: base)?.absoluteURL
     }
 
     /// 支持 m3u/m3u8 与 TVBox 直播 txt（频道名,地址1#地址2 / 分组,#genre#）

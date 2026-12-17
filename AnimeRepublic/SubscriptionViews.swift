@@ -350,3 +350,262 @@ struct AddSubscriptionSheet: View {
         }
     }
 }
+
+// MARK: - 直播订阅管理（独立入口）
+
+struct LiveSubscriptionView: View {
+    @EnvironmentObject private var store: SubscriptionStore
+    @EnvironmentObject private var toast: AnimeToastCenter
+
+    @State private var showAdd = false
+    @State private var refreshingID: String?
+    @State private var confirmDelete: LiveSubscription?
+
+    private var tvboxLiveCount: Int {
+        store.subscriptions.reduce(0) { $0 + $1.lives.count }
+    }
+
+    var body: some View {
+        ZStack {
+            AnimeBackground()
+            ScrollView(showsIndicators: false) {
+                LazyVStack(spacing: 12) {
+                    infoCard
+                    ForEach(store.liveSubscriptions) { sub in
+                        liveCard(sub)
+                    }
+                    if store.liveSubscriptions.isEmpty {
+                        VStack(spacing: 8) {
+                            Image(systemName: "tv")
+                                .font(AnimeFont.s(size: 34, weight: .light))
+                                .foregroundStyle(Color.primary.opacity(0.28))
+                            Text("还没有添加直播订阅")
+                                .font(AnimeFont.s(size: 13.5, weight: .semibold))
+                                .foregroundStyle(Color.primary.opacity(0.55))
+                            Text("支持 m3u / m3u8 / TVBox txt 直播源，例如 https://iptv.tizkornews.top/m3u")
+                                .font(AnimeFont.s(size: 12))
+                                .foregroundStyle(Color.primary.opacity(0.42))
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 15)
+                        }
+                        .padding(.top, 20)
+                    }
+                    addButton
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 60)
+            }
+        }
+        .navigationTitle(L("直播订阅"))
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showAdd) {
+            AddLiveSubscriptionSheet()
+                .environmentObject(store)
+                .environmentObject(toast)
+        }
+        .alert(item: $confirmDelete) { sub in
+            Alert(title: Text("删除直播订阅？"),
+                  message: Text("将删除「\(sub.name)」（\(sub.channelCount) 个频道），无法恢复。"),
+                  primaryButton: .destructive(Text(L("删除"))) {
+                      store.removeLiveSubscription(sub)
+                      toast.show("已删除直播订阅")
+                  },
+                  secondaryButton: .cancel(Text(L("取消"))))
+        }
+    }
+
+    private var infoCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "tv.fill")
+                    .font(AnimeFont.s(size: 12, weight: .semibold))
+                    .foregroundStyle(AnimeColor.green)
+                Text("直播源说明")
+                    .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                    .foregroundStyle(AnimeColor.green)
+            }
+            Text("可以添加 m3u / m3u8 / TVBox txt 格式的直播源地址（如 https://iptv.tizkornews.top/m3u），添加后会校验能否解析出频道。另外 TVBox 订阅里的 \(tvboxLiveCount) 个 lives 直播源也会自动出现在「直播」页。")
+                .font(AnimeFont.s(size: 11.5))
+                .foregroundStyle(Color.primary.opacity(0.55))
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animeCard(padding: 12, corner: 16)
+    }
+
+    private func liveCard(_ sub: LiveSubscription) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(sub.name)
+                        .font(AnimeFont.s(size: 15, weight: .bold))
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                    Text(sub.url)
+                        .font(AnimeFont.s(size: 11))
+                        .foregroundStyle(Color.primary.opacity(0.45))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                Menu {
+                    Button {
+                        Task { await refresh(sub) }
+                    } label: {
+                        Label(L("刷新"), systemImage: "arrow.clockwise")
+                    }
+                    Button(role: .destructive) {
+                        confirmDelete = sub
+                    } label: {
+                        Label(L("删除订阅"), systemImage: "trash")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(AnimeFont.s(size: 19))
+                        .foregroundStyle(AnimeColor.blue)
+                        .frame(width: 34, height: 30)
+                }
+            }
+            HStack(spacing: 6) {
+                AnimeTag(text: "\(sub.channelCount) 频道", color: AnimeColor.green)
+                AnimeTag(text: "直播页可用", color: AnimeColor.blue)
+                if refreshingID == sub.id {
+                    ProgressView().scaleEffect(0.75)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animeCard(padding: 12, corner: 16)
+    }
+
+    private var addButton: some View {
+        Button {
+            showAdd = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "plus.circle.fill")
+                    .font(AnimeFont.s(size: 16, weight: .semibold))
+                Text(L("添加直播订阅"))
+                    .font(AnimeFont.s(size: 15, weight: .semibold))
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 48)
+            .background(AnimeColor.green, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .shadow(color: AnimeColor.green.opacity(0.3), radius: 10, x: 0, y: 5)
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 4)
+    }
+
+    private func refresh(_ sub: LiveSubscription) async {
+        refreshingID = sub.id
+        do {
+            let updated = try await store.refreshLiveSubscription(sub)
+            refreshingID = nil
+            toast.show("已刷新：\(updated.channelCount) 个频道")
+        } catch {
+            refreshingID = nil
+            toast.show(error.localizedDescription)
+        }
+    }
+}
+
+struct AddLiveSubscriptionSheet: View {
+    @EnvironmentObject private var store: SubscriptionStore
+    @EnvironmentObject private var toast: AnimeToastCenter
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var urlText = ""
+    @State private var nameText = ""
+    @State private var loading = false
+    @State private var errorText: String?
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AnimeBackground()
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("添加直播订阅")
+                            .font(AnimeFont.s(size: 18, weight: .bold))
+                            .foregroundStyle(Color.primary)
+                        Text("填写直播源地址（m3u / m3u8 / TVBox txt），添加时会下载并校验能解析出的频道数量。")
+                            .font(AnimeFont.s(size: 12))
+                            .foregroundStyle(Color.primary.opacity(0.5))
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        TextField("https://iptv.tizkornews.top/m3u", text: $urlText)
+                            .font(AnimeFont.s(size: 13, design: .monospaced))
+                            .foregroundStyle(Color.primary)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                            .padding(12)
+                            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                        TextField("名称（可选，默认用域名）", text: $nameText)
+                            .font(AnimeFont.s(size: 13))
+                            .foregroundStyle(Color.primary)
+                            .autocorrectionDisabled()
+                            .padding(12)
+                            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                        if let errorText {
+                            Text(errorText)
+                                .font(AnimeFont.s(size: 12))
+                                .foregroundStyle(AnimeColor.pink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        AnimeMainButton(title: loading ? "正在校验…" : L("解析并添加"),
+                                        icon: "plus.circle.fill",
+                                        color: AnimeColor.green,
+                                        enabled: !urlText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !loading) {
+                            add()
+                        }
+
+                        Text("支持格式：\n• m3u / m3u8（#EXTINF 列表，读取 group-title 分组与频道名）\n• TVBox 直播 txt（分组,#genre# 与 频道名,地址1#地址2）\n• 如果是网页形式的直播源页面，会尝试自动查找页面里的 m3u/m3u8 链接")
+                            .font(AnimeFont.s(size: 11))
+                            .foregroundStyle(Color.primary.opacity(0.42))
+                            .lineSpacing(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(16)
+                    .padding(.bottom, 20)
+                }
+            }
+            .navigationTitle(L("添加直播订阅"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(L("关闭")) { dismiss() }
+                        .font(AnimeFont.s(size: 15, weight: .semibold))
+                        .foregroundStyle(AnimeColor.blue)
+                }
+            }
+        }
+    }
+
+    private func add() {
+        let raw = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
+        loading = true
+        errorText = nil
+        Task {
+            do {
+                let sub = try await store.addLiveSubscription(urlString: raw, name: nameText)
+                await MainActor.run {
+                    loading = false
+                    toast.show("已添加 \(sub.name) · \(sub.channelCount) 个频道")
+                    dismiss()
+                }
+            } catch {
+                await MainActor.run {
+                    loading = false
+                    errorText = error.localizedDescription
+                }
+            }
+        }
+    }
+}
