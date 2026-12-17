@@ -108,27 +108,41 @@ enum GenericCMS {
             urlString += (urlString.contains("?") ? "&" : "?") + query
         }
         guard let url = URL(string: urlString) else { throw AnimeError.message("源接口地址无效") }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 16
-        request.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
-        request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
 
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await session.data(for: request)
-        } catch {
-            throw AnimeError.message("请求源接口失败：\(error.localizedDescription)")
+        // 很多 CMS / TVBox 接口会校验 UA（拉取订阅时用 okhttp 才好使），依次尝试 TVBox UA
+        let agents = [AnimeAPI.tvboxUA, AnimeAPI.tvboxDalvikUA, AnimeAPI.ua]
+        var lastError: Error = AnimeError.message("请求源接口失败")
+        for ua in agents {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 16
+            request.setValue(ua, forHTTPHeaderField: "User-Agent")
+            request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
+            do {
+                let (data, response) = try await session.data(for: request)
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+                if status >= 400 {
+                    lastError = AnimeError.message("源接口返回 HTTP \(status)")
+                    continue
+                }
+                let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed.isEmpty {
+                    lastError = AnimeError.message("接口返回为空（HTTP \(status)，0 字节，已尝试 TVBox UA）。该源可能是需要 TVBox 客户端环境的爬虫接口（JS/PY/JAR）或缺少 ext 参数，可在订阅管理中查看它的配置。")
+                    continue
+                }
+                if trimmed.contains("非法访问") {
+                    lastError = AnimeError.message("接口拒绝访问：\(trimmed.prefix(40))")
+                    continue
+                }
+                if trimmed.hasPrefix("{") || trimmed.hasPrefix("<") {
+                    return Raw(data: data, text: text, status: status)
+                }
+                lastError = AnimeError.message("源接口返回的不是 JSON/XML 数据（\(trimmed.prefix(40))）")
+            } catch {
+                lastError = AnimeError.message("请求源接口失败：\(error.localizedDescription)")
+            }
         }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 200
-        if status >= 400 {
-            throw AnimeError.message("源接口返回 HTTP \(status)")
-        }
-        let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
-        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            throw AnimeError.message("接口返回为空（HTTP \(status)，0 字节）。该源可能是需要 TVBox 客户端环境的爬虫接口（JS/PY/JAR）或缺少 ext 参数，无法按 CMS 接口直接请求；可在订阅管理中查看它的配置。")
-        }
-        return Raw(data: data, text: text, status: status)
+        throw lastError
     }
 
     private static func jsonDict(_ raw: Raw) -> [String: Any]? {

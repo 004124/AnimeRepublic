@@ -10,30 +10,36 @@ struct LiveChannel: Identifiable, Hashable {
 enum LiveService {
     static func load(source: TVBoxLive) async throws -> [LiveChannel] {
         guard let url = URL(string: source.url) else { throw AnimeError.message("直播源地址无效") }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 16
-        request.setValue(source.ua.isEmpty ? AnimeAPI.ua : source.ua, forHTTPHeaderField: "User-Agent")
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await URLSession.shared.data(for: request)
-        } catch {
-            throw AnimeError.message("直播源加载失败：\(error.localizedDescription)")
-        }
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw AnimeError.message("直播源返回 HTTP \(http.statusCode)")
-        }
-        let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
-        let list = parse(text: text)
-        if !list.isEmpty { return list }
-        // 网页形式（直播源导航页）：尝试找页面里的 m3u/m3u8/txt 链接
-        if text.lowercased().contains("<html") || text.lowercased().contains("<!doctype") {
-            if let link = firstPlaylistLink(in: text, base: url), let second = try? await loadText(link, ua: source.ua) {
-                let subList = parse(text: second)
-                if !subList.isEmpty { return subList }
+        var agents: [String] = []
+        if !source.ua.isEmpty { agents.append(source.ua) }
+        agents.append(contentsOf: [AnimeAPI.tvboxUA, AnimeAPI.tvboxDalvikUA, AnimeAPI.ua])
+        var lastError: Error = AnimeError.message("直播源加载失败")
+        for ua in agents {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 16
+            request.setValue(ua, forHTTPHeaderField: "User-Agent")
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+                if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                    lastError = AnimeError.message("直播源返回 HTTP \(http.statusCode)")
+                    continue
+                }
+                let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+                let list = parse(text: text)
+                if !list.isEmpty { return list }
+                // 网页形式的直播源导航页：尝试提取页面中的 m3u/m3u8/txt 链接
+                if text.lowercased().contains("<html") || text.lowercased().contains("<!doctype") {
+                    if let link = firstPlaylistLink(in: text, base: url), let second = try? await loadText(link, ua: ua) {
+                        let subList = parse(text: second)
+                        if !subList.isEmpty { return subList }
+                    }
+                }
+                lastError = AnimeError.message("没有解析到直播频道（内容不是有效的 m3u / m3u8 / TVBox txt 直播源）")
+            } catch {
+                lastError = AnimeError.message("直播源加载失败：\(error.localizedDescription)")
             }
         }
-        throw AnimeError.message("没有解析到直播频道（内容不是有效的 m3u / m3u8 / TVBox txt 直播源）")
+        throw lastError
     }
 
     private static func loadText(_ url: URL, ua: String) async throws -> String {
@@ -128,13 +134,27 @@ struct AnimeLiveView: View {
     @State private var query = ""
     @State private var playing: PlayRequest?
     @State private var loadedKey = ""
+    @State private var selectedGroup = ""
+    @State private var refreshing = false
+    @AppStorage("anime.liveLastSource") private var lastLiveSourceKey = ""
 
     private var sources: [TVBoxLive] { store.allLiveSources() }
 
+    private var groups: [String] {
+        var seen = Set<String>()
+        var out: [String] = []
+        for ch in channels where seen.insert(ch.group).inserted { out.append(ch.group) }
+        return out
+    }
+
     private var filtered: [LiveChannel] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return channels }
-        return channels.filter { $0.name.lowercased().contains(q) || $0.group.lowercased().contains(q) }
+        var list = channels
+        if !selectedGroup.isEmpty {
+            list = list.filter { $0.group == selectedGroup }
+        }
+        guard !q.isEmpty else { return list }
+        return list.filter { $0.name.lowercased().contains(q) || $0.group.lowercased().contains(q) }
     }
 
     var body: some View {
@@ -150,6 +170,7 @@ struct AnimeLiveView: View {
                         } else {
                             sourceChips
                             searchBar
+                            if !groups.isEmpty { groupChips }
                             content
                         }
                     }
@@ -176,11 +197,23 @@ struct AnimeLiveView: View {
                 Text(L("直播"))
                     .font(AnimeFont.s(size: 26, weight: .heavy))
                     .foregroundStyle(Color.primary)
-                Text("直播源 \(sources.count) 个")
+                Text("直播源 \(sources.count) 个" + (channels.isEmpty ? "" : " · \(channels.count) 个频道"))
                     .font(AnimeFont.s(size: 12))
                     .foregroundStyle(Color.primary.opacity(0.45))
             }
             Spacer()
+            if let selected, !loading {
+                Button {
+                    Task { await load(selected) }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .foregroundStyle(AnimeColor.blue)
+                        .frame(width: 36, height: 36)
+                        .background(AnimeColor.blue.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(.top, 4)
     }
@@ -210,6 +243,8 @@ struct AnimeLiveView: View {
                     Button {
                         guard !active else { return }
                         selected = src
+                        lastLiveSourceKey = src.id
+                        selectedGroup = ""
                         Task { await load(src) }
                     } label: {
                         Text(src.name)
@@ -250,6 +285,31 @@ struct AnimeLiveView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
         .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var groupChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                groupChip(title: "全部", active: selectedGroup.isEmpty) { selectedGroup = "" }
+                ForEach(groups, id: \.self) { g in
+                    groupChip(title: g, active: selectedGroup == g) { selectedGroup = g }
+                }
+            }
+            .padding(.vertical, 1)
+        }
+    }
+
+    private func groupChip(title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(AnimeFont.s(size: 12, weight: active ? .semibold : .medium))
+                .foregroundStyle(active ? AnimeColor.blue : Color.primary.opacity(0.65))
+                .lineLimit(1)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(active ? AnimeColor.blue.opacity(0.13) : Color.primary.opacity(0.055), in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -332,7 +392,9 @@ struct AnimeLiveView: View {
 
     private func ensureLoaded() async {
         guard !sources.isEmpty else { return }
-        if selected == nil { selected = sources.first }
+        if selected == nil {
+            selected = sources.first(where: { $0.id == lastLiveSourceKey }) ?? sources.first
+        }
         let key = "\(sources.count)|\(selected?.url ?? "")"
         if key != loadedKey {
             if let s = selected { await load(s) }
@@ -346,6 +408,7 @@ struct AnimeLiveView: View {
             errorText = nil
             channels = []
         }
+        await MainActor.run { selectedGroup = "" }
         do {
             let list = try await LiveService.load(source: source)
             await MainActor.run {
@@ -365,6 +428,6 @@ struct AnimeLiveView: View {
         let source = AnimeSource(id: "live|\(ch.name)", name: ch.group, play: "live", quality: "",
                                  episodes: [ch.name], directURLs: [ch.url])
         playing = PlayRequest(animeId: "live|\(ch.url)", animeName: ch.name, pic: "",
-                              source: source, startIndex: 0, resumePosition: 0, saveHistory: false)
+                              source: source, startIndex: 0, resumePosition: 0, saveHistory: false, isLive: true)
     }
 }

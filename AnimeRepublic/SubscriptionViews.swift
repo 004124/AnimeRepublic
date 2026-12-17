@@ -107,6 +107,21 @@ struct SubscriptionManagementView: View {
                 AnimeTag(text: "解析 \(sub.parses.count)", color: AnimeColor.purple)
             }
 
+            if let spider = sub.spider, !spider.isEmpty {
+                HStack(spacing: 5) {
+                    Text("spider")
+                        .font(AnimeFont.s(size: 9.5, weight: .bold))
+                        .foregroundStyle(AnimeColor.orange)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(AnimeColor.orange.opacity(0.12), in: Capsule())
+                    Text(spider)
+                        .font(AnimeFont.s(size: 10.5, design: .monospaced))
+                        .foregroundStyle(Color.primary.opacity(0.45))
+                        .lineLimit(1)
+                }
+            }
+
             if sub.sites.isEmpty && sub.lives.isEmpty && sub.parses.isEmpty {
                 Text("未解析到 sites / lives / parses 内容")
                     .font(AnimeFont.s(size: 12))

@@ -70,6 +70,7 @@ struct TVBoxSubscription: Codable, Identifiable, Hashable {
     var sites: [TVBoxSite]
     var lives: [TVBoxLive]
     var parses: [TVBoxParse]
+    var spider: String? = nil
 
     static let builtinID = "builtin-comic-city"
     static let builtinSiteKey = "comiccity"
@@ -254,34 +255,15 @@ final class SubscriptionStore: ObservableObject {
         guard let url = URL(string: raw), raw.lowercased().hasPrefix("http") else {
             throw AnimeError.message("订阅地址无效")
         }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        request.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await URLSession.shared.data(for: request)
-        } catch {
-            throw AnimeError.message("下载订阅失败：\(error.localizedDescription)")
-        }
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw AnimeError.message("订阅返回 HTTP \(http.statusCode)")
-        }
-        let host = url.host ?? "TVBox 订阅"
-        let name = url.lastPathComponent.replacingOccurrences(of: ".json", with: "").isEmpty ? host : url.lastPathComponent
+        let data = try await SubscriptionStore.fetchConfigData(raw)
+        let pathName = url.lastPathComponent.isEmpty ? (url.host ?? "TVBox 订阅") : url.lastPathComponent
+        let name = pathName.replacingOccurrences(of: ".json", with: "") + " · " + (url.host ?? "")
         return try addSubscription(jsonData: data, name: name, url: raw)
     }
 
     func refresh(_ sub: TVBoxSubscription) async throws -> TVBoxSubscription {
         guard !sub.builtin, !sub.url.isEmpty else { throw AnimeError.message("该订阅无法刷新") }
-        guard let url = URL(string: sub.url) else { throw AnimeError.message("订阅地址无效") }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        request.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw AnimeError.message("订阅返回 HTTP \(http.statusCode)")
-        }
+        let data = try await SubscriptionStore.fetchConfigData(sub.url)
         var updated = try SubscriptionStore.parseTVBox(data, name: sub.name, url: sub.url)
         updated.id = sub.id
         if let idx = subscriptions.firstIndex(where: { $0.id == sub.id }) {
@@ -300,6 +282,41 @@ final class SubscriptionStore: ObservableObject {
         save()
     }
 
+    /// 带 UA 回退的订阅抓取：TVBox 订阅 / 接口经常校验 UA（okhttp / Dalvik），
+    /// 浏览器 UA 会返回空内容或「非法访问，请使用TVBox来订阅配置」
+    static func fetchConfigData(_ urlString: String) async throws -> Data {
+        guard let url = URL(string: urlString) else { throw AnimeError.message("订阅地址无效") }
+        let agents = [AnimeAPI.tvboxUA, AnimeAPI.tvboxDalvikUA, AnimeAPI.ua]
+        var lastError: Error = AnimeError.message("下载订阅失败")
+        for ua in agents {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 20
+            request.setValue(ua, forHTTPHeaderField: "User-Agent")
+            request.setValue("*/*", forHTTPHeaderField: "Accept")
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+                if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                    lastError = AnimeError.message("订阅返回 HTTP \(http.statusCode)")
+                    continue
+                }
+                let text = String(data: data, encoding: .utf8) ?? ""
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed.isEmpty {
+                    lastError = AnimeError.message("订阅返回为空（已尝试 TVBox UA：\(ua)）")
+                    continue
+                }
+                if trimmed.contains("非法访问") {
+                    lastError = AnimeError.message("接口拒绝访问：\(trimmed.prefix(40))")
+                    continue
+                }
+                return data
+            } catch {
+                lastError = AnimeError.message("下载订阅失败：\(error.localizedDescription)")
+            }
+        }
+        throw lastError
+    }
+
     // MARK: TVBox JSON 解析
 
     private static func str(_ any: Any?) -> String {
@@ -308,21 +325,31 @@ final class SubscriptionStore: ObservableObject {
         return ""
     }
 
+    private static func resolveRelative(_ value: String, base: URL?) -> String {
+        let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !v.isEmpty, let base else { return v }
+        if v.hasPrefix("./") || v.hasPrefix("../") || v.hasPrefix("/") {
+            return URL(string: v, relativeTo: base)?.absoluteURL.absoluteString ?? v
+        }
+        return v
+    }
+
     static func parseTVBox(_ data: Data, name: String, url: String) throws -> TVBoxSubscription {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw AnimeError.message("不是有效的 TVBox 订阅 JSON")
+            throw AnimeError.message("不是有效的 TVBox 订阅 JSON（返回可能是 HTML 或纯文本）")
         }
         guard root["sites"] != nil || root["lives"] != nil || root["parses"] != nil else {
             throw AnimeError.message("JSON 中未找到 sites / lives / parses 字段")
         }
+        let baseURL = URL(string: url)
         var sites: [TVBoxSite] = []
         if let rawSites = root["sites"] as? [[String: Any]] {
             for row in rawSites {
                 let key = str(row["key"])
                 let siteName = str(row["name"])
                 guard !key.isEmpty || !siteName.isEmpty else { continue }
-                let api = str(row["api"])
-                let ext = str(row["ext"])
+                let api = resolveRelative(str(row["api"]), base: baseURL)
+                let ext = resolveRelative(str(row["ext"]), base: baseURL)
                 let type = (row["type"] as? NSNumber)?.intValue
                 let searchable = (row["searchable"] as? NSNumber)?.boolValue ?? true
                 sites.append(TVBoxSite(key: key, name: siteName.isEmpty ? key : siteName, type: type,
@@ -351,6 +378,7 @@ final class SubscriptionStore: ObservableObject {
                 parses.append(TVBoxParse(name: pname, url: purl, type: (row["type"] as? NSNumber)?.intValue))
             }
         }
+        let spider = resolveRelative(str(root["spider"]), base: baseURL)
         return TVBoxSubscription(id: UUID().uuidString,
                                  name: name.isEmpty ? "TVBox 订阅" : name,
                                  url: url,
@@ -358,6 +386,7 @@ final class SubscriptionStore: ObservableObject {
                                  updatedAt: Date().timeIntervalSince1970,
                                  sites: sites,
                                  lives: lives,
-                                 parses: parses)
+                                 parses: parses,
+                                 spider: spider.isEmpty ? nil : spider)
     }
 }

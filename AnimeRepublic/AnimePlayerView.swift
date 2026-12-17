@@ -13,6 +13,7 @@ struct PlayRequest: Identifiable, Hashable {
     let startIndex: Int
     let resumePosition: Double
     var saveHistory: Bool = true
+    var isLive: Bool = false
 }
 
 // MARK: - 播放器视图模型
@@ -347,6 +348,7 @@ struct AnimePlayerView: View {
     @State private var hudValue: Double = 0
     @State private var hudSeekTime: Double = 0
     @State private var hudVisible = false
+    @State private var dragIgnored = false
 
     init(request: PlayRequest) {
         self.request = request
@@ -503,7 +505,7 @@ struct AnimePlayerView: View {
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.6), radius: 4, x: 0, y: 1)
                         .lineLimit(1)
-                    Text(request.source.quality.isEmpty ? vm.episodeTitle : vm.episodeTitle + " · " + request.source.quality)
+                    Text(request.isLive ? "直播 · " + request.source.name : (request.source.quality.isEmpty ? vm.episodeTitle : vm.episodeTitle + " · " + request.source.quality))
                         .font(AnimeFont.s(size: 12))
                         .foregroundStyle(.white.opacity(0.8))
                         .shadow(color: .black.opacity(0.6), radius: 4, x: 0, y: 1)
@@ -534,12 +536,62 @@ struct AnimePlayerView: View {
 
             Spacer()
 
-            VStack(spacing: 12) {
-                progressSection
-                bottomButtons
+            if request.isLive {
+                liveBottomButtons
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 18)
+            } else {
+                VStack(spacing: 12) {
+                    progressSection
+                    bottomButtons
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 18)
             }
-            .padding(.horizontal, 18)
-            .padding(.bottom, 18)
+        }
+    }
+
+    private var liveBottomButtons: some View {
+        HStack(spacing: 10) {
+            Spacer(minLength: 0)
+            Menu {
+                ForEach(0..<4, id: \.self) { idx in
+                    Button {
+                        aspectMode = idx
+                        vm.bumpInteraction()
+                    } label: {
+                        if aspectMode == idx {
+                            Label(aspectLabel(idx), systemImage: "checkmark")
+                        } else {
+                            Text(aspectLabel(idx))
+                        }
+                    }
+                }
+            } label: {
+                Text(aspectLabel(aspectMode))
+                    .font(AnimeFont.s(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .frame(height: 32)
+                    .background(.white.opacity(0.16), in: Capsule())
+            }
+
+            AnimeAirPlayButton()
+                .frame(width: 36, height: 32)
+                .background(.white.opacity(0.16), in: Capsule())
+
+            Button {
+                landscape.toggle()
+                AnimeOrientation.force(landscape ? .landscapeRight : .portrait)
+                vm.bumpInteraction()
+            } label: {
+                Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                    .font(AnimeFont.s(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 32)
+                    .background(.white.opacity(0.16), in: Capsule())
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -862,10 +914,13 @@ extension AnimePlayerView {
     }
 
     private func handleDragChanged(_ value: DragGesture.Value, size: CGSize) {
+        if dragIgnored { return }
         if dragKind == .none {
             let dx = abs(value.translation.width)
             let dy = abs(value.translation.height)
             if dx > dy {
+                // 直播不支持拖动进度
+                if request.isLive { dragIgnored = true; return }
                 dragKind = .seek
                 dragStartTime = vm.currentTime
                 dragPreviewTime = vm.currentTime
@@ -912,6 +967,10 @@ extension AnimePlayerView {
     }
 
     private func handleDragEnded() {
+        if dragIgnored {
+            dragIgnored = false
+            return
+        }
         if dragKind == .seek {
             vm.seek(to: dragPreviewTime)
         }
