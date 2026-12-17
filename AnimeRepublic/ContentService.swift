@@ -354,7 +354,12 @@ enum ContentService {
 
     static var isBuiltin: Bool { activeSite?.isBuiltin ?? true }
 
+    private static func isBaxlanActive() -> Bool {
+        activeSite?.isBaxlan ?? false
+    }
+
     static func categories() async throws -> [AnimeChannel] {
+        if isBaxlanActive() { return BuiltinBaxlan.categories() }
         guard let site = activeSite, !site.isBuiltin else {
             return try await AnimeAPI.channels()
         }
@@ -365,6 +370,9 @@ enum ContentService {
     }
 
     static func videos(channel: String, page: Int, filters: AnimeFilters) async throws -> (items: [AnimeItem], total: Int) {
+        if isBaxlanActive() {
+            return try await BuiltinBaxlan.videos(channel: channel, page: page)
+        }
         guard let site = activeSite, !site.isBuiltin else {
             return try await AnimeAPI.videos(channel: channel, page: page, filters: filters)
         }
@@ -375,6 +383,9 @@ enum ContentService {
     }
 
     static func search(key: String, page: Int) async throws -> [AnimeItem] {
+        if isBaxlanActive() {
+            return try await BuiltinBaxlan.search(key: key, page: page)
+        }
         guard let site = activeSite, !site.isBuiltin else {
             return try await AnimeAPI.search(key: key, page: page)
         }
@@ -385,6 +396,9 @@ enum ContentService {
     }
 
     static func detail(id: String) async throws -> AnimeDetail {
+        if isBaxlanActive() {
+            return try await BuiltinBaxlan.detail(id: id)
+        }
         guard let site = activeSite, !site.isBuiltin else {
             return try await AnimeAPI.detail(id: id)
         }

@@ -24,7 +24,9 @@ struct TVBoxSite: Codable, Hashable, Identifiable {
         return "本地"
     }
 
-    var isBuiltin: Bool { api == "builtin://comic-city" }
+    var isBuiltin: Bool { api.hasPrefix("builtin://") }
+
+    var isBaxlan: Bool { api == "builtin://baxlan" }
 
     /// 是否能按通用 CMS JSON 接口直接请求
     var isGenericPlayable: Bool {
@@ -82,7 +84,9 @@ struct TVBoxSubscription: Codable, Identifiable, Hashable {
                           builtin: true,
                           updatedAt: 0,
                           sites: [TVBoxSite(key: builtinSiteKey, name: "Comic City 动漫", type: nil,
-                                            api: "builtin://comic-city", ext: "", searchable: true)],
+                                            api: "builtin://comic-city", ext: "", searchable: true),
+                                  TVBoxSite(key: "baxlan", name: "Baxlan 影视", type: nil,
+                                            api: "builtin://baxlan", ext: "", searchable: true)],
                           lives: [],
                           parses: [])
     }

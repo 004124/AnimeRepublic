@@ -20,16 +20,17 @@
 		000000000000000000000016 /* AnimeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000015 /* AnimeStore.swift */; };
 		000000000000000000000018 /* AnimeTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000017 /* AnimeTheme.swift */; };
 		00000000000000000000001A /* AnimeTipView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000019 /* AnimeTipView.swift */; };
-		00000000000000000000001C /* ContentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001B /* ContentService.swift */; };
-		00000000000000000000001E /* LiveTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001D /* LiveTab.swift */; };
-		000000000000000000000020 /* SubscriptionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001F /* SubscriptionStore.swift */; };
-		000000000000000000000022 /* SubscriptionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000021 /* SubscriptionViews.swift */; };
-		000000000000000000000026 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000025 /* Assets.xcassets */; };
-		000000000000000000000024 /* Uyfonts11.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000023 /* Uyfonts11.ttf */; };
+		00000000000000000000001C /* BuiltinBaxlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001B /* BuiltinBaxlan.swift */; };
+		00000000000000000000001E /* ContentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001D /* ContentService.swift */; };
+		000000000000000000000020 /* LiveTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001F /* LiveTab.swift */; };
+		000000000000000000000022 /* SubscriptionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000021 /* SubscriptionStore.swift */; };
+		000000000000000000000024 /* SubscriptionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000023 /* SubscriptionViews.swift */; };
+		000000000000000000000028 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000027 /* Assets.xcassets */; };
+		000000000000000000000026 /* Uyfonts11.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000025 /* Uyfonts11.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		000000000000000000000028 /* AnimeRepublic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AnimeRepublic.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		00000000000000000000002A /* AnimeRepublic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AnimeRepublic.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000001 /* AnimeAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeAPI.swift; sourceTree = "<group>"; };
 		000000000000000000000003 /* AnimeCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeCrypto.swift; sourceTree = "<group>"; };
 		000000000000000000000005 /* AnimeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeDetailView.swift; sourceTree = "<group>"; };
@@ -43,17 +44,18 @@
 		000000000000000000000015 /* AnimeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeStore.swift; sourceTree = "<group>"; };
 		000000000000000000000017 /* AnimeTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeTheme.swift; sourceTree = "<group>"; };
 		000000000000000000000019 /* AnimeTipView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeTipView.swift; sourceTree = "<group>"; };
-		00000000000000000000001B /* ContentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentService.swift; sourceTree = "<group>"; };
-		00000000000000000000001D /* LiveTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveTab.swift; sourceTree = "<group>"; };
-		00000000000000000000001F /* SubscriptionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionStore.swift; sourceTree = "<group>"; };
-		000000000000000000000021 /* SubscriptionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionViews.swift; sourceTree = "<group>"; };
-		000000000000000000000023 /* Uyfonts11.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/Uyfonts11.ttf; sourceTree = "<group>"; };
-		000000000000000000000025 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		000000000000000000000027 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		00000000000000000000001B /* BuiltinBaxlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinBaxlan.swift; sourceTree = "<group>"; };
+		00000000000000000000001D /* ContentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentService.swift; sourceTree = "<group>"; };
+		00000000000000000000001F /* LiveTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveTab.swift; sourceTree = "<group>"; };
+		000000000000000000000021 /* SubscriptionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionStore.swift; sourceTree = "<group>"; };
+		000000000000000000000023 /* SubscriptionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionViews.swift; sourceTree = "<group>"; };
+		000000000000000000000025 /* Uyfonts11.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/Uyfonts11.ttf; sourceTree = "<group>"; };
+		000000000000000000000027 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		000000000000000000000029 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		00000000000000000000002F /* Frameworks */ = {
+		000000000000000000000031 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -63,15 +65,15 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		000000000000000000000029 = {
+		00000000000000000000002B = {
 			isa = PBXGroup;
 			children = (
-				00000000000000000000002A /* AnimeRepublic */,
-				00000000000000000000002B /* Products */,
+				00000000000000000000002C /* AnimeRepublic */,
+				00000000000000000000002D /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		00000000000000000000002A /* AnimeRepublic */ = {
+		00000000000000000000002C /* AnimeRepublic */ = {
 			isa = PBXGroup;
 			children = (
 				000000000000000000000001 /* AnimeAPI.swift */,
@@ -87,21 +89,22 @@
 				000000000000000000000015 /* AnimeStore.swift */,
 				000000000000000000000017 /* AnimeTheme.swift */,
 				000000000000000000000019 /* AnimeTipView.swift */,
-				00000000000000000000001B /* ContentService.swift */,
-				00000000000000000000001D /* LiveTab.swift */,
-				00000000000000000000001F /* SubscriptionStore.swift */,
-				000000000000000000000021 /* SubscriptionViews.swift */,
-				000000000000000000000025 /* Assets.xcassets */,
-				000000000000000000000027 /* Info.plist */,
-				000000000000000000000023 /* Uyfonts11.ttf */,
+				00000000000000000000001B /* BuiltinBaxlan.swift */,
+				00000000000000000000001D /* ContentService.swift */,
+				00000000000000000000001F /* LiveTab.swift */,
+				000000000000000000000021 /* SubscriptionStore.swift */,
+				000000000000000000000023 /* SubscriptionViews.swift */,
+				000000000000000000000027 /* Assets.xcassets */,
+				000000000000000000000029 /* Info.plist */,
+				000000000000000000000025 /* Uyfonts11.ttf */,
 			);
 			path = AnimeRepublic;
 			sourceTree = "<group>";
 		};
-		00000000000000000000002B /* Products */ = {
+		00000000000000000000002D /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				000000000000000000000028 /* AnimeRepublic.app */,
+				00000000000000000000002A /* AnimeRepublic.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -109,13 +112,13 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		00000000000000000000002C /* AnimeRepublic */ = {
+		00000000000000000000002E /* AnimeRepublic */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 000000000000000000000032 /* Build configuration list for PBXNativeTarget "AnimeRepublic" */;
+			buildConfigurationList = 000000000000000000000034 /* Build configuration list for PBXNativeTarget "AnimeRepublic" */;
 			buildPhases = (
-				00000000000000000000002E /* Sources */,
-				00000000000000000000002F /* Frameworks */,
-				000000000000000000000030 /* Resources */,
+				000000000000000000000030 /* Sources */,
+				000000000000000000000031 /* Frameworks */,
+				000000000000000000000032 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -123,25 +126,25 @@
 			);
 			name = AnimeRepublic;
 			productName = AnimeRepublic;
-			productReference = 000000000000000000000028 /* AnimeRepublic.app */;
+			productReference = 00000000000000000000002A /* AnimeRepublic.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		00000000000000000000002D /* Project object */ = {
+		00000000000000000000002F /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 1500;
 				LastUpgradeCheck = 1500;
 				TargetAttributes = {
-					00000000000000000000002C = {
+					00000000000000000000002E = {
 						CreatedOnToolsVersion = 15.0;
 					};
 				};
 			};
-			buildConfigurationList = 000000000000000000000031 /* Build configuration list for PBXProject "AnimeRepublic" */;
+			buildConfigurationList = 000000000000000000000033 /* Build configuration list for PBXProject "AnimeRepublic" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -150,30 +153,30 @@
 				Base,
 				"zh-Hans",
 			);
-			mainGroup = 000000000000000000000029;
-			productRefGroup = 00000000000000000000002B /* Products */;
+			mainGroup = 00000000000000000000002B;
+			productRefGroup = 00000000000000000000002D /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				00000000000000000000002C /* AnimeRepublic */,
+				00000000000000000000002E /* AnimeRepublic */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		000000000000000000000030 /* Resources */ = {
+		000000000000000000000032 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				000000000000000000000026 /* Assets.xcassets in Resources */,
-				000000000000000000000024 /* Uyfonts11.ttf in Resources */,
+				000000000000000000000028 /* Assets.xcassets in Resources */,
+				000000000000000000000026 /* Uyfonts11.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		00000000000000000000002E /* Sources */ = {
+		000000000000000000000030 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -190,17 +193,18 @@
 				000000000000000000000016 /* AnimeStore.swift in Sources */,
 				000000000000000000000018 /* AnimeTheme.swift in Sources */,
 				00000000000000000000001A /* AnimeTipView.swift in Sources */,
-				00000000000000000000001C /* ContentService.swift in Sources */,
-				00000000000000000000001E /* LiveTab.swift in Sources */,
-				000000000000000000000020 /* SubscriptionStore.swift in Sources */,
-				000000000000000000000022 /* SubscriptionViews.swift in Sources */,
+				00000000000000000000001C /* BuiltinBaxlan.swift in Sources */,
+				00000000000000000000001E /* ContentService.swift in Sources */,
+				000000000000000000000020 /* LiveTab.swift in Sources */,
+				000000000000000000000022 /* SubscriptionStore.swift in Sources */,
+				000000000000000000000024 /* SubscriptionViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		000000000000000000000033 /* Debug */ = {
+		000000000000000000000035 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -228,7 +232,7 @@
 			};
 			name = Debug;
 		};
-		000000000000000000000034 /* Release */ = {
+		000000000000000000000036 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -251,13 +255,13 @@
 			};
 			name = Release;
 		};
-		000000000000000000000035 /* Debug */ = {
+		000000000000000000000037 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AnimeRepublic/Info.plist;
@@ -266,7 +270,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.3;
+				MARKETING_VERSION = 1.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -276,13 +280,13 @@
 			};
 			name = Debug;
 		};
-		000000000000000000000036 /* Release */ = {
+		000000000000000000000038 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AnimeRepublic/Info.plist;
@@ -291,7 +295,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.3;
+				MARKETING_VERSION = 1.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -304,16 +308,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		000000000000000000000031 /* Build configuration list for PBXProject "AnimeRepublic" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				000000000000000000000033 /* Debug */,
-				000000000000000000000034 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		000000000000000000000032 /* Build configuration list for PBXNativeTarget "AnimeRepublic" */ = {
+		000000000000000000000033 /* Build configuration list for PBXProject "AnimeRepublic" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				000000000000000000000035 /* Debug */,
@@ -322,7 +317,16 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		000000000000000000000034 /* Build configuration list for PBXNativeTarget "AnimeRepublic" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000037 /* Debug */,
+				000000000000000000000038 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 	};
-	rootObject = 00000000000000000000002D /* Project object */;
+	rootObject = 00000000000000000000002F /* Project object */;
 }

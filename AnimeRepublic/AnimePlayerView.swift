@@ -186,16 +186,12 @@ final class AnimePlayerViewModel: ObservableObject {
         return eps.indices.contains(currentIndex) ? eps[currentIndex] : "第 \(currentIndex + 1) 集"
     }
 
-    /// 直播切换频道（offset = ±1 循环切换）
-    func switchLive(offset: Int) {
-        guard request.isLive, !request.liveChannels.isEmpty else { return }
-        let count = request.liveChannels.count
-        liveIndex = (liveIndex + offset + count) % count
+    /// 直播切换到指定频道
+    func switchLive(to index: Int) {
+        guard request.isLive, request.liveChannels.indices.contains(index), index != liveIndex else { return }
+        liveIndex = index
         load(index: currentIndex, resume: 0)
     }
-
-    var hasLivePrev: Bool { request.isLive && request.liveChannels.count > 1 }
-    var hasLiveNext: Bool { request.isLive && request.liveChannels.count > 1 }
 
     var hasNext: Bool { currentIndex + 1 < request.source.episodes.count }
     var hasPrevious: Bool { currentIndex > 0 }
@@ -222,6 +218,22 @@ final class AnimePlayerViewModel: ObservableObject {
                 }
             }
         }
+    }
+
+    static func assetOptions(for url: URL) -> [String: Any] {
+        let host = url.host?.lowercased() ?? ""
+        var headerFields: [String: String] = ["User-Agent": AnimeAPI.ua]
+        // 小红书 CDN（xhscdn）带其它 Referer 会返回 403，必须不带或带小红书自己的
+        if host.contains("xhscdn") || host.contains("xiaohongshu") {
+            headerFields["Referer"] = "https://www.xiaohongshu.com/"
+        }
+        var options: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": headerFields]
+        let ext = url.pathExtension.lowercased()
+        // 伪装成图片扩展名的 MP4（image/png 等），或小红书 CDN 的无扩展名 MP4：强制按 video/mp4 解析
+        if ["png", "jpg", "jpeg", "webp", "gif", "bmp"].contains(ext) || host.contains("xhscdn") {
+            options["AVURLAssetOutOfBandMIMETypeKey"] = "video/mp4"
+        }
+        return options
     }
 
     private func load(index: Int, resume: Double) {
@@ -254,21 +266,38 @@ final class AnimePlayerViewModel: ObservableObject {
                 guard let url = URL(string: urlString) else {
                     throw AnimeError.message("播放地址无效")
                 }
+                let options = AnimePlayerViewModel.assetOptions(for: url)
+
+                // iOS 的 AVPlayer 不支持 HLS(TS 封装) 里的 HEVC(H265)，会出现只有声音没有画面；
+                // 这里先探测一下，遇到这种集直接给出明确提示而不是黑屏。
+                if urlString.lowercased().contains(".m3u8") {
+                    let probe = AVURLAsset(url: url, options: options)
+                    var isHEVC = false
+                    var hasVideo = false
+                    if let tracks = try? await probe.loadTracks(withMediaType: .video) {
+                        hasVideo = !tracks.isEmpty
+                        for track in tracks {
+                            if let fds = try? await track.load(.formatDescriptions) {
+                                for fd in fds {
+                                    if CMFormatDescriptionGetMediaSubType(fd) == kCMVideoCodecType_HEVC {
+                                        isHEVC = true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    var hasMap = false
+                    if let (pd, _) = try? await URLSession.shared.data(from: url) {
+                        let text = String(data: pd, encoding: .utf8) ?? ""
+                        hasMap = text.contains("EXT-X-MAP")
+                    }
+                    if !hasVideo || (isHEVC && !hasMap) {
+                        throw AnimeError.message("这一集是 H265（HEVC）编码的 HLS/TS 流，iOS 系统播放器不支持这种封装（播放会只有声音没有画面）。请切换其他线路或片源")
+                    }
+                }
+
                 await MainActor.run {
                     guard token == self.loadToken else { return }
-                    let host = url.host?.lowercased() ?? ""
-                    var headerFields: [String: String] = ["User-Agent": AnimeAPI.ua]
-                    // 小红书 CDN（xhscdn）带其它 Referer 会返回 403，必须不带或带小红书自己的
-                    if host.contains("xhscdn") || host.contains("xiaohongshu") {
-                        headerFields["Referer"] = "https://www.xiaohongshu.com/"
-                    }
-                    var options: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": headerFields]
-                    // 部分源把 MP4 文件伪装成 .png（服务器返回 Content-Type: image/png），
-                    // 告诉 AVFoundation 实际类型是 MP4，否则它按图片处理拒绝播放
-                    let ext = url.pathExtension.lowercased()
-                    if ["png", "jpg", "jpeg", "webp", "gif", "bmp"].contains(ext) {
-                        options["AVURLAssetOutOfBandMIMETypeKey"] = "video/mp4"
-                    }
                     let asset = AVURLAsset(url: url, options: options)
                     let item = AVPlayerItem(asset: asset)
                     item.preferredForwardBufferDuration = 6
@@ -378,6 +407,7 @@ struct AnimePlayerView: View {
     @State private var hudSeekTime: Double = 0
     @State private var hudVisible = false
     @State private var dragIgnored = false
+    @State private var showLiveChannels = false
 
     init(request: PlayRequest, onClose: (() -> Void)? = nil) {
         self.request = request
@@ -519,6 +549,9 @@ struct AnimePlayerView: View {
         .sheet(isPresented: $showEpisodes) {
             episodeSheet
         }
+        .sheet(isPresented: $showLiveChannels) {
+            liveChannelSheet
+        }
     }
 
     // MARK: 控制层
@@ -590,43 +623,108 @@ struct AnimePlayerView: View {
         }
     }
 
+    private var liveChannelSheet: some View {
+        ZStack {
+            AnimeBackground()
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("选择频道")
+                            .font(AnimeFont.s(size: 18, weight: .bold))
+                            .foregroundStyle(Color.primary)
+                        Text("共 \(request.liveChannels.count) 个频道")
+                            .font(AnimeFont.s(size: 12))
+                            .foregroundStyle(Color.primary.opacity(0.5))
+                    }
+                    Spacer()
+                    Button("关闭") { showLiveChannels = false }
+                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .foregroundStyle(AnimeColor.blue)
+                        .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 16)
+
+                ScrollViewReader { proxy in
+                    ScrollView(showsIndicators: false) {
+                        LazyVStack(spacing: 6) {
+                            ForEach(Array(request.liveChannels.enumerated()), id: \.offset) { index, ch in
+                                let active = index == vm.liveIndex
+                                Button {
+                                    vm.switchLive(to: index)
+                                    showLiveChannels = false
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        Text("\(index + 1)")
+                                            .font(AnimeFont.s(size: 11, weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(active ? AnimeColor.blue : Color.primary.opacity(0.35))
+                                            .frame(width: 26, alignment: .leading)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(ch.name)
+                                                .font(AnimeFont.s(size: 14, weight: active ? .semibold : .medium))
+                                                .foregroundStyle(active ? AnimeColor.blue : Color.primary.opacity(0.88))
+                                                .lineLimit(1)
+                                            if !ch.group.isEmpty {
+                                                Text(ch.group)
+                                                    .font(AnimeFont.s(size: 11))
+                                                    .foregroundStyle(Color.primary.opacity(0.42))
+                                                    .lineLimit(1)
+                                            }
+                                        }
+                                        Spacer(minLength: 4)
+                                        if active {
+                                            Image(systemName: "waveform")
+                                                .font(AnimeFont.s(size: 13, weight: .bold))
+                                                .foregroundStyle(AnimeColor.blue)
+                                        }
+                                    }
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 10)
+                                    .background(active ? AnimeColor.blue.opacity(0.10) : Color.primary.opacity(0.045),
+                                                in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .id(index)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 24)
+                    }
+                    .onAppear {
+                        if vm.liveIndex > 0 {
+                            DispatchQueue.main.async {
+                                proxy.scrollTo(vm.liveIndex, anchor: .center)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private var liveBottomButtons: some View {
         HStack(spacing: 10) {
             Button {
-                vm.switchLive(offset: -1)
+                showLiveChannels = true
                 vm.bumpInteraction()
             } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "backward.end.fill")
+                HStack(spacing: 5) {
+                    Image(systemName: "list.bullet")
                         .font(AnimeFont.s(size: 13, weight: .semibold))
-                    Text("上一频道")
+                    Text("选择频道")
                         .font(AnimeFont.s(size: 12, weight: .semibold))
+                    Text("\(vm.liveIndex + 1)/\(max(request.liveChannels.count, 1))")
+                        .font(AnimeFont.s(size: 10.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.65))
                 }
-                .foregroundStyle(vm.hasLivePrev ? .white : .white.opacity(0.35))
-                .padding(.horizontal, 9)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
                 .frame(height: 32)
                 .background(.white.opacity(0.16), in: Capsule())
             }
             .buttonStyle(.plain)
-            .disabled(!vm.hasLivePrev)
-
-            Button {
-                vm.switchLive(offset: 1)
-                vm.bumpInteraction()
-            } label: {
-                HStack(spacing: 4) {
-                    Text("下一频道")
-                        .font(AnimeFont.s(size: 12, weight: .semibold))
-                    Image(systemName: "forward.end.fill")
-                        .font(AnimeFont.s(size: 13, weight: .semibold))
-                }
-                .foregroundStyle(vm.hasLiveNext ? .white : .white.opacity(0.35))
-                .padding(.horizontal, 9)
-                .frame(height: 32)
-                .background(.white.opacity(0.16), in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .disabled(!vm.hasLiveNext)
+            .disabled(request.liveChannels.isEmpty)
 
             Spacer(minLength: 0)
             Menu {
