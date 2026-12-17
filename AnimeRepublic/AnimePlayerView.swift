@@ -220,6 +220,73 @@ final class AnimePlayerViewModel: ObservableObject {
         }
     }
 
+    /// 只对确认的 HLS + MPEG-TS + HEVC(0x24) 返回 true
+    static func isHEVCTSPlaylist(_ url: URL) async -> Bool {
+        var preq = URLRequest(url: url)
+        preq.timeoutInterval = 8
+        preq.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
+        guard let (pd, _) = try? await URLSession.shared.data(for: preq) else { return false }
+        let text = String(data: pd, encoding: .utf8) ?? ""
+        guard text.contains("#EXTM3U"), !text.contains("EXT-X-MAP") else { return false }
+        let lines = text.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("#") }
+        guard let first = lines.first, let segURL = URL(string: first, relativeTo: url)?.absoluteURL else { return false }
+        var sreq = URLRequest(url: segURL)
+        sreq.timeoutInterval = 8
+        sreq.setValue("bytes=0-262143", forHTTPHeaderField: "Range")
+        sreq.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
+        guard let (sd, _) = try? await URLSession.shared.data(for: sreq), !sd.isEmpty else { return false }
+        return tsContainsHEVC([UInt8](sd))
+    }
+
+    /// 解析 TS 的 PAT/PMT，判断是否有 stream_type 0x24 (HEVC)
+    static func tsContainsHEVC(_ data: [UInt8]) -> Bool {
+        let n = data.count
+        var off = 0
+        var pmtPid: Int? = nil
+        while off + 188 <= n {
+            if data[off] != 0x47 { off += 1; continue }
+            let pid = ((Int(data[off + 1]) & 0x1f) << 8) | Int(data[off + 2])
+            let pusi = (data[off + 1] & 0x40) != 0
+            let afc = (data[off + 3] >> 4) & 3
+            var p = off + 4
+            if afc & 2 != 0 {
+                let alen = Int(data[off + 4])
+                p += 1 + alen
+            }
+            if pusi && p < off + 188 && afc & 1 != 0 {
+                let ptr = Int(data[p])
+                p += 1 + ptr
+                if pid == 0 && p + 8 <= off + 188 {
+                    let secLen = ((Int(data[p + 1]) & 0x0f) << 8) | Int(data[p + 2])
+                    let end = min(p + 3 + secLen - 4, off + 188)
+                    var q = p + 8
+                    while q + 4 <= end {
+                        let prog = (Int(data[q]) << 8) | Int(data[q + 1])
+                        let mapPid = ((Int(data[q + 2]) & 0x1f) << 8) | Int(data[q + 3])
+                        if prog != 0 { pmtPid = mapPid }
+                        q += 4
+                    }
+                } else if let target = pmtPid, pid == target && p + 12 <= off + 188 {
+                    let secLen = ((Int(data[p + 1]) & 0x0f) << 8) | Int(data[p + 2])
+                    let end = min(p + 3 + secLen - 4, off + 188)
+                    let progInfoLen = ((Int(data[p + 10]) & 0x0f) << 8) | Int(data[p + 11])
+                    var q = p + 12 + progInfoLen
+                    while q + 5 <= end {
+                        let st = data[q]
+                        if st == 0x24 { return true }
+                        let esLen = ((Int(data[q + 3]) & 0x0f) << 8) | Int(data[q + 4])
+                        q += 5 + esLen
+                    }
+                    return false
+                }
+            }
+            off += 188
+        }
+        return false
+    }
+
     static func assetOptions(for url: URL) -> [String: Any] {
         let host = url.host?.lowercased() ?? ""
         var headerFields: [String: String] = ["User-Agent": AnimeAPI.ua]
@@ -258,6 +325,13 @@ final class AnimePlayerViewModel: ObservableObject {
                 let urlString: String
                 if request.isLive, request.liveChannels.indices.contains(liveIndex) {
                     urlString = request.liveChannels[liveIndex].url
+                } else if !request.source.drpyExt.isEmpty {
+                    let epId = request.source.directURLs.indices.contains(index)
+                        ? request.source.directURLs[index]
+                        : (request.source.episodes.indices.contains(index) ? request.source.episodes[index] : episode)
+                    urlString = try await DrpyEngine.shared.playURL(ext: request.source.drpyExt,
+                                                                    flag: request.source.play,
+                                                                    id: epId)
                 } else if request.source.directURLs.indices.contains(index) {
                     urlString = request.source.directURLs[index]
                 } else {
@@ -268,30 +342,11 @@ final class AnimePlayerViewModel: ObservableObject {
                 }
                 let options = AnimePlayerViewModel.assetOptions(for: url)
 
-                // iOS 的 AVPlayer 不支持 HLS(TS 封装) 里的 HEVC(H265)，会出现只有声音没有画面；
-                // 这里先探测一下，遇到这种集直接给出明确提示而不是黑屏。
+                // iOS 的 AVPlayer 不支持 HLS(MPEG-TS 封装) 里的 HEVC(H265)，会只有声音没有画面。
+                // 这里只做「确定是 HEVC-TS」时的精确探测（解析 m3u8 第一段 TS 的 PMT），
+                // 不再用 loadTracks 探测，避免误伤正常的 H264 HLS 流。
                 if urlString.lowercased().contains(".m3u8") {
-                    let probe = AVURLAsset(url: url, options: options)
-                    var isHEVC = false
-                    var hasVideo = false
-                    if let tracks = try? await probe.loadTracks(withMediaType: .video) {
-                        hasVideo = !tracks.isEmpty
-                        for track in tracks {
-                            if let fds = try? await track.load(.formatDescriptions) {
-                                for fd in fds {
-                                    if CMFormatDescriptionGetMediaSubType(fd) == kCMVideoCodecType_HEVC {
-                                        isHEVC = true
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    var hasMap = false
-                    if let (pd, _) = try? await URLSession.shared.data(from: url) {
-                        let text = String(data: pd, encoding: .utf8) ?? ""
-                        hasMap = text.contains("EXT-X-MAP")
-                    }
-                    if !hasVideo || (isHEVC && !hasMap) {
+                    if await AnimePlayerViewModel.isHEVCTSPlaylist(url) {
                         throw AnimeError.message("这一集是 H265（HEVC）编码的 HLS/TS 流，iOS 系统播放器不支持这种封装（播放会只有声音没有画面）。请切换其他线路或片源")
                     }
                 }

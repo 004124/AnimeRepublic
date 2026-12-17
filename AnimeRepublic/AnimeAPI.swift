@@ -25,6 +25,8 @@ struct AnimePart: Hashable {
     let playZh: String
     let episodes: [String]
     var directURLs: [String] = []
+    /// 非空 = 该源为 drpy JS 规则源（ext URL），episodes 对应值需通过 DrpyEngine.play 解析最终地址
+    var drpyExt: String = ""
 }
 
 struct AnimeDetail: Hashable {

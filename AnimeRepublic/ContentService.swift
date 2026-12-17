@@ -358,8 +358,17 @@ enum ContentService {
         activeSite?.isBaxlan ?? false
     }
 
+    /// drpy2 JS 规则源（api 是 .js 引擎、ext 是规则 js）
+    static func isDrpySite(_ site: TVBoxSite?) -> Bool {
+        guard let site, !site.isBuiltin else { return false }
+        return site.kindLabel == "JS" && !site.ext.isEmpty && !site.ext.hasSuffix(".jar")
+    }
+
     static func categories() async throws -> [AnimeChannel] {
         if isBaxlanActive() { return BuiltinBaxlan.categories() }
+        if isDrpySite(activeSite), let site = activeSite {
+            return try await DrpyEngine.shared.categories(site: site)
+        }
         guard let site = activeSite, !site.isBuiltin else {
             return try await AnimeAPI.channels()
         }
@@ -372,6 +381,9 @@ enum ContentService {
     static func videos(channel: String, page: Int, filters: AnimeFilters) async throws -> (items: [AnimeItem], total: Int) {
         if isBaxlanActive() {
             return try await BuiltinBaxlan.videos(channel: channel, page: page)
+        }
+        if isDrpySite(activeSite), let site = activeSite {
+            return try await DrpyEngine.shared.videos(site: site, tid: channel, page: page)
         }
         guard let site = activeSite, !site.isBuiltin else {
             return try await AnimeAPI.videos(channel: channel, page: page, filters: filters)
@@ -386,6 +398,9 @@ enum ContentService {
         if isBaxlanActive() {
             return try await BuiltinBaxlan.search(key: key, page: page)
         }
+        if isDrpySite(activeSite), let site = activeSite {
+            return try await DrpyEngine.shared.search(site: site, key: key, page: page)
+        }
         guard let site = activeSite, !site.isBuiltin else {
             return try await AnimeAPI.search(key: key, page: page)
         }
@@ -399,6 +414,9 @@ enum ContentService {
         if isBaxlanActive() {
             return try await BuiltinBaxlan.detail(id: id)
         }
+        if isDrpySite(activeSite), let site = activeSite {
+            return try await DrpyEngine.shared.detail(site: site, id: id)
+        }
         guard let site = activeSite, !site.isBuiltin else {
             return try await AnimeAPI.detail(id: id)
         }
@@ -409,6 +427,12 @@ enum ContentService {
     }
 
     static func buildSources(detail: AnimeDetail) async -> [AnimeSource] {
+        if let site = activeSite, isDrpySite(site), !detail.parts.isEmpty {
+            return detail.parts.map { part in
+                AnimeSource(id: part.play, name: part.playZh, play: part.play, quality: "",
+                            episodes: part.episodes, directURLs: part.directURLs, drpyExt: site.ext)
+            }
+        }
         if detail.parts.contains(where: { !$0.directURLs.isEmpty }) {
             return detail.parts.map { part in
                 AnimeSource(id: part.play, name: part.playZh, play: part.play, quality: "", episodes: part.episodes, directURLs: part.directURLs)

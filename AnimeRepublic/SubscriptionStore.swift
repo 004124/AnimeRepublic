@@ -127,10 +127,11 @@ final class SubscriptionStore: ObservableObject {
            let list = try? JSONDecoder().decode([TVBoxSubscription].self, from: data) {
             subscriptions = list
         }
-        if subscriptions.isEmpty {
-            subscriptions = [TVBoxSubscription.builtin]
-        } else if !subscriptions.contains(where: { $0.id == TVBoxSubscription.builtinID }) {
-            subscriptions.insert(TVBoxSubscription.builtin, at: 0)
+        // 内置订阅始终用代码里的最新定义替换（这样升级后新增的内置源/站点能立刻出现）
+        subscriptions.removeAll { $0.id == TVBoxSubscription.builtinID }
+        subscriptions.insert(TVBoxSubscription.builtin, at: 0)
+        if subscriptions.count > 1 {
+            save()
         }
         if let data = UserDefaults.standard.data(forKey: Self.liveListKey),
            let list = try? JSONDecoder().decode([LiveSubscription].self, from: data) {
