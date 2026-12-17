@@ -50,6 +50,7 @@ final class AnimePlayerViewModel: ObservableObject {
     private var lastInteraction = Date()
     private var loadToken = 0
     private var savedOnExit = false
+    private var remuxServer: RemuxHLSServer?
 
     init(request: PlayRequest) {
         self.request = request
@@ -84,6 +85,8 @@ final class AnimePlayerViewModel: ObservableObject {
 
     private func stopPlayback() {
         loadToken += 1
+        remuxServer?.stop()
+        remuxServer = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
         isPlaying = false
@@ -340,20 +343,29 @@ final class AnimePlayerViewModel: ObservableObject {
                 guard let url = URL(string: urlString) else {
                     throw AnimeError.message("播放地址无效")
                 }
-                let options = AnimePlayerViewModel.assetOptions(for: url)
+                var options = AnimePlayerViewModel.assetOptions(for: url)
+                var playURL = url
+                var localRemux: RemuxHLSServer?
 
-                // iOS 的 AVPlayer 不支持 HLS(MPEG-TS 封装) 里的 HEVC(H265)，会只有声音没有画面。
-                // 这里只做「确定是 HEVC-TS」时的精确探测（解析 m3u8 第一段 TS 的 PMT），
-                // 不再用 loadTracks 探测，避免误伤正常的 H264 HLS 流。
+                // iOS 的 AVPlayer 不支持 HLS(MPEG-TS 封装) 里的 HEVC(H265)：改由本地转封装服务
+                // 把 TS 分片实时转成 fMP4 HLS（HEVC + AAC）再交给 AVPlayer 播放
                 if urlString.lowercased().contains(".m3u8") {
                     if await AnimePlayerViewModel.isHEVCTSPlaylist(url) {
-                        throw AnimeError.message("这一集是 H265（HEVC）编码的 HLS/TS 流，iOS 系统播放器不支持这种封装（播放会只有声音没有画面）。请切换其他线路或片源")
+                        let server = try await RemuxHLSServer.start(playlistURL: url, userAgent: AnimeAPI.ua)
+                        localRemux = server
+                        playURL = server.localPlaylistURL
+                        options = [:]
                     }
                 }
 
                 await MainActor.run {
-                    guard token == self.loadToken else { return }
-                    let asset = AVURLAsset(url: url, options: options)
+                    guard token == self.loadToken else {
+                        localRemux?.stop()
+                        return
+                    }
+                    self.remuxServer?.stop()
+                    self.remuxServer = localRemux
+                    let asset = AVURLAsset(url: playURL, options: options)
                     let item = AVPlayerItem(asset: asset)
                     item.preferredForwardBufferDuration = 6
                     self.observe(item: item)

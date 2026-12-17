@@ -172,14 +172,15 @@ enum AnimeFont {
     }
 
     static func s(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
-        if LangStore.isUg, let uiFont = customUIFont(size: size) {
+        // 全局统一使用 Uyfonts11 字体（中文 / English / ئۇيغۇرچە 全部生效）
+        if let uiFont = customUIFont(size: size) {
             return Font(uiFont)
         }
         return .system(size: size, weight: weight, design: design)
     }
 
     static func text(_ string: String, size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
-        if LangStore.isUg || containsArabicScript(string), let uiFont = customUIFont(size: size) {
+        if let uiFont = customUIFont(size: size) {
             return Font(uiFont)
         }
         return .system(size: size, weight: weight, design: design)
