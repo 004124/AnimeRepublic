@@ -229,4 +229,31 @@ enum AnimeCrypto {
               let out = aesCBC(encrypt: false, data: data, key: Data(key.utf8), iv: Data(iv.utf8)) else { return nil }
         return String(data: out, encoding: .utf8) ?? String(decoding: out, as: UTF8.self)
     }
+
+    /// AES-256-ECB（PKCS7），用于 Zoklan 的 vod_play_url 解密
+    static func aesDecryptECBBase64(_ base64Text: String, key: String) -> String? {
+        let cleaned = base64Text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty, let data = Data(base64Encoded: cleaned, options: .ignoreUnknownCharacters),
+              !data.isEmpty else { return nil }
+        let keyData = Data(key.utf8)
+        let outCapacity = data.count + kCCBlockSizeAES128
+        var out = Data(count: outCapacity)
+        var outLen = 0
+        let status = out.withUnsafeMutableBytes { outBuf -> CCCryptorStatus in
+            data.withUnsafeBytes { inBuf -> CCCryptorStatus in
+                keyData.withUnsafeBytes { keyBuf -> CCCryptorStatus in
+                    CCCrypt(CCOperation(kCCDecrypt),
+                            CCAlgorithm(kCCAlgorithmAES),
+                            CCOptions(kCCOptionPKCS7Padding | kCCOptionECBMode),
+                            keyBuf.baseAddress, keyData.count,
+                            nil,
+                            inBuf.baseAddress, data.count,
+                            outBuf.baseAddress, outCapacity, &outLen)
+                }
+            }
+        }
+        guard status == kCCSuccess, outLen > 0 else { return nil }
+        return String(data: out.prefix(outLen), encoding: .utf8)
+            ?? String(decoding: out.prefix(outLen), as: UTF8.self)
+    }
 }

@@ -404,33 +404,11 @@ final class AnimePlayerViewModel: ObservableObject {
                             options = AnimePlayerViewModel.assetOptions(for: probe.mediaURL)
                         }
                     }
-                } else {
-                    // 无扩展名 / 伪装成 .png 的直链 MP4（如小红书 CDN）走本地代理，
-                    // 让 AVPlayer 看到标准 video.mp4 地址并由代理补齐 UA / Referer / Range。
-                    let needsProxy = host.contains("xhscdn") || host.contains("xiaohongshu")
-                        || pathExt.isEmpty
-                        || ["png", "jpg", "jpeg", "webp", "gif", "bmp"].contains(pathExt)
-                    if needsProxy {
-                        let referer: String? = (host.contains("xhscdn") || host.contains("xiaohongshu"))
-                            ? "https://www.xiaohongshu.com/" : nil
-                        // HEVC MP4（如小红书 CDN）在部分 iOS 版本直接播放失败：本地解析 samples 转成 fMP4 HLS
-                        if let mp4 = try? await MP4RemuxHLSServer.start(remoteURL: url,
-                                                                        userAgent: AnimeAPI.ua,
-                                                                        referer: referer) {
-                            localMP4Remux = mp4
-                            playURL = mp4.localPlaylistURL
-                            options = [:]
-                        } else {
-                            let proxy = try await MediaProxyServer.start(remoteURL: url,
-                                                                          userAgent: AnimeAPI.ua,
-                                                                          referer: referer,
-                                                                          fileExtension: "mp4")
-                            localProxy = proxy
-                            playURL = proxy.localURL
-                            options = [:]
-                        }
-                    }
                 }
+                // 直链 MP4 直接交给 AVPlayer（保留 xhscdn 的 Referer / OutOfBandMIMEType 处理），
+                // 不再对非 HLS 视频做额外探测或本地转封装，避免影响内置源正常播放。
+                _ = host
+                _ = pathExt
 
                 await MainActor.run {
                     guard token == self.loadToken else {

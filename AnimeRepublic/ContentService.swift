@@ -393,6 +393,7 @@ enum ContentService {
 
     static func categories(site: TVBoxSite?) async throws -> [AnimeChannel] {
         let site = target(site)
+        if site?.isZoklan == true { return BuiltinZoklan.categories() }
         if site?.isBaxlan == true { return BuiltinBaxlan.categories() }
         if isDrpySite(site), let site {
             return try await DrpyEngine.shared.categories(site: site)
@@ -412,6 +413,9 @@ enum ContentService {
 
     static func videos(channel: String, page: Int, filters: AnimeFilters, site: TVBoxSite?) async throws -> (items: [AnimeItem], total: Int) {
         let site = target(site)
+        if site?.isZoklan == true {
+            return try await BuiltinZoklan.videos(channel: channel, page: page)
+        }
         if site?.isBaxlan == true {
             return try await BuiltinBaxlan.videos(channel: channel, page: page)
         }
@@ -433,6 +437,9 @@ enum ContentService {
 
     static func search(key: String, page: Int, site: TVBoxSite?) async throws -> [AnimeItem] {
         let site = target(site)
+        if site?.isZoklan == true {
+            return try await BuiltinZoklan.search(key: key, page: page)
+        }
         if site?.isBaxlan == true {
             return try await BuiltinBaxlan.search(key: key, page: page)
         }
@@ -454,6 +461,9 @@ enum ContentService {
 
     static func detail(id: String, site: TVBoxSite?) async throws -> AnimeDetail {
         let site = target(site)
+        if site?.isZoklan == true {
+            return try await BuiltinZoklan.detail(id: id)
+        }
         if site?.isBaxlan == true {
             return try await BuiltinBaxlan.detail(id: id)
         }

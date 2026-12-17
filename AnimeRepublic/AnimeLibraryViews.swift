@@ -462,9 +462,11 @@ struct AnimeSettingsView: View {
             Button(L("取消"), role: .cancel) { pendingLang = nil }
             Button(L("切换")) {
                 if let target = pendingLang {
-                    LangStore.set(target)
-                    langRaw = target.rawValue
                     pendingLang = nil
+                    // 等系统弹窗完全收起后再切换语言并重建界面，避免 SwiftUI 在弹窗 dismiss 过程中重载整棵树导致闪退
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                        LangStore.set(target)
+                    }
                 }
             }
         } message: {
