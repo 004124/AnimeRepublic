@@ -35,6 +35,7 @@ enum LangStore {
 
     static func set(_ lang: AppLanguage) {
         UserDefaults.standard.set(lang.rawValue, forKey: key)
+        AnimeFont.refreshGlobalAppearance()
     }
 }
 
@@ -154,11 +155,17 @@ enum AnimeFont {
         applyGlobalAppearance()
     }
 
+    static func refreshGlobalAppearance() {
+        applyGlobalAppearance()
+    }
+
     /// 系统导航栏 / 返回按钮 / 大标题也统一使用 Uyfonts11，覆盖 SwiftUI navigationTitle。
     private static func applyGlobalAppearance() {
-        let titleFont = customUIFont(size: 17) ?? UIFont.systemFont(ofSize: 17, weight: .semibold)
-        let largeFont = customUIFont(size: 34) ?? UIFont.systemFont(ofSize: 34, weight: .bold)
-        let buttonFont = customUIFont(size: 15) ?? UIFont.systemFont(ofSize: 15, weight: .semibold)
+        // 英文模式改用系统字体：Uyfonts11 的拉丁字形在部分 iOS 版本上会触发 CoreText 崩溃
+        let useCustom = LangStore.current != .en
+        let titleFont = (useCustom ? customUIFont(size: 17) : nil) ?? UIFont.systemFont(ofSize: 17, weight: .semibold)
+        let largeFont = (useCustom ? customUIFont(size: 34) : nil) ?? UIFont.systemFont(ofSize: 34, weight: .bold)
+        let buttonFont = (useCustom ? customUIFont(size: 15) : nil) ?? UIFont.systemFont(ofSize: 15, weight: .semibold)
         let appearance = UINavigationBarAppearance()
         appearance.configureWithDefaultBackground()
         appearance.titleTextAttributes = [.font: titleFont]
@@ -190,15 +197,15 @@ enum AnimeFont {
     }
 
     static func s(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
-        // 全局统一使用 Uyfonts11 字体（中文 / English / ئۇيغۇرچە 全部生效）
-        if let uiFont = customUIFont(size: size) {
+        // 中文 / 维吾尔语沿用 Uyfonts11；English 使用系统字体，避免该字体的拉丁字形触发 CoreText 崩溃
+        if LangStore.current != .en, let uiFont = customUIFont(size: size) {
             return Font(uiFont)
         }
         return .system(size: size, weight: weight, design: design)
     }
 
     static func text(_ string: String, size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
-        if let uiFont = customUIFont(size: size) {
+        if LangStore.current != .en, let uiFont = customUIFont(size: size) {
             return Font(uiFont)
         }
         return .system(size: size, weight: weight, design: design)
