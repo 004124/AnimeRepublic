@@ -142,8 +142,6 @@ struct TVBoxSubscription: Codable, Identifiable, Hashable {
                                             api: "builtin://hanxiaoquan", ext: "", searchable: true),
                                   TVBoxSite(key: "wangwang", name: "旺旺影视", type: nil,
                                             api: "builtin://wangwang", ext: "", searchable: true),
-                                  TVBoxSite(key: "hanju", name: "韩小圈", type: nil,
-                                            api: "builtin://hanju", ext: "", searchable: true),
                                   TVBoxSite(key: "koznak", name: "Koznak", type: nil,
                                             api: "builtin://koznak", ext: "", searchable: true)],
                           lives: [],

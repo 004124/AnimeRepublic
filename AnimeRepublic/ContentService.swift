@@ -440,7 +440,6 @@ enum ContentService {
         let site = target(site)
         if site?.isBasbas == true { return BuiltinBasbas.categories() }
         if site?.isWangwang == true { return BuiltinWangwang.categories() }
-        if site?.isHanju == true { return BuiltinHanju.categories() }
         if site?.isKoznak == true { return BuiltinKoznak.categories() }
         if site?.isHanxiaoquan == true { return BuiltinHanxiaoquan.categoriesList() }
         if site?.isZoklan == true { return BuiltinZoklan.categories() }
@@ -468,9 +467,6 @@ enum ContentService {
         }
         if site?.isWangwang == true {
             return try await BuiltinWangwang.videos(channel: channel, page: page, filters: filters)
-        }
-        if site?.isHanju == true {
-            return try await BuiltinHanju.videos(channel: channel, page: page, filters: filters)
         }
         if site?.isKoznak == true {
             return try await BuiltinKoznak.videos(channel: channel, page: page, filters: filters)
@@ -508,9 +504,6 @@ enum ContentService {
         if site?.isWangwang == true {
             return try await BuiltinWangwang.search(key: key, page: page)
         }
-        if site?.isHanju == true {
-            return try await BuiltinHanju.search(key: key, page: page)
-        }
         if site?.isKoznak == true {
             return try await BuiltinKoznak.search(key: key, page: page)
         }
@@ -546,9 +539,6 @@ enum ContentService {
         }
         if site?.isWangwang == true {
             return try await BuiltinWangwang.detail(id: id)
-        }
-        if site?.isHanju == true {
-            return try await BuiltinHanju.detail(id: id)
         }
         if site?.isKoznak == true {
             return try await BuiltinKoznak.detail(id: id)

@@ -267,12 +267,34 @@ enum BuiltinKoznak {
         return ""
     }
 
+    private static let playCacheLock = NSLock()
+    private static var playCache: [String: String] = [:]
+
     private static func resolveEpisode(videoID: String, index: Int) async -> String {
+        let cacheKey = "\(videoID)#\(index)"
+        playCacheLock.lock()
+        if let hit = playCache[cacheKey] {
+            playCacheLock.unlock()
+            return hit
+        }
+        playCacheLock.unlock()
         for q in ["SD", "HD", "STD"] {
             let u = await playerURL(videoID: videoID, index: index, quality: q)
-            if !u.isEmpty { return u }
+            if !u.isEmpty {
+                playCacheLock.lock()
+                playCache[cacheKey] = u
+                playCacheLock.unlock()
+                return u
+            }
         }
         return ""
+    }
+
+    /// 播放器按需解析单集地址，详情页不再预请求全部集数
+    static func resolvePlayURL(videoID: String, index: Int) async throws -> String {
+        let u = await resolveEpisode(videoID: videoID, index: index)
+        guard !u.isEmpty else { throw AnimeError.message("Koznak 播放地址获取失败") }
+        return u
     }
 
     static func detail(id: String) async throws -> AnimeDetail {
@@ -298,16 +320,8 @@ enum BuiltinKoznak {
         } else {
             episodes = ["HD"]
         }
-        var urls = [String](repeating: "", count: episodes.count)
-        let resolved = await withTaskGroup(of: (Int, String).self) { group -> [(Int, String)] in
-            for i in 0..<episodes.count {
-                group.addTask { (i, await resolveEpisode(videoID: id, index: i)) }
-            }
-            var out: [(Int, String)] = []
-            for await item in group { out.append(item) }
-            return out
-        }
-        for (i, u) in resolved where urls.indices.contains(i) { urls[i] = u }
+        // 详情页只返回懒解析标记，点击播放时再由播放器请求 N51 获取直链，避免集数多时详情加载缓慢
+        let urls = (0..<episodes.count).map { "koznak://\(id)/\($0)" }
         var meta: [String] = []
         for k in ["kind", "area", "show_time"] {
             let v = str(vod[k])

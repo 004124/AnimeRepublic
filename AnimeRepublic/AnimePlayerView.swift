@@ -378,6 +378,14 @@ final class AnimePlayerViewModel: ObservableObject {
                     urlString = try await DrpyEngine.shared.playURL(ext: request.source.drpyExt,
                                                                     flag: request.source.play,
                                                                     id: epId)
+                } else if request.source.directURLs.indices.contains(index),
+                          request.source.directURLs[index].hasPrefix("koznak://") {
+                    let raw = request.source.directURLs[index]
+                    let rest = String(raw.dropFirst("koznak://".count))
+                    let parts = rest.split(separator: "/", maxSplits: 1).map(String.init)
+                    let videoID = parts.first ?? vid
+                    let epIndex = parts.count > 1 ? (Int(parts[1]) ?? index) : index
+                    urlString = try await BuiltinKoznak.resolvePlayURL(videoID: videoID, index: epIndex)
                 } else if request.source.directURLs.indices.contains(index) {
                     let raw = request.source.directURLs[index]
                     if raw.hasPrefix("kuwo:") {
