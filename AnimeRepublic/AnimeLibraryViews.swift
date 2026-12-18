@@ -221,7 +221,9 @@ struct AnimeHistoryList: View {
                             .font(AnimeFont.s(size: 14, weight: .semibold))
                             .foregroundStyle(Color.primary.opacity(0.92))
                             .lineLimit(1)
-                        Text("看到 第 \(rec.episode + 1) 集 · \(rec.residualText)")
+                        Text(rec.play == "kuwo" || rec.sourceName.contains("酷我")
+                             ? "听到 第 \(rec.episode + 1) 首 · \(rec.residualText)"
+                             : "看到 第 \(rec.episode + 1) 集 · \(rec.residualText)")
                             .font(AnimeFont.s(size: 11.5))
                             .foregroundStyle(Color.primary.opacity(0.5))
                             .lineLimit(1)

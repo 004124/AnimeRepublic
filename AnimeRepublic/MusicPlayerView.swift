@@ -11,6 +11,10 @@ struct MusicPlayRequest: Identifiable {
     let pic: String
     let source: AnimeSource
     let startIndex: Int
+    var resumePosition: Double = 0
+    var siteSubID: String = ""
+    var siteKey: String = ""
+    var siteName: String = ""
 }
 
 enum MusicRepeatMode {
@@ -41,6 +45,10 @@ final class MusicPlayerViewModel: ObservableObject {
     @Published var lyrics: [MusicLyricLine] = []
     @Published var currentLyricIndex: Int?
 
+    var onSaveProgress: ((Double, Double, Int, Bool) -> Void)?
+
+    private var lastSaveAt = Date.distantPast
+    private var didApplyResume = false
     private var lyricLoadToken = 0
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
@@ -120,7 +128,15 @@ final class MusicPlayerViewModel: ObservableObject {
             }
             self.updateLyricIndex(for: self.currentTime)
             self.updateNowPlayingInfo()
+            if self.isPlaying && Date().timeIntervalSince(self.lastSaveAt) >= 5 {
+                self.lastSaveAt = Date()
+                self.saveProgress(completed: false)
+            }
         }
+    }
+
+    private func saveProgress(completed: Bool) {
+        onSaveProgress?(currentTime, duration, currentIndex, completed)
     }
 
     private func setupRemoteCommands() {
@@ -160,6 +176,7 @@ final class MusicPlayerViewModel: ObservableObject {
     }
 
     func stop() {
+        if !stopped { saveProgress(completed: false) }
         stopped = true
         loadToken += 1
         player.pause()
@@ -221,7 +238,12 @@ final class MusicPlayerViewModel: ObservableObject {
                     self.player.replaceCurrentItem(with: item)
                     self.isLoading = false
                     self.play()
+                    if !self.didApplyResume, index == self.request.startIndex, self.request.resumePosition > 1.5 {
+                        self.didApplyResume = true
+                        self.seek(to: self.request.resumePosition)
+                    }
                     self.updateNowPlayingInfo()
+                    self.saveProgress(completed: false)
                 }
             } catch {
                 await MainActor.run {
@@ -271,6 +293,7 @@ final class MusicPlayerViewModel: ObservableObject {
     func pause() {
         player.pause()
         isPlaying = false
+        saveProgress(completed: false)
         updateNowPlayingInfo()
     }
 
@@ -315,6 +338,7 @@ final class MusicPlayerViewModel: ObservableObject {
 
     func playTrack(at index: Int) {
         guard tracks.indices.contains(index) else { return }
+        saveProgress(completed: false)
         load(index: index)
     }
 
@@ -323,20 +347,23 @@ final class MusicPlayerViewModel: ObservableObject {
         guard count > 0 else { return }
         if auto {
             if repeatMode == .one {
+                saveProgress(completed: true)
                 seek(to: 0)
                 play()
                 return
             }
             if repeatMode == .off && currentIndex == count - 1 {
+                saveProgress(completed: true)
                 isPlaying = false
                 updateNowPlayingInfo()
                 return
             }
         }
         guard count > 1 else {
-            if auto { isPlaying = false }
+            if auto { saveProgress(completed: true); isPlaying = false }
             return
         }
+        saveProgress(completed: false)
         var nextIndex = currentIndex
         if shuffle {
             while nextIndex == currentIndex {
@@ -358,6 +385,7 @@ final class MusicPlayerViewModel: ObservableObject {
             seek(to: 0)
             return
         }
+        saveProgress(completed: false)
         var prev = currentIndex
         if shuffle {
             while prev == currentIndex { prev = Int.random(in: 0..<count) }
@@ -416,6 +444,7 @@ struct MusicPlayerView: View {
     var onClose: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var library: AnimeLibrary
     @StateObject private var vm: MusicPlayerViewModel
     @State private var artwork: UIImage?
     @State private var showQueue = false
@@ -480,7 +509,24 @@ struct MusicPlayerView: View {
             if request.pic.isEmpty { return }
             artwork = await AnimeImageLoader.shared.load(request.pic, maxPixel: 900)
         }
-        .onAppear { vm.start() }
+        .onAppear {
+            vm.onSaveProgress = { position, duration, index, completed in
+                library.upsertHistory(WatchRecord(animeId: request.animeId,
+                                                  name: request.name,
+                                                  pic: request.pic,
+                                                  sourceName: request.source.name,
+                                                  play: request.source.play,
+                                                  quality: request.source.quality,
+                                                  episode: index,
+                                                  position: completed ? max(duration, position) : position,
+                                                  duration: duration,
+                                                  updatedAt: Date().timeIntervalSince1970,
+                                                  siteSubID: request.siteSubID.isEmpty ? nil : request.siteSubID,
+                                                  siteKey: request.siteKey.isEmpty ? nil : request.siteKey,
+                                                  siteName: request.siteName.isEmpty ? nil : request.siteName))
+            }
+            vm.start()
+        }
         .onDisappear { vm.stop() }
         .sheet(isPresented: $showQueue) {
             queueSheet

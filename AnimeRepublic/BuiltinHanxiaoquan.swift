@@ -53,33 +53,48 @@ enum BuiltinHanxiaoquan {
 
     private static func fetch(_ urlString: String, referer: String, ua: String) async throws -> [String: Any] {
         guard let url = URL(string: AnimeURL.encode(urlString)) else {
-            throw AnimeError.message("韩小圈接口地址无效")
+            throw AnimeError.message("酷我接口地址无效")
         }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 15
-        request.setValue(ua, forHTTPHeaderField: "User-Agent")
-        request.setValue(referer, forHTTPHeaderField: "Referer")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        do {
-            let (data, response) = try await session.data(for: request)
-            if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-                throw AnimeError.message("韩小圈返回 HTTP \(http.statusCode)")
+        var lastError: Error = AnimeError.message("酷我请求失败")
+        for attempt in 0..<2 {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 15
+            request.setValue(ua, forHTTPHeaderField: "User-Agent")
+            request.setValue(referer, forHTTPHeaderField: "Referer")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            do {
+                let (data, response) = try await session.data(for: request)
+                if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                    throw AnimeError.message("酷我返回 HTTP \(http.statusCode)")
+                }
+                guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                    throw AnimeError.message("酷我返回数据格式异常")
+                }
+                return obj
+            } catch let e as AnimeError {
+                lastError = e
+            } catch {
+                lastError = AnimeError.message("酷我请求失败：\(error.localizedDescription)")
             }
-            guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                throw AnimeError.message("韩小圈返回数据格式异常")
+            if attempt == 0 {
+                try? await Task.sleep(nanoseconds: 350_000_000)
             }
-            return obj
-        } catch let e as AnimeError {
-            throw e
-        } catch {
-            throw AnimeError.message("韩小圈请求失败：\(error.localizedDescription)")
         }
+        throw lastError
     }
 
     private static func fetchAPI(_ path: String) async throws -> [String: Any] {
-        try await fetch(apiBase + path,
-                        referer: "http://www.kuwo.cn/",
-                        ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+        var lastError: Error = AnimeError.message("酷我接口请求失败")
+        for base in ["https://wapi.kuwo.cn", "http://wapi.kuwo.cn"] {
+            do {
+                return try await fetch(base + path,
+                                       referer: "http://www.kuwo.cn/",
+                                       ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+            } catch {
+                lastError = error
+            }
+        }
+        throw lastError
     }
 
     private static func mapArtist(_ row: [String: Any]) -> AnimeItem? {
@@ -144,24 +159,55 @@ enum BuiltinHanxiaoquan {
     static func detail(id: String) async throws -> AnimeDetail {
         let artistId = id.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !artistId.isEmpty else { throw AnimeError.message("歌手ID为空") }
-        let infoRoot = try await fetchAPI("/api/www/artist/artist?artistid=\(artistId)")
-        let info = infoRoot["data"] as? [String: Any] ?? [:]
+        let infoRoot = try? await fetchAPI("/api/www/artist/artist?artistid=\(artistId)")
+        let info = infoRoot?["data"] as? [String: Any] ?? [:]
+
+        // 先取第 1 页拿到总数，再并发拉取其余页，避免 10 页串行导致偶发超时/空白
+        let firstRoot = try await fetchAPI("/api/www/artist/artistMusic?artistid=\(artistId)&pn=1&rn=\(pageSize)")
+        let firstData = firstRoot["data"] as? [String: Any] ?? [:]
+        var pageLists: [[[String: Any]]] = []
+        pageLists.append(firstData["list"] as? [[String: Any]] ?? [])
+        let total = int(firstData["total"])
+        let pageCount: Int
+        if total > 0 {
+            pageCount = min(10, max(1, (total + pageSize - 1) / pageSize))
+        } else {
+            pageCount = (pageLists[0].count >= pageSize) ? 10 : 1
+        }
+        if pageCount > 1 {
+            var fetched = [[[String: Any]]](repeating: [], count: pageCount)
+            fetched[0] = pageLists[0]
+            await withTaskGroup(of: (Int, [[String: Any]]).self) { group in
+                for p in 2...pageCount {
+                    group.addTask {
+                        let root = try? await fetchAPI("/api/www/artist/artistMusic?artistid=\(artistId)&pn=\(p)&rn=\(pageSize)")
+                        let data = root?["data"] as? [String: Any] ?? [:]
+                        let list = (int(root?["code"]) == 200) ? (data["list"] as? [[String: Any]] ?? []) : []
+                        return (p, list)
+                    }
+                }
+                for await (p, list) in group {
+                    if p >= 1 && p <= pageCount { fetched[p - 1] = list }
+                }
+            }
+            pageLists = fetched
+        }
 
         var songs: [(name: String, rid: String, album: String)] = []
-        for p in 1...10 {
-            let songRoot = try? await fetchAPI("/api/www/artist/artistMusic?artistid=\(artistId)&pn=\(p)&rn=\(pageSize)")
-            guard let songRoot, int(songRoot["code"]) == 200 else { break }
-            let data = songRoot["data"] as? [String: Any] ?? [:]
-            let list = data["list"] as? [[String: Any]] ?? []
-            if list.isEmpty { break }
+        var fallbackArtist = ""
+        for list in pageLists {
             for row in list {
                 let name = str(row["name"]).trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !name.isEmpty else { continue }
+                if fallbackArtist.isEmpty { fallbackArtist = str(row["artist"]) }
                 songs.append((name, str(row["rid"]), str(row["album"])))
                 if songs.count >= 300 { break }
             }
             if songs.count >= 300 { break }
         }
+
+        var displayName = str(info["name"]).replacingOccurrences(of: "&nbsp;", with: " ")
+        if displayName.isEmpty { displayName = fallbackArtist.isEmpty ? artistId : fallbackArtist }
 
         var titles: [String] = []
         var urls: [String] = []
@@ -177,12 +223,12 @@ enum BuiltinHanxiaoquan {
             AnimePart(play: "kuwo", playZh: "酷我音乐", episodes: titles, directURLs: urls)
         ]
         return AnimeDetail(id: artistId,
-                           name: str(info["name"]).replacingOccurrences(of: "&nbsp;", with: " "),
+                           name: displayName,
                            pic: formatPic(pic),
                            year: "",
                            area: "",
                            remark: "歌曲 : \(songs.count)首",
-                           actor: str(info["name"]).replacingOccurrences(of: "&nbsp;", with: " "),
+                           actor: displayName,
                            director: "",
                            content: content.isEmpty ? "暂无歌手简介" : content,
                            parts: parts)

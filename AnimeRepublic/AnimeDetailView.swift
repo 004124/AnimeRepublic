@@ -98,6 +98,7 @@ struct AnimeDetailView: View {
         }
         .fullScreenCover(item: $musicRequest) { req in
             MusicPlayerView(request: req, onClose: { musicRequest = nil })
+                .environmentObject(library)
         }
         .task {
             if detail == nil { await load() }
@@ -409,11 +410,20 @@ struct AnimeDetailView: View {
         // 音乐源（酷我歌手歌曲）走 Apple Music 风格音乐播放器，不切横屏
         let isMusic = itemSite?.isHanxiaoquan == true || source.directURLs.contains { $0.hasPrefix("kuwo:") }
         if isMusic {
+            var musicResume = 0.0
+            if let rec = library.record(for: item.id), rec.episode == episode {
+                musicResume = rec.position
+            }
+            let ctx = itemSiteContext
             musicRequest = MusicPlayRequest(animeId: item.id,
                                             name: d.name,
                                             pic: d.pic.isEmpty ? item.pic : d.pic,
                                             source: source,
-                                            startIndex: max(0, min(episode, max(0, source.episodes.count - 1))))
+                                            startIndex: max(0, min(episode, max(0, source.episodes.count - 1))),
+                                            resumePosition: musicResume,
+                                            siteSubID: ctx.subID,
+                                            siteKey: ctx.key,
+                                            siteName: ctx.name)
             return
         }
         var resume = 0.0
