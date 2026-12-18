@@ -525,17 +525,6 @@ struct AnimeDetailView: View {
                     .foregroundStyle(watched ? AnimeColor.blue : Color.primary.opacity(0.82))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                if watched, let rec {
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color.primary.opacity(0.18))
-                            Capsule().fill(AnimeColor.blue)
-                                .frame(width: max(4, geo.size.width * rec.progress))
-                        }
-                    }
-                    .frame(height: 2.5)
-                    .padding(.horizontal, 8)
-                }
             }
             .frame(width: 82)
             .frame(height: 42)

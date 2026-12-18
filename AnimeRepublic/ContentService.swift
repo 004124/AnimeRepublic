@@ -439,6 +439,8 @@ enum ContentService {
     static func categories(site: TVBoxSite?) async throws -> [AnimeChannel] {
         let site = target(site)
         if site?.isBasbas == true { return BuiltinBasbas.categories() }
+        if site?.isWangwang == true { return BuiltinWangwang.categories() }
+        if site?.isHanju == true { return BuiltinHanju.categories() }
         if site?.isHanxiaoquan == true { return BuiltinHanxiaoquan.categoriesList() }
         if site?.isZoklan == true { return BuiltinZoklan.categories() }
         if site?.isBaxlan == true { return BuiltinBaxlan.categories() }
@@ -462,6 +464,12 @@ enum ContentService {
         let site = target(site)
         if site?.isBasbas == true {
             return try await BuiltinBasbas.videos(channel: channel, page: page, filters: filters)
+        }
+        if site?.isWangwang == true {
+            return try await BuiltinWangwang.videos(channel: channel, page: page, filters: filters)
+        }
+        if site?.isHanju == true {
+            return try await BuiltinHanju.videos(channel: channel, page: page, filters: filters)
         }
         if site?.isHanxiaoquan == true {
             return try await BuiltinHanxiaoquan.videos(channel: channel, page: page)
@@ -493,6 +501,12 @@ enum ContentService {
         if site?.isBasbas == true {
             return try await BuiltinBasbas.search(key: key, page: page)
         }
+        if site?.isWangwang == true {
+            return try await BuiltinWangwang.search(key: key, page: page)
+        }
+        if site?.isHanju == true {
+            return try await BuiltinHanju.search(key: key, page: page)
+        }
         if site?.isHanxiaoquan == true {
             return try await BuiltinHanxiaoquan.search(key: key, page: page)
         }
@@ -522,6 +536,12 @@ enum ContentService {
         let site = target(site)
         if site?.isBasbas == true {
             return try await BuiltinBasbas.detail(id: id)
+        }
+        if site?.isWangwang == true {
+            return try await BuiltinWangwang.detail(id: id)
+        }
+        if site?.isHanju == true {
+            return try await BuiltinHanju.detail(id: id)
         }
         if site?.isHanxiaoquan == true {
             return try await BuiltinHanxiaoquan.detail(id: id)

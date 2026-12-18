@@ -66,7 +66,9 @@ struct AnimeFavoritesList: View {
                         LazyVGrid(columns: columns, spacing: 14) {
                             ForEach(library.favorites) { fav in
                                 ZStack(alignment: .topLeading) {
-                                    NavigationLink(value: fav.item) {
+                                    NavigationLink {
+                                        AnimeDetailView(item: fav.item)
+                                    } label: {
                                         AnimeGridCard(item: fav.item)
                                     }
                                     .buttonStyle(.plain)

@@ -69,6 +69,10 @@ struct TVBoxSite: Codable, Hashable, Identifiable {
 
     var isHanxiaoquan: Bool { api == "builtin://hanxiaoquan" }
 
+    var isWangwang: Bool { api == "builtin://wangwang" }
+
+    var isHanju: Bool { api == "builtin://hanju" }
+
     /// 是否能按通用 CMS JSON 接口直接请求
     var isGenericPlayable: Bool {
         if isBuiltin { return false }
@@ -133,7 +137,11 @@ struct TVBoxSubscription: Codable, Identifiable, Hashable {
                                   TVBoxSite(key: "basbas", name: "Basbas 影视", type: nil,
                                             api: "builtin://basbas", ext: "", searchable: true),
                                   TVBoxSite(key: "hanxiaoquan", name: "酷我音乐", type: nil,
-                                            api: "builtin://hanxiaoquan", ext: "", searchable: true)],
+                                            api: "builtin://hanxiaoquan", ext: "", searchable: true),
+                                  TVBoxSite(key: "wangwang", name: "旺旺影视", type: nil,
+                                            api: "builtin://wangwang", ext: "", searchable: true),
+                                  TVBoxSite(key: "hanju", name: "韩剧影视", type: nil,
+                                            api: "builtin://hanju", ext: "", searchable: true)],
                           lives: [],
                           parses: [])
     }

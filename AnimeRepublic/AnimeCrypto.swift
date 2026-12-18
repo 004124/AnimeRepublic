@@ -230,6 +230,16 @@ enum AnimeCrypto {
         return String(data: out, encoding: .utf8) ?? String(decoding: out, as: UTF8.self)
     }
 
+    /// AES-CBC（PKCS7），密文前 16 字节作为 IV，其余为密文；用于韩剧影视 u1.php 播放地址解密
+    static func aesDecryptCBCBase64IVPrefix(_ base64Text: String, key: Data) -> String? {
+        let cleaned = base64Text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let data = Data(base64Encoded: cleaned, options: .ignoreUnknownCharacters), data.count > 16 else { return nil }
+        let iv = data.prefix(16)
+        let cipher = data.dropFirst(16)
+        guard let out = aesCBC(encrypt: false, data: Data(cipher), key: key, iv: Data(iv)) else { return nil }
+        return String(data: out, encoding: .utf8) ?? String(decoding: out, as: UTF8.self)
+    }
+
     /// AES-256-ECB（PKCS7），用于 Zoklan 的 vod_play_url 解密
     static func aesDecryptECBBase64(_ base64Text: String, key: String) -> String? {
         let cleaned = base64Text.trimmingCharacters(in: .whitespacesAndNewlines)
