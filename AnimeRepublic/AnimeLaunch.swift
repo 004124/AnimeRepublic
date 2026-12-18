@@ -50,14 +50,6 @@ struct AnimeSplashView: View {
                     Spacer()
 
                     ZStack {
-                        // 扩散光环
-                        Circle()
-                            .stroke(AnimeColor.blue.opacity(0.65), lineWidth: 2)
-                            .frame(width: 150, height: 150)
-                            .scaleEffect(logoIn ? 1.55 : 0.72)
-                            .opacity(logoIn ? 0 : 0.85)
-                            .animation(.easeOut(duration: 1.15).delay(0.08), value: logoIn)
-
                         // 图标
                         Image("AppLogo")
                             .resizable()
