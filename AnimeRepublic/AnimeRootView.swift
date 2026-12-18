@@ -33,6 +33,8 @@ enum AnimeTab: String, CaseIterable, Identifiable {
 struct AnimeRootView: View {
     @State private var tab: AnimeTab = .home
     @State private var keyboardShown = false
+    @State private var showMusicPlayer = false
+    @ObservedObject private var music = MusicPlayerViewModel.shared
     @AppStorage("anime.appearance") private var appearance = "system"
     @AppStorage("anime.lang") private var langRaw = "zh"
 
@@ -74,12 +76,30 @@ struct AnimeRootView: View {
                     .allowsHitTesting(tab == .settings)
             }
 
-            AnimeTabBar(selection: $tab)
-                .padding(.horizontal, 12)
-                .opacity(keyboardShown ? 0 : 1)
-                .ignoresSafeArea(.keyboard, edges: .bottom)
+            VStack(spacing: 6) {
+                if music.hasSession {
+                    MusicMiniPlayerView(vm: music) {
+                        showMusicPlayer = true
+                    }
+                    .padding(.horizontal, 12)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                AnimeTabBar(selection: $tab)
+                    .padding(.horizontal, 12)
+            }
+            .opacity(keyboardShown ? 0 : 1)
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+            .animation(.spring(response: 0.32, dampingFraction: 0.88), value: music.hasSession)
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .fullScreenCover(isPresented: $showMusicPlayer) {
+            Group {
+                if music.hasSession {
+                    MusicPlayerView(request: music.request, onClose: { showMusicPlayer = false })
+                        .environmentObject(library)
+                }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             withAnimation(.easeOut(duration: 0.18)) { keyboardShown = true }
         }

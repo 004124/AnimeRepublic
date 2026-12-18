@@ -31,8 +31,11 @@ enum MusicRepeatMode {
 }
 
 final class MusicPlayerViewModel: ObservableObject {
+    static let shared = MusicPlayerViewModel()
+
     let player = AVPlayer()
-    let request: MusicPlayRequest
+    @Published private(set) var request: MusicPlayRequest
+    @Published var hasSession = false
 
     @Published var isPlaying = false
     @Published var isLoading = true
@@ -58,13 +61,39 @@ final class MusicPlayerViewModel: ObservableObject {
     private var artwork: MPMediaItemArtwork?
     private var remoteTokens: [Any] = []
 
-    init(request: MusicPlayRequest) {
-        self.request = request
-        self.currentIndex = request.startIndex
+    private init() {
+        let emptySource = AnimeSource(id: "", name: "", play: "", quality: "", episodes: [], directURLs: [])
+        self.request = MusicPlayRequest(animeId: "", name: "", pic: "", source: emptySource, startIndex: 0)
+        self.currentIndex = 0
         prepareAudioSession()
         addTimeObserver()
         setupRemoteCommands()
+    }
+
+    func start(_ req: MusicPlayRequest) {
+        request = req
+        hasSession = true
+        currentIndex = req.startIndex
+        isPlaying = false
+        isLoading = true
+        errorText = nil
+        currentTime = 0
+        duration = 0
+        lyrics = []
+        currentLyricIndex = nil
+        stopped = false
+        didApplyResume = false
+        lastSaveAt = Date.distantPast
+        artwork = nil
+        player.pause()
+        player.replaceCurrentItem(with: nil)
         loadArtwork()
+        load(index: currentIndex)
+    }
+
+    func startIfNeeded(_ req: MusicPlayRequest) {
+        if hasSession && request.id == req.id { return }
+        start(req)
     }
 
     deinit {
@@ -176,8 +205,9 @@ final class MusicPlayerViewModel: ObservableObject {
     }
 
     func stop() {
-        if !stopped { saveProgress(completed: false) }
+        if !stopped && hasSession { saveProgress(completed: false) }
         stopped = true
+        hasSession = false
         loadToken += 1
         player.pause()
         player.replaceCurrentItem(with: nil)
@@ -445,7 +475,7 @@ struct MusicPlayerView: View {
 
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var library: AnimeLibrary
-    @StateObject private var vm: MusicPlayerViewModel
+    @ObservedObject private var vm = MusicPlayerViewModel.shared
     @State private var artwork: UIImage?
     @State private var showQueue = false
     @State private var showLyrics = false
@@ -454,7 +484,6 @@ struct MusicPlayerView: View {
     init(request: MusicPlayRequest, onClose: @escaping () -> Void) {
         self.request = request
         self.onClose = onClose
-        _vm = StateObject(wrappedValue: MusicPlayerViewModel(request: request))
     }
 
     var body: some View {
@@ -525,9 +554,8 @@ struct MusicPlayerView: View {
                                                   siteKey: request.siteKey.isEmpty ? nil : request.siteKey,
                                                   siteName: request.siteName.isEmpty ? nil : request.siteName))
             }
-            vm.start()
+            vm.startIfNeeded(request)
         }
-        .onDisappear { vm.stop() }
         .sheet(isPresented: $showQueue) {
             queueSheet
         }
@@ -562,7 +590,6 @@ struct MusicPlayerView: View {
     private var topBar: some View {
         HStack {
             Button {
-                vm.stop()
                 onClose()
                 dismiss()
             } label: {
@@ -599,6 +626,13 @@ struct MusicPlayerView: View {
                     vm.retry()
                 } label: {
                     Label("重新加载", systemImage: "arrow.clockwise")
+                }
+                Button(role: .destructive) {
+                    vm.stop()
+                    onClose()
+                    dismiss()
+                } label: {
+                    Label("停止播放", systemImage: "stop.fill")
                 }
             } label: {
                 Image(systemName: "ellipsis")
@@ -910,6 +944,103 @@ struct MusicPlayerView: View {
         guard seconds.isFinite, seconds >= 0 else { return "0:00" }
         let total = Int(seconds)
         return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+/// 底部 Dock 上方的迷你音乐播放器（音乐退出全屏后继续播放）
+struct MusicMiniPlayerView: View {
+    @ObservedObject var vm: MusicPlayerViewModel
+    var onTap: () -> Void
+
+    @State private var artwork: UIImage?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Button(action: onTap) {
+                    HStack(spacing: 10) {
+                        ZStack {
+                            if let artwork {
+                                Image(uiImage: artwork)
+                                    .resizable()
+                                    .scaledToFill()
+                            } else {
+                                LinearGradient(colors: [AnimeColor.purple, AnimeColor.blue],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                                    .overlay {
+                                        Image(systemName: "music.note")
+                                            .font(.system(size: 15, weight: .semibold))
+                                            .foregroundStyle(.white.opacity(0.8))
+                                    }
+                            }
+                        }
+                        .frame(width: 42, height: 42)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(vm.trackTitle)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Color.primary.opacity(0.92))
+                                .lineLimit(1)
+                            Text(vm.request.name)
+                                .font(.system(size: 11))
+                                .foregroundStyle(Color.primary.opacity(0.52))
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    vm.togglePlay()
+                } label: {
+                    Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(Color.primary.opacity(0.88))
+                        .frame(width: 36, height: 36)
+                        .background(Color.primary.opacity(0.07), in: Circle())
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    vm.next(auto: false)
+                } label: {
+                    Image(systemName: "forward.end.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color.primary.opacity(0.78))
+                        .frame(width: 34, height: 36)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+
+            GeometryReader { geo in
+                let ratio = vm.duration > 0 ? min(1, max(0, vm.currentTime / vm.duration)) : 0
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(0.08))
+                    Capsule().fill(AnimeColor.pink)
+                        .frame(width: max(0, geo.size.width * ratio))
+                }
+            }
+            .frame(height: 2)
+            .padding(.horizontal, 14)
+            .padding(.bottom, 5)
+        }
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.20), radius: 12, x: 0, y: 5)
+        .task(id: vm.request.pic) {
+            artwork = nil
+            if !vm.request.pic.isEmpty {
+                artwork = await AnimeImageLoader.shared.load(vm.request.pic, maxPixel: 160)
+            }
+        }
     }
 }
 
