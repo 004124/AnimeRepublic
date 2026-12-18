@@ -90,7 +90,7 @@ let zhEn: [String: String] = [
     "确定要把界面语言切换为 ئۇيغۇرچە 吗？切换后界面会重新加载。": "Switch the interface language to ئۇيغۇرچە? The app will reload.",
     "正在播放": "Now Playing", "倍速": "Speed", "比例": "Aspect", "适应": "Fit", "填充": "Fill",
     "锁定屏幕": "Lock", "已锁定，点击解锁": "Locked, tap to unlock", "投屏": "AirPlay", "全屏": "Fullscreen",
-    "播放历史": "History", "软件介绍": "About", "直播订阅": "Live subscriptions", "添加直播订阅": "Add live subscription", "直播源说明": "Live source info", "订阅": "Subscription",
+    "软件介绍": "About", "直播订阅": "Live subscriptions", "添加直播订阅": "Add live subscription", "直播源说明": "Live source info",
 ]
 
 let zhUg: [String: String] = [
