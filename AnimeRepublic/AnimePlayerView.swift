@@ -333,6 +333,10 @@ final class AnimePlayerViewModel: ObservableObject {
         if host.contains("xhscdn") || host.contains("xiaohongshu") {
             headerFields["Referer"] = "https://www.xiaohongshu.com/"
         }
+        if host.contains("kuwo") {
+            headerFields["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            headerFields["Referer"] = "https://www.kuwo.cn/"
+        }
         var options: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": headerFields]
         let ext = url.pathExtension.lowercased()
         // 伪装成图片扩展名的 MP4（image/png 等），或小红书 CDN 的无扩展名 MP4：强制按 video/mp4 解析
@@ -372,7 +376,12 @@ final class AnimePlayerViewModel: ObservableObject {
                                                                     flag: request.source.play,
                                                                     id: epId)
                 } else if request.source.directURLs.indices.contains(index) {
-                    urlString = request.source.directURLs[index]
+                    let raw = request.source.directURLs[index]
+                    if raw.hasPrefix("kuwo:") {
+                        urlString = try await BuiltinHanxiaoquan.playURL(songId: String(raw.dropFirst(5)))
+                    } else {
+                        urlString = raw
+                    }
                 } else {
                     urlString = try await AnimeAPI.resolvePlayURL(vid: vid, play: play, episode: episode, quality: quality)
                 }
