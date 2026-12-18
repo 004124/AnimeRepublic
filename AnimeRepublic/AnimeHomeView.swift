@@ -144,9 +144,9 @@ struct AnimeHomeView: View {
                                 store.select(sub: sub, site: site)
                             } label: {
                                 if store.isActive(sub: sub, site: site) {
-                                    Label("\(site.name) · \(site.kindLabel)", systemImage: "checkmark")
+                                    Label(site.name, systemImage: "checkmark")
                                 } else {
-                                    Text("\(site.name) · \(site.kindLabel)")
+                                    Text(site.name)
                                 }
                             }
                         }
@@ -608,7 +608,9 @@ struct AnimeSearchView: View {
                             .font(AnimeFont.s(size: 14, weight: .bold))
                             .foregroundStyle(Color.primary.opacity(0.88))
                             .lineLimit(1)
-                        AnimeTag(text: group.kind, color: group.kind == "JS" ? AnimeColor.orange : AnimeColor.blue)
+                        if group.kind != "BUILTIN" {
+                            AnimeTag(text: group.kind, color: group.kind == "JS" ? AnimeColor.orange : AnimeColor.blue)
+                        }
                         Spacer()
                         Text("\(group.items.count) 条")
                             .font(AnimeFont.s(size: 11.5))

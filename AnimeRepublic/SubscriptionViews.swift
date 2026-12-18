@@ -220,12 +220,14 @@ struct SubscriptionManagementView: View {
                         .font(AnimeFont.s(size: 13, weight: .semibold))
                         .foregroundStyle(Color.primary.opacity(0.9))
                         .lineLimit(1)
-                    Text(site.kindLabel)
-                        .font(AnimeFont.s(size: 9.5, weight: .bold))
-                        .foregroundStyle(kindColor(site.kindLabel))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(kindColor(site.kindLabel).opacity(0.12), in: Capsule())
+                    if !site.isBuiltin {
+                        Text(site.kindLabel)
+                            .font(AnimeFont.s(size: 9.5, weight: .bold))
+                            .foregroundStyle(kindColor(site.kindLabel))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(kindColor(site.kindLabel).opacity(0.12), in: Capsule())
+                    }
                 }
                 Text(site.api.isEmpty ? "本地聚合" : site.api)
                     .font(AnimeFont.s(size: 10.5))

@@ -112,7 +112,7 @@ enum BuiltinHanju {
             guard !href.isEmpty else { continue }
             let name = clean(first("<a[^>]*>(.*?)</a>", in: li))
             guard !name.isEmpty else { continue }
-            let remark = clean(first("<span[^>]*id=\"actor\"[^>]*>(.*?)</span>", in: li))
+            let remark = clean(first("id=\"actor\"[^>]*>(.*?)</", in: li))
             out.append(AnimeItem(id: href, name: name, pic: placeholderPic, remark: remark, year: "", area: "", cid: ""))
         }
         return out
@@ -139,7 +139,8 @@ enum BuiltinHanju {
         }
         let year = filters.year
         let sort = (filters.type == "newstime" || filters.type == "onclick") ? filters.type : ""
-        html = await fetch("\(homeURL)/list/\(cid)-\(year)-\(sort)-\(pg - 1).html")
+        let pageSuffix = pg <= 1 ? "" : "\(pg)"
+        html = await fetch("\(homeURL)/list/\(cid)-\(year)-\(sort)-\(pageSuffix).html")
         let items = parseList(html)
         return (items, items.isEmpty ? 0 : max(9999, pg * 30))
     }
@@ -167,19 +168,30 @@ enum BuiltinHanju {
     static func detail(id: String) async throws -> AnimeDetail {
         let url = id.hasPrefix("http") ? id : homeURL + (id.hasPrefix("/") ? id : "/" + id)
         let html = await fetch(url)
-        guard !html.isEmpty else { throw AnimeError.message("韩剧影视详情获取失败") }
-        let dls = all("<dl[^>]*>(.*?)</dl>", in: html)
-        var dds: [String] = []
-        for dl in dls {
+        guard !html.isEmpty else { throw AnimeError.message("韩小圈详情获取失败") }
+        let infoBlock = first("<div class=\"info\"[^>]*>(.*?)</div>", in: html)
+        let scopeInfo = infoBlock.isEmpty ? html : infoBlock
+        var name = ""
+        var actor = ""
+        var typeName = ""
+        var remark = ""
+        var year = ""
+        for dl in all("<dl[^>]*>(.*?)</dl>", in: scopeInfo) {
+            let dt = clean(first("<dt[^>]*>(.*?)</dt>", in: dl))
             let dd = clean(first("<dd[^>]*>(.*?)</dd>", in: dl))
-            dds.append(dd)
+            if dt.contains("片名") { name = dd }
+            else if dt.contains("主演") { actor = dd }
+            else if dt.contains("电视") { typeName = dd }
+            else if dt.contains("状态") || dt.contains("集数") { if remark.isEmpty { remark = dd } }
+            else if dt.contains("上映") { year = dd }
         }
-        let name = dds.count > 0 ? dds[0] : ""
-        let actor = dds.count > 1 ? dds[1] : ""
-        let typeName = dds.count > 2 ? dds[2] : ""
-        let remark = dds.count > 4 ? dds[4] : ""
-        let year = dds.count > 5 ? dds[5] : ""
-        let content = clean(first("class=\"juqing\"[^>]*>(.*?)</div>", in: html))
+        if name.isEmpty {
+            name = clean(first("<div class=\"name\">\\s*<dl>\\s*<dd[^>]*>(.*?)</dd>", in: html))
+        }
+        var pic = first("data-original=\"([^\"]+)\"", in: html)
+        if pic.isEmpty { pic = placeholderPic }
+        var content = clean(first("<div class=\"juqing\"[^>]*>\\s*<p>(.*?)</p>", in: html))
+        if content.isEmpty { content = clean(first("class=\"juqing\"[^>]*>(.*?)</div>", in: html)) }
 
         let playBlock = first("<div class=\"play\"[^>]*>(.*?)</div>", in: html)
         let scope = playBlock.isEmpty ? html : playBlock
@@ -210,7 +222,7 @@ enum BuiltinHanju {
         let parts: [AnimePart] = names.isEmpty ? [] : [
             AnimePart(play: "hanju", playZh: "恒轩", episodes: names, directURLs: urls)
         ]
-        return AnimeDetail(id: id, name: name, pic: placeholderPic, year: year, area: "",
+        return AnimeDetail(id: id, name: name, pic: absPic(pic), year: year, area: typeName,
                            remark: remark, actor: actor, director: "", content: content, parts: parts)
     }
 }
