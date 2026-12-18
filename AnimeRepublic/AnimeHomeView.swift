@@ -62,7 +62,7 @@ struct AnimeHomeView: View {
                 .coordinateSpace(name: "homeScroll")
                 .refreshable { await reload() }
                 .onPreferenceChange(HomeScrollOffsetKey.self) { offset in
-                    let compact = offset < -28
+                    let compact = offset < -6
                     if compact != dockState.compact {
                         DispatchQueue.main.async {
                             if compact != dockState.compact {

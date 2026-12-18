@@ -1,4 +1,5 @@
 import Foundation
+import Compression
 
 struct MusicLyricLine: Identifiable, Hashable {
     let id = UUID()
@@ -253,23 +254,110 @@ enum BuiltinHanxiaoquan {
         throw AnimeError.message("未获取到播放地址")
     }
 
-    /// 酷我歌词接口：data.lrclist[{lineLyric,time}]；无歌词返回空数组
+    private static let lyricLock = NSLock()
+    private static var lyricCache: [String: [MusicLyricLine]] = [:]
+
+    /// 酷我歌词：先走 songinfoandlrc；部分歌曲会返回 301「音乐查询失败」，
+    /// 此时回退到 mlyric.kuwo.cn（zlib + base64 + 7 字节 XOR 解密 LRC）。
     static func lyrics(songId: String) async -> [MusicLyricLine] {
         let rid = songId.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !rid.isEmpty else { return [] }
-        let url = "https://m.kuwo.cn/newh5/singles/songinfoandlrc?musicId=\(rid)&httpsStatus=1"
-        guard let root = try? await fetch(url,
-                                          referer: "https://www.kuwo.cn/",
-                                          ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1"),
-              let data = root["data"] as? [String: Any],
-              let rows = data["lrclist"] as? [[String: Any]] else { return [] }
-        var out: [MusicLyricLine] = []
-        for row in rows {
-            let text = str(row["lineLyric"]).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { continue }
-            let time = Double(str(row["time"])) ?? 0
-            out.append(MusicLyricLine(time: time, text: text))
+        lyricLock.lock()
+        if let cached = lyricCache[rid] {
+            lyricLock.unlock()
+            return cached
         }
-        return out.sorted { $0.time < $1.time }
+        lyricLock.unlock()
+
+        var result: [MusicLyricLine] = []
+        let url = "https://m.kuwo.cn/newh5/singles/songinfoandlrc?musicId=\(rid)&httpsStatus=1"
+        if let root = try? await fetch(url,
+                                       referer: "https://www.kuwo.cn/",
+                                       ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1"),
+           let data = root["data"] as? [String: Any],
+           let rows = data["lrclist"] as? [[String: Any]] {
+            for row in rows {
+                let text = str(row["lineLyric"]).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { continue }
+                let time = Double(str(row["time"])) ?? 0
+                result.append(MusicLyricLine(time: time, text: text))
+            }
+        }
+        if result.isEmpty {
+            result = await lyricsFallback(rid: rid)
+        }
+        result.sort { $0.time < $1.time }
+        if !result.isEmpty {
+            lyricLock.lock()
+            lyricCache[rid] = result
+            lyricLock.unlock()
+        }
+        return result
+    }
+
+    private static func lyricsFallback(rid: String) async -> [MusicLyricLine] {
+        let urlString = "http://mlyric.kuwo.cn/mobi.s?f=web&type=lyric&lrcx=1&rid=\(rid)&encode=utf8"
+        guard let url = URL(string: urlString) else { return [] }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148", forHTTPHeaderField: "User-Agent")
+        guard let (raw, _) = try? await session.data(for: request) else { return [] }
+        let bytes = [UInt8](raw)
+        guard bytes.count > 16 else { return [] }
+        // 响应头 TP=content\r\nlrcx=1\r\n\r\n 之后是 zlib 压缩数据
+        var bodyStart = 0
+        let marker: [UInt8] = [13, 10, 13, 10]
+        if bytes.count >= 4 {
+            for i in 0..<(bytes.count - 3) {
+                if bytes[i] == marker[0] && bytes[i+1] == marker[1] && bytes[i+2] == marker[2] && bytes[i+3] == marker[3] {
+                    bodyStart = i + 4
+                    break
+                }
+            }
+        }
+        guard bodyStart > 0 else { return [] }
+        let compressed = Data(bytes[bodyStart...])
+        guard let inflated = inflateZlib(compressed),
+              let b64 = String(data: inflated, encoding: .utf8),
+              let decoded = Data(base64Encoded: b64, options: .ignoreUnknownCharacters) else { return [] }
+        let key = Array("yeelion".utf8)
+        var outBytes = [UInt8](decoded)
+        if !key.isEmpty {
+            for i in 0..<outBytes.count {
+                outBytes[i] ^= key[i % key.count]
+            }
+        }
+        let lrc = String(decoding: outBytes, as: UTF8.self)
+        var lines: [MusicLyricLine] = []
+        for rawLine in lrc.components(separatedBy: .newlines) {
+            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard line.hasPrefix("["), let close = line.firstIndex(of: "]") else { continue }
+            let tag = String(line[line.index(after: line.startIndex)..<close])
+            let comps = tag.split(separator: ":")
+            guard comps.count == 2, let minutes = Int(comps[0]), let seconds = Double(comps[1]) else { continue }
+            var text = String(line[line.index(after: close)...])
+            while let l = text.firstIndex(of: "<"), let r = text[l...].firstIndex(of: ">") {
+                text.removeSubrange(l...r)
+            }
+            text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            lines.append(MusicLyricLine(time: Double(minutes) * 60 + seconds, text: text))
+        }
+        return lines
+    }
+
+    private static func inflateZlib(_ data: Data) -> Data? {
+        guard !data.isEmpty else { return nil }
+        let capacity = max(data.count * 8, 64 * 1024)
+        var out = Data(count: capacity)
+        let written = out.withUnsafeMutableBytes { dst -> Int in
+            data.withUnsafeBytes { src -> Int in
+                guard let dstPtr = dst.bindMemory(to: UInt8.self).baseAddress,
+                      let srcPtr = src.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+                return compression_decode_buffer(dstPtr, capacity, srcPtr, data.count, nil, COMPRESSION_ZLIB)
+            }
+        }
+        guard written > 0 else { return nil }
+        return out.prefix(written)
     }
 }
