@@ -5,8 +5,8 @@ import Security
 enum BuiltinKoznak {
     static let n39 = "http://epg.koznak.tv:36220/nn_cms/nn_cms_view/xjcbc/n39_a.php"
     static let n51 = "http://aaa.koznak.tv:88/nn_cms/nn_cms_view/xjcbc/n51_a.php"
-    static let uid = "1c3489d06f0db17bc989814eff98f0c5"
-    static let webToken = "ac25ca08f18dec153500c6eed4e13cbc"
+    static let uid = "oc_51101440185183655281711547273"
+    static let webToken = "6618475488fb88f9d588dc0b4cf3bccf"
     static let deviceID = "d50ec3136669935f"
     static let ua = "okhttp/4.9.3"
 
