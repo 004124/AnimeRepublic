@@ -25,6 +25,18 @@ enum BuiltinBaxlan {
         return 0
     }
 
+    /// 评分统一格式化为 1 位小数，避免 JSON 浮点数显示成 9.1999999 / 9.30000000
+    private static func scoreText(_ any: Any?) -> String {
+        var value: Double?
+        if let n = any as? NSNumber { value = n.doubleValue }
+        else if let s = any as? String { value = Double(s.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        guard let v = value, v > 0, v.isFinite else { return "" }
+        let rounded = (v * 10).rounded() / 10
+        return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), rounded)
+    }
+
+    static let fallbackIntro = "该影片由第三方公开网站收集并展示，本软件不存储，不参与，不传播工作，影片仅供在本地观看和鉴赏使用 安装软件24小时内删除 若有违规自行承担一切后果 若有侵权请联系GreasyTV删除相关影片 特此声明！"
+
     private static let typeNames: [String: String] = [
         "MOVIE": "电影", "TV": "剧集", "COMIC": "动漫", "VARIETY": "综艺", "MV": "MV"
     ]
@@ -150,9 +162,10 @@ enum BuiltinBaxlan {
         ]
         let typeLabel = str(d["type_str"]).isEmpty ? (typeNames[str(d["type"])] ?? "") : str(d["type_str"])
         let regionLabel = str(d["region_str"]).isEmpty ? (regionNames[str(d["region"])] ?? "") : str(d["region_str"])
-        let score = str(d["score"])
-        let tur = [typeLabel, regionLabel, score.isEmpty || score == "0" ? "" : "⭐\(score)"]
+        let score = scoreText(d["score"])
+        let tur = [typeLabel, regionLabel, score.isEmpty ? "" : "⭐\(score)"]
             .filter { !$0.isEmpty }.joined(separator: " · ")
+        let intro = str(d["intro"]).trimmingCharacters(in: .whitespacesAndNewlines)
         return AnimeDetail(id: id,
                            name: str(d["title"]),
                            pic: str(d["thumb"]),
@@ -161,7 +174,7 @@ enum BuiltinBaxlan {
                            remark: tur,
                            actor: str(d["actor_list"]),
                            director: "",
-                           content: str(d["intro"]),
+                           content: intro.isEmpty ? fallbackIntro : intro,
                            parts: parts)
     }
 }

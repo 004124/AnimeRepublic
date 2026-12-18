@@ -26,6 +26,7 @@ struct AnimeDetailView: View {
     @State private var chromeToken = UUID().uuidString
 
     private let epColumns = [GridItem(.adaptive(minimum: 78), spacing: 8)]
+    private let fallbackSynopsis = "该影片由第三方公开网站收集并展示，本软件不存储，不参与，不传播工作，影片仅供在本地观看和鉴赏使用 安装软件24小时内删除 若有违规自行承担一切后果 若有侵权请联系GreasyTV删除相关影片 特此声明！"
 
     private var isFav: Bool { library.isFavorite(item.id) }
     private var history: WatchRecord? { library.record(for: item.id) }
@@ -327,7 +328,8 @@ struct AnimeDetailView: View {
     }
 
     private func shareText(_ d: AnimeDetail) -> String {
-        let desc = d.content.trimmingCharacters(in: .whitespacesAndNewlines)
+        let raw = d.content.trimmingCharacters(in: .whitespacesAndNewlines)
+        let desc = raw.isEmpty ? fallbackSynopsis : raw
         let short = desc.count > 80 ? String(desc.prefix(80)) + "…" : desc
         return "\(d.name)\n\(short)\n来自 Greasy TV"
     }
@@ -372,13 +374,15 @@ struct AnimeDetailView: View {
 
             Divider().overlay(Color.primary.opacity(0.08))
 
+            let trimmedContent = d.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            let displayContent = trimmedContent.isEmpty ? fallbackSynopsis : trimmedContent
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Label(L("剧情简介"), systemImage: "text.alignleft")
                         .font(AnimeFont.s(size: 12.5, weight: .semibold))
                         .foregroundStyle(AnimeColor.blue)
                     Spacer()
-                    if d.content.count > 90 {
+                    if displayContent.count > 90 {
                         Button(expanded ? "收起" : "展开") {
                             withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
                         }
@@ -387,7 +391,7 @@ struct AnimeDetailView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                Text(d.content.isEmpty ? "暂无简介" : d.content)
+                Text(displayContent)
                     .font(AnimeFont.s(size: 12.5))
                     .foregroundStyle(Color.primary.opacity(0.68))
                     .lineSpacing(4)
