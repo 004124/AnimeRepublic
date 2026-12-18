@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreImage
 
 struct AnimeDetailView: View {
     let item: AnimeItem
@@ -7,6 +8,7 @@ struct AnimeDetailView: View {
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
     @EnvironmentObject private var store: SubscriptionStore
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var detail: AnimeDetail?
     @State private var sources: [AnimeSource] = []
@@ -20,6 +22,7 @@ struct AnimeDetailView: View {
     @State private var didAutoResume = false
     @State private var episodeReversed = false
     @State private var coverImage: UIImage?
+    @State private var posterAverage: UIColor?
     @State private var chromeToken = UUID().uuidString
 
     private let epColumns = [GridItem(.adaptive(minimum: 78), spacing: 8)]
@@ -44,62 +47,92 @@ struct AnimeDetailView: View {
         sources.indices.contains(sourceIndex) ? sources[sourceIndex] : nil
     }
 
+    private var baseColor: Color {
+        let bg: UIColor = colorScheme == .dark
+            ? UIColor(red: 0.025, green: 0.045, blue: 0.085, alpha: 1)
+            : UIColor(red: 0.96, green: 0.97, blue: 0.99, alpha: 1)
+        guard let avg = posterAverage else { return Color(uiColor: bg) }
+        return Color(uiColor: blend(avg, with: bg, ratio: colorScheme == .dark ? 0.68 : 0.80))
+    }
+
+    private func blend(_ a: UIColor, with b: UIColor, ratio: CGFloat) -> UIColor {
+        var ar: CGFloat = 0, ag: CGFloat = 0, ab: CGFloat = 0, aa: CGFloat = 0
+        var br: CGFloat = 0, bg: CGFloat = 0, bb: CGFloat = 0, ba: CGFloat = 0
+        a.getRed(&ar, green: &ag, blue: &ab, alpha: &aa)
+        b.getRed(&br, green: &bg, blue: &bb, alpha: &ba)
+        let t = max(0, min(1, ratio))
+        return UIColor(red: ar * (1 - t) + br * t,
+                       green: ag * (1 - t) + bg * t,
+                       blue: ab * (1 - t) + bb * t,
+                       alpha: 1)
+    }
+
+    private func averageUIColor(_ image: UIImage) -> UIColor? {
+        guard let ci = CIImage(image: image) else { return nil }
+        let extent = ci.extent
+        guard let filter = CIFilter(name: "CIAreaAverage", parameters: [
+            kCIInputImageKey: ci,
+            kCIInputExtentKey: CIVector(cgRect: extent)
+        ]), let output = filter.outputImage else { return nil }
+        let context = CIContext()
+        guard let cg = context.createCGImage(output, from: CGRect(x: 0, y: 0, width: 1, height: 1)),
+              let data = cg.dataProvider?.data,
+              let ptr = CFDataGetBytePtr(data) else { return nil }
+        // CIAreaAverage 输出通常为 RGBA8 / BGRA8，取中间值做兜底
+        let r = CGFloat(ptr[0]) / 255.0, g = CGFloat(ptr[1]) / 255.0, b = CGFloat(ptr[2]) / 255.0
+        return UIColor(red: r, green: g, blue: b, alpha: 1)
+    }
+
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                detailBackground
+                baseColor.ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 14) {
-                        if loading && detail == nil {
-                            VStack(spacing: 12) {
-                                ProgressView()
-                                Text(L("正在加载详情…"))
-                                    .font(AnimeFont.s(size: 12))
-                                    .foregroundStyle(Color.primary.opacity(0.45))
-                            }
-                            .padding(.top, 90)
-                            .padding(.horizontal, 16)
-                        } else if let errorText, detail == nil {
-                            VStack(spacing: 12) {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .font(AnimeFont.s(size: 30))
-                                    .foregroundStyle(AnimeColor.orange)
-                                Text(errorText)
-                                    .font(AnimeFont.s(size: 13))
-                                    .foregroundStyle(Color.primary.opacity(0.6))
-                                    .multilineTextAlignment(.center)
-                                AnimeMainButton(title: "重试", icon: "arrow.clockwise") {
-                                    Task { await load() }
+                    ZStack(alignment: .top) {
+                        heroBackdrop(height: max(620, geo.size.height))
+                        VStack(spacing: 14) {
+                            if loading && detail == nil {
+                                VStack(spacing: 12) {
+                                    ProgressView()
+                                    Text(L("正在加载详情…"))
+                                        .font(AnimeFont.s(size: 12))
+                                        .foregroundStyle(Color.primary.opacity(0.45))
                                 }
-                                .frame(width: 130)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 150)
+                            } else if let errorText, detail == nil {
+                                VStack(spacing: 12) {
+                                    Image(systemName: "exclamationmark.triangle.fill")
+                                        .font(AnimeFont.s(size: 30))
+                                        .foregroundStyle(AnimeColor.orange)
+                                    Text(errorText)
+                                        .font(AnimeFont.s(size: 13))
+                                        .foregroundStyle(Color.primary.opacity(0.6))
+                                        .multilineTextAlignment(.center)
+                                    AnimeMainButton(title: "重试", icon: "arrow.clockwise") {
+                                        Task { await load() }
+                                    }
+                                    .frame(width: 130)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 150)
+                            } else if let detail {
+                                // 上半部分留给清晰海报主画面
+                                Spacer().frame(height: max(300, geo.size.height * 0.46))
+                                heroInfo(detail)
+                                detailsCard(detail)
+                                sourceSection
+                                episodeSection
                             }
-                            .padding(.top, 80)
-                            .padding(.horizontal, 16)
-                        } else if let detail {
-                            heroCover(detail, height: max(360, geo.size.height * 0.52))
-                            detailsCard(detail)
-                                .padding(.horizontal, 16)
-                            sourceSection
-                                .padding(.horizontal, 16)
-                            episodeSection
-                                .padding(.horizontal, 16)
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 50)
                     }
-                    .padding(.top, 0)
-                    .padding(.bottom, 50)
                 }
             }
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(detail?.name ?? item.name)
-                    .font(AnimeFont.s(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.primary)
-                    .lineLimit(1)
-            }
-        }
         .fullScreenCover(item: $playRequest) { req in
             AnimePlayerView(request: req, onClose: { playRequest = nil })
                 .environmentObject(library)
@@ -113,102 +146,121 @@ struct AnimeDetailView: View {
         }
         .task(id: detail?.pic ?? item.pic) {
             let url = detail?.pic ?? item.pic
-            if url.isEmpty { coverImage = nil; return }
-            coverImage = await AnimeImageLoader.shared.load(url, maxPixel: 900)
+            if url.isEmpty { coverImage = nil; posterAverage = nil; return }
+            let img = await AnimeImageLoader.shared.load(url, maxPixel: 900)
+            coverImage = img
+            if let img { posterAverage = averageUIColor(img) } else { posterAverage = nil }
         }
         .onAppear { AppChromeState.shared.hideDock(chromeToken) }
         .onDisappear { AppChromeState.shared.showDock(chromeToken) }
     }
 
-    // MARK: 海报模糊背景
+    // MARK: 全屏头部背景（上半清晰海报 → 下半模糊延伸 → 海报取色底色）
 
-    @ViewBuilder
-    private var detailBackground: some View {
-        let poster = detail?.pic ?? item.pic
-        if !poster.isEmpty {
-            BlurredPosterBackground(urlString: poster)
-        } else {
-            AnimeBackground()
-        }
-    }
+    private func heroBackdrop(height: CGFloat) -> some View {
+        let width = UIScreen.main.bounds.width
+        let posterHeight = height * 0.56
+        return ZStack(alignment: .top) {
+            baseColor
 
-    // MARK: 头部（半屏海报 + 模糊背景延伸 + 年份/地区/备注 + 播放/收藏/分享）
+            if let coverImage {
+                // 海报模糊延伸：铺在主体下方，向下渐渐融进取色底色
+                Image(uiImage: coverImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: width, height: height)
+                    .clipped()
+                    .blur(radius: 42)
+                    .opacity(0.62)
+                    .mask(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0.0),
+                                .init(color: .clear, location: 0.40),
+                                .init(color: .black, location: 0.62),
+                                .init(color: .black.opacity(0.75), location: 0.86),
+                                .init(color: .clear, location: 1.0)
+                            ],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                    )
 
-    private func heroCover(_ d: AnimeDetail, height: CGFloat) -> some View {
-        ZStack(alignment: .bottom) {
-            // 封面图：顶部到屏幕中间，半屏显示
-            Group {
-                if let coverImage {
-                    Image(uiImage: coverImage)
-                        .resizable()
-                        .scaledToFill()
-                } else {
-                    Rectangle().fill(Color.primary.opacity(0.10))
-                }
+                // 顶部清晰海报主体：占据上半屏，底部渐隐
+                Image(uiImage: coverImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: width, height: posterHeight)
+                    .clipped()
+                    .mask(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .black, location: 0.0),
+                                .init(color: .black, location: 0.68),
+                                .init(color: .clear, location: 1.0)
+                            ],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                    )
             }
-            .frame(width: UIScreen.main.bounds.width, height: height)
-            .clipped()
 
-            // 底部渐变压暗，保证白色文字在深色/浅色模式都清晰
+            // 从清晰海报向底部取色底色过渡
             LinearGradient(
                 stops: [
-                    .init(color: Color.black.opacity(0.18), location: 0.0),
-                    .init(color: Color.clear, location: 0.28),
-                    .init(color: Color.black.opacity(0.42), location: 0.58),
-                    .init(color: Color.black.opacity(0.82), location: 0.84),
-                    .init(color: Color.black.opacity(0.96), location: 1.0)
+                    .init(color: .clear, location: 0.30),
+                    .init(color: baseColor.opacity(0.35), location: 0.44),
+                    .init(color: baseColor.opacity(0.88), location: 0.58),
+                    .init(color: baseColor, location: 0.68),
+                    .init(color: baseColor, location: 1.0)
                 ],
                 startPoint: .top, endPoint: .bottom
             )
-            .frame(width: UIScreen.main.bounds.width, height: height)
+            .frame(width: width, height: height)
             .allowsHitTesting(false)
+        }
+        .frame(width: width, height: height)
+        .clipped()
+    }
 
-            VStack(spacing: 10) {
-                Spacer(minLength: 0)
+    // MARK: 头部文字/按钮区（位于海报下半部分，透明无卡片）
 
-                // 标题
-                Text(d.name)
-                    .font(AnimeFont.s(size: 25, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.78)
-                    .shadow(color: Color.black.opacity(0.45), radius: 8, x: 0, y: 3)
-                    .padding(.horizontal, 4)
+    private func heroInfo(_ d: AnimeDetail) -> some View {
+        VStack(spacing: 11) {
+            Text(d.name)
+                .font(AnimeFont.s(size: 25, weight: .heavy))
+                .foregroundStyle(Color.primary)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .minimumScaleFactor(0.78)
+                .padding(.horizontal, 4)
 
-                // 播放按钮上方信息：年份 · 地区 · 时长/评分（remark）
-                let meta = [d.year, d.area, d.remark].filter { !$0.isEmpty }
-                if !meta.isEmpty {
-                    HStack(spacing: 7) {
-                        ForEach(Array(meta.enumerated()), id: \.offset) { _, text in
-                            Text(text)
-                                .font(AnimeFont.s(size: 11.5, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.92))
-                                .lineLimit(1)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 4)
-                                .background(Color.white.opacity(0.16), in: Capsule())
-                                .overlay {
-                                    Capsule().strokeBorder(Color.white.opacity(0.20), lineWidth: 0.7)
-                                }
-                        }
+            let meta = [d.year, d.area, d.remark].filter { !$0.isEmpty }
+            if !meta.isEmpty {
+                HStack(spacing: 7) {
+                    ForEach(Array(meta.enumerated()), id: \.offset) { _, text in
+                        Text(text)
+                            .font(AnimeFont.s(size: 11.5, weight: .semibold))
+                            .foregroundStyle(Color.primary.opacity(0.80))
+                            .lineLimit(1)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Color.primary.opacity(0.08), in: Capsule())
+                            .overlay {
+                                Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.7)
+                            }
                     }
                 }
-
-                actionRow(d)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
+
+            actionRow(d)
         }
-        .frame(width: UIScreen.main.bounds.width, height: height)
-        .clipped()
+        .frame(maxWidth: .infinity)
     }
 
     private func actionButtonBackground(_ color: Color, active: Bool = false) -> some View {
         Circle()
-            .fill(active ? color.opacity(0.85) : Color.black.opacity(0.38))
+            .fill(active ? color.opacity(0.88) : Color.primary.opacity(0.09))
             .overlay {
-                Circle().strokeBorder(Color.white.opacity(active ? 0.35 : 0.28), lineWidth: 1)
+                Circle().strokeBorder(Color.primary.opacity(active ? 0.22 : 0.14), lineWidth: 1)
             }
     }
 
@@ -222,7 +274,7 @@ struct AnimeDetailView: View {
             } label: {
                 Image(systemName: isFav ? "heart.fill" : "heart")
                     .font(AnimeFont.s(size: 18, weight: .semibold))
-                    .foregroundStyle(isFav ? .white : .white.opacity(0.95))
+                    .foregroundStyle(isFav ? .white : Color.primary.opacity(0.85))
                     .frame(width: 48, height: 48)
                     .background(actionButtonBackground(AnimeColor.pink, active: isFav))
             }
@@ -261,9 +313,9 @@ struct AnimeDetailView: View {
             ShareLink(item: shareText(d)) {
                 Image(systemName: "square.and.arrow.up")
                     .font(AnimeFont.s(size: 17, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.95))
+                    .foregroundStyle(Color.primary.opacity(0.85))
                     .frame(width: 48, height: 48)
-                    .background(actionButtonBackground(.white))
+                    .background(actionButtonBackground(Color.primary))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("分享")
@@ -340,7 +392,7 @@ struct AnimeDetailView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .animeGlassCard(padding: 14, corner: 20)
+        .padding(.vertical, 4)
     }
 
     // MARK: 播放线路
@@ -456,7 +508,7 @@ struct AnimeDetailView: View {
                     .foregroundStyle(Color.primary.opacity(0.4))
             }
         }
-        .animeGlassCard(padding: 12, corner: 18)
+        .padding(.vertical, 4)
     }
 
     private func episodeButton(_ ep: String, index: Int, source: AnimeSource) -> some View {
