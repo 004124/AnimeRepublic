@@ -203,7 +203,8 @@ struct AnimeHistoryList: View {
     }
 
     private func itemFor(_ rec: WatchRecord) -> AnimeItem {
-        AnimeItem(id: rec.animeId, name: rec.name, pic: rec.pic, remark: "", year: "", area: "")
+        AnimeItem(id: rec.animeId, name: rec.name, pic: rec.pic, remark: "", year: "", area: "",
+                  siteSubID: rec.siteSubID ?? "", siteKey: rec.siteKey ?? "", siteName: rec.siteName ?? "")
     }
 
     private func historyRow(_ rec: WatchRecord) -> some View {

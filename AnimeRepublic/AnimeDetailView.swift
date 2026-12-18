@@ -27,6 +27,16 @@ struct AnimeDetailView: View {
     private var itemSite: TVBoxSite? {
         store.site(subID: item.siteSubID, key: item.siteKey)
     }
+
+    private var itemSiteContext: (subID: String, key: String, name: String) {
+        if !item.siteKey.isEmpty {
+            return (item.siteSubID, item.siteKey, item.siteName)
+        }
+        if let ctx = store.activeSiteContext {
+            return ctx
+        }
+        return ("", "", "")
+    }
     private var currentSource: AnimeSource? {
         sources.indices.contains(sourceIndex) ? sources[sourceIndex] : nil
     }
@@ -413,12 +423,16 @@ struct AnimeDetailView: View {
         // 播放前先切横屏，避免全屏播放页出现时还竖屏几秒
         AnimeAppDelegate.orientationLock = .landscapeRight
         AnimeOrientation.force(.landscapeRight)
+        let ctx = itemSiteContext
         playRequest = PlayRequest(animeId: item.id,
                                   animeName: d.name,
                                   pic: d.pic,
                                   source: source,
                                   startIndex: max(0, min(episode, max(0, source.episodes.count - 1))),
-                                  resumePosition: resume)
+                                  resumePosition: resume,
+                                  siteSubID: ctx.subID,
+                                  siteKey: ctx.key,
+                                  siteName: ctx.name)
     }
 
     private func episodeName(_ index: Int) -> String {

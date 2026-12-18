@@ -12,6 +12,9 @@ struct PlayRequest: Identifiable, Hashable {
     let source: AnimeSource
     let startIndex: Int
     let resumePosition: Double
+    var siteSubID: String = ""
+    var siteKey: String = ""
+    var siteName: String = ""
     var saveHistory: Bool = true
     var isLive: Bool = false
     var liveChannels: [LiveChannelRef] = []
@@ -669,7 +672,10 @@ struct AnimePlayerView: View {
                                                       episode: index,
                                                       position: completed ? max(duration, position) : position,
                                                       duration: duration,
-                                                      updatedAt: Date().timeIntervalSince1970))
+                                                      updatedAt: Date().timeIntervalSince1970,
+                                                      siteSubID: request.siteSubID.isEmpty ? nil : request.siteSubID,
+                                                      siteKey: request.siteKey.isEmpty ? nil : request.siteKey,
+                                                      siteName: request.siteName.isEmpty ? nil : request.siteName))
                 }
             }
             vm.start()

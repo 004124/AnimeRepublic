@@ -33,6 +33,10 @@ struct WatchRecord: Codable, Hashable, Identifiable {
     var position: Double
     var duration: Double
     var updatedAt: Double
+    /// 播放时所在订阅/站点，历史记录点击详情时按该源加载，而不是当前首页源
+    var siteSubID: String? = nil
+    var siteKey: String? = nil
+    var siteName: String? = nil
 
     var progress: Double {
         guard duration > 0 else { return 0 }

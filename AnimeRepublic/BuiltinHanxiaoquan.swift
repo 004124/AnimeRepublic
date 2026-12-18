@@ -1,6 +1,12 @@
 import Foundation
 
-/// 第五个内置源：韩小圈（酷我音乐歌手歌曲，由 韩小圈.js 原生移植）
+struct MusicLyricLine: Identifiable, Hashable {
+    let id = UUID()
+    let time: Double
+    let text: String
+}
+
+/// 第五个内置源：酷我音乐（由 韩小圈.js 原生移植）
 enum BuiltinHanxiaoquan {
     private static let apiBase = "http://wapi.kuwo.cn"
     private static let searchBase = "https://search.kuwo.cn"
@@ -199,5 +205,25 @@ enum BuiltinHanxiaoquan {
             }
         }
         throw AnimeError.message("未获取到播放地址")
+    }
+
+    /// 酷我歌词接口：data.lrclist[{lineLyric,time}]；无歌词返回空数组
+    static func lyrics(songId: String) async -> [MusicLyricLine] {
+        let rid = songId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rid.isEmpty else { return [] }
+        let url = "https://m.kuwo.cn/newh5/singles/songinfoandlrc?musicId=\(rid)&httpsStatus=1"
+        guard let root = try? await fetch(url,
+                                          referer: "https://www.kuwo.cn/",
+                                          ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1"),
+              let data = root["data"] as? [String: Any],
+              let rows = data["lrclist"] as? [[String: Any]] else { return [] }
+        var out: [MusicLyricLine] = []
+        for row in rows {
+            let text = str(row["lineLyric"]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            let time = Double(str(row["time"])) ?? 0
+            out.append(MusicLyricLine(time: time, text: text))
+        }
+        return out.sorted { $0.time < $1.time }
     }
 }

@@ -216,6 +216,20 @@ final class SubscriptionStore: ObservableObject {
         return sub.sites.first(where: { $0.key == parts[1] }) ?? sub.sites.first ?? subscriptions.first?.sites.first
     }
 
+    /// 当前首页源对应的订阅 / 站点上下文（保存历史与收藏时记录来源）
+    var activeSiteContext: (subID: String, key: String, name: String)? {
+        let parts = activeSiteKey.split(separator: "|", maxSplits: 1).map(String.init)
+        guard parts.count == 2,
+              let sub = subscriptions.first(where: { $0.id == parts[0] }),
+              let site = sub.sites.first(where: { $0.key == parts[1] }) else {
+            if let sub = subscriptions.first, let site = sub.sites.first {
+                return (sub.id, site.key, site.name)
+            }
+            return nil
+        }
+        return (sub.id, site.key, site.name)
+    }
+
     /// 按订阅 id + 站点 key 查找具体源（聚合搜索结果跳转详情时使用）
     func site(subID: String, key: String) -> TVBoxSite? {
         guard !subID.isEmpty, !key.isEmpty else { return nil }

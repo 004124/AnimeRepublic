@@ -38,7 +38,10 @@ final class MusicPlayerViewModel: ObservableObject {
     @Published var duration: Double = 0
     @Published var shuffle = false
     @Published var repeatMode: MusicRepeatMode = .all
+    @Published var lyrics: [MusicLyricLine] = []
+    @Published var currentLyricIndex: Int?
 
+    private var lyricLoadToken = 0
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
     private var statusObserver: NSKeyValueObservation?
@@ -93,6 +96,13 @@ final class MusicPlayerViewModel: ObservableObject {
         return request.source.name
     }
 
+    var currentLyricText: String {
+        if let idx = currentLyricIndex, lyrics.indices.contains(idx) {
+            return lyrics[idx].text
+        }
+        return lyrics.first?.text ?? ""
+    }
+
     private func prepareAudioSession() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         try? AVAudioSession.sharedInstance().setActive(true)
@@ -108,6 +118,7 @@ final class MusicPlayerViewModel: ObservableObject {
                 let total = CMTimeGetSeconds(d)
                 if total.isFinite && total > 0 { self.duration = total }
             }
+            self.updateLyricIndex(for: self.currentTime)
             self.updateNowPlayingInfo()
         }
     }
@@ -173,6 +184,21 @@ final class MusicPlayerViewModel: ObservableObject {
         player.replaceCurrentItem(with: nil)
 
         let raw = request.source.directURLs.indices.contains(index) ? request.source.directURLs[index] : ""
+        lyrics = []
+        currentLyricIndex = nil
+        lyricLoadToken += 1
+        let myLyricToken = lyricLoadToken
+        if raw.hasPrefix("kuwo:") {
+            let songId = String(raw.dropFirst(5))
+            Task {
+                let loaded = await BuiltinHanxiaoquan.lyrics(songId: songId)
+                await MainActor.run {
+                    guard myLyricToken == self.lyricLoadToken else { return }
+                    self.lyrics = loaded
+                    self.updateLyricIndex(for: self.currentTime)
+                }
+            }
+        }
         Task {
             do {
                 let urlString: String
@@ -258,11 +284,32 @@ final class MusicPlayerViewModel: ObservableObject {
 
     func seek(to value: Double) {
         let clamped = min(max(value, 0), max(duration, 0))
+        currentTime = clamped
+        updateLyricIndex(for: clamped)
         player.seek(to: CMTime(seconds: clamped, preferredTimescale: 600)) { _ in
             DispatchQueue.main.async {
                 self.currentTime = clamped
+                self.updateLyricIndex(for: clamped)
                 self.updateNowPlayingInfo()
             }
+        }
+    }
+
+    private func updateLyricIndex(for time: Double) {
+        guard !lyrics.isEmpty else {
+            if currentLyricIndex != nil { currentLyricIndex = nil }
+            return
+        }
+        var idx: Int?
+        for (i, line) in lyrics.enumerated() {
+            if line.time <= time + 0.12 {
+                idx = i
+            } else {
+                break
+            }
+        }
+        if idx != currentLyricIndex {
+            currentLyricIndex = idx
         }
     }
 
@@ -372,6 +419,7 @@ struct MusicPlayerView: View {
     @StateObject private var vm: MusicPlayerViewModel
     @State private var artwork: UIImage?
     @State private var showQueue = false
+    @State private var showLyrics = false
     @State private var scrubValue: Double?
 
     init(request: MusicPlayRequest, onClose: @escaping () -> Void) {
@@ -385,12 +433,33 @@ struct MusicPlayerView: View {
             background
             VStack(spacing: 0) {
                 topBar
-                Spacer(minLength: 8)
-                artworkView
-                    .padding(.horizontal, 30)
-                Spacer(minLength: 14)
-                trackInfo
-                    .padding(.horizontal, 28)
+                if showLyrics {
+                    lyricsPanel
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 4)
+                } else {
+                    Spacer(minLength: 8)
+                    artworkView
+                        .padding(.horizontal, 30)
+                        .onTapGesture {
+                            withAnimation(.easeInOut(duration: 0.25)) { showLyrics = true }
+                        }
+                    Spacer(minLength: 12)
+                    trackInfo
+                        .padding(.horizontal, 28)
+                    if !vm.currentLyricText.isEmpty {
+                        Text(vm.currentLyricText)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.72))
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                            .padding(.horizontal, 32)
+                            .padding(.top, 10)
+                            .animation(.easeInOut(duration: 0.22), value: vm.currentLyricText)
+                    }
+                }
                 progressSection
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 28)
@@ -631,18 +700,82 @@ struct MusicPlayerView: View {
         .padding(.top, 4)
     }
 
+    @ViewBuilder
+    private var lyricsPanel: some View {
+        if vm.lyrics.isEmpty {
+            VStack(spacing: 12) {
+                Image(systemName: "quote.bubble")
+                    .font(.system(size: 34, weight: .light))
+                    .foregroundStyle(.white.opacity(0.35))
+                Text(vm.isLoading ? "歌词加载中…" : "暂无歌词")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.58))
+                Text("纯音乐或该歌曲暂未提供歌词")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.32))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollViewReader { proxy in
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        ForEach(Array(vm.lyrics.enumerated()), id: \.element.id) { index, line in
+                            let active = index == vm.currentLyricIndex
+                            Button {
+                                vm.seek(to: line.time)
+                            } label: {
+                                Text(line.text)
+                                    .font(.system(size: active ? 23 : 19, weight: active ? .bold : .semibold))
+                                    .foregroundStyle(active ? .white : .white.opacity(0.36))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .multilineTextAlignment(.leading)
+                                    .lineSpacing(3)
+                                    .animation(.easeInOut(duration: 0.2), value: active)
+                            }
+                            .buttonStyle(.plain)
+                            .id(line.id)
+                        }
+                    }
+                    .padding(.vertical, 36)
+                }
+                .onAppear {
+                    if let idx = vm.currentLyricIndex, vm.lyrics.indices.contains(idx) {
+                        proxy.scrollTo(vm.lyrics[idx].id, anchor: .center)
+                    }
+                }
+                .onChange(of: vm.currentLyricIndex) { newValue in
+                    guard let idx = newValue, vm.lyrics.indices.contains(idx) else { return }
+                    withAnimation(.easeInOut(duration: 0.28)) {
+                        proxy.scrollTo(vm.lyrics[idx].id, anchor: .center)
+                    }
+                }
+            }
+        }
+    }
+
     private var bottomBar: some View {
         HStack {
-            Button { showQueue = true } label: {
-                Image(systemName: "list.bullet")
+            Button {
+                withAnimation(.easeInOut(duration: 0.25)) { showLyrics.toggle() }
+            } label: {
+                Image(systemName: showLyrics ? "quote.bubble.fill" : "quote.bubble")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(showLyrics ? .white : .white.opacity(0.75))
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
             Spacer()
-            AnimeAirPlayButton()
-                .frame(width: 36, height: 36)
+            HStack(spacing: 4) {
+                Button { showQueue = true } label: {
+                    Image(systemName: "list.bullet")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                AnimeAirPlayButton()
+                    .frame(width: 36, height: 36)
+            }
         }
         .overlay(alignment: .center) {
             if let errorText = vm.errorText {
