@@ -368,6 +368,7 @@ struct MusicPlayerView: View {
     let request: MusicPlayRequest
     var onClose: () -> Void
 
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var vm: MusicPlayerViewModel
     @State private var artwork: UIImage?
     @State private var showQueue = false
@@ -384,23 +385,27 @@ struct MusicPlayerView: View {
             background
             VStack(spacing: 0) {
                 topBar
-                Spacer(minLength: 10)
+                Spacer(minLength: 8)
                 artworkView
-                    .padding(.horizontal, 28)
-                Spacer(minLength: 16)
+                    .padding(.horizontal, 30)
+                Spacer(minLength: 14)
                 trackInfo
                     .padding(.horizontal, 28)
                 progressSection
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, 28)
-                    .padding(.top, 18)
+                    .padding(.top, 16)
                 controlsRow
-                    .padding(.top, 14)
+                    .padding(.top, 10)
                 bottomBar
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, 30)
-                    .padding(.top, 18)
-                    .padding(.bottom, 16)
+                    .padding(.top, 14)
+                    .padding(.bottom, 14)
             }
+            .frame(maxWidth: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(.dark)
         .task(id: request.pic) {
             if request.pic.isEmpty { return }
@@ -414,19 +419,27 @@ struct MusicPlayerView: View {
     }
 
     private var background: some View {
-        ZStack {
-            LinearGradient(colors: [Color(red: 0.16, green: 0.12, blue: 0.26), Color.black],
-                           startPoint: .top, endPoint: .bottom)
-            if let artwork {
-                Image(uiImage: artwork)
-                    .resizable()
-                    .scaledToFill()
-                    .blur(radius: 70)
-                    .opacity(0.65)
-                    .overlay(Color.black.opacity(0.30))
+        GeometryReader { geo in
+            ZStack {
+                Color.black
+                if let artwork {
+                    Image(uiImage: artwork)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .saturation(1.35)
+                        .blur(radius: 55)
+                        .scaleEffect(1.18)
+                        .opacity(0.88)
+                } else {
+                    LinearGradient(colors: [Color(red: 0.20, green: 0.14, blue: 0.34), Color.black],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+                LinearGradient(colors: [Color.black.opacity(0.18), Color.black.opacity(0.30), Color.black.opacity(0.72)],
+                               startPoint: .top, endPoint: .bottom)
             }
-            LinearGradient(colors: [Color.black.opacity(0.15), Color.black.opacity(0.78)],
-                           startPoint: .top, endPoint: .bottom)
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
         }
         .ignoresSafeArea()
     }
@@ -434,13 +447,20 @@ struct MusicPlayerView: View {
     private var topBar: some View {
         HStack {
             Button {
+                vm.stop()
                 onClose()
+                dismiss()
             } label: {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .frame(width: 42, height: 42)
-                    .background(Color.white.opacity(0.10), in: Circle())
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 16, weight: .bold))
+                    Text("返回")
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 13)
+                .frame(height: 38)
+                .background(Color.white.opacity(0.14), in: Capsule())
             }
             .buttonStyle(.plain)
             Spacer()
@@ -503,7 +523,7 @@ struct MusicPlayerView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .aspectRatio(1, contentMode: .fit)
-        .frame(maxWidth: 380)
+        .frame(maxWidth: .infinity)
     }
 
     private var trackInfo: some View {
