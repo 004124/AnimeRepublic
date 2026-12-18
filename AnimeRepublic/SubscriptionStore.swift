@@ -132,7 +132,7 @@ struct TVBoxSubscription: Codable, Identifiable, Hashable {
                                             api: "builtin://zoklan", ext: "", searchable: true),
                                   TVBoxSite(key: "basbas", name: "Basbas 影视", type: nil,
                                             api: "builtin://basbas", ext: "", searchable: true),
-                                  TVBoxSite(key: "hanxiaoquan", name: "韩小圈音乐", type: nil,
+                                  TVBoxSite(key: "hanxiaoquan", name: "酷我音乐", type: nil,
                                             api: "builtin://hanxiaoquan", ext: "", searchable: true)],
                           lives: [],
                           parses: [])

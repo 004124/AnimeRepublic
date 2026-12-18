@@ -1,0 +1,719 @@
+import SwiftUI
+import AVFoundation
+import AVKit
+import MediaPlayer
+import UIKit
+
+struct MusicPlayRequest: Identifiable {
+    let id = UUID()
+    let animeId: String
+    let name: String
+    let pic: String
+    let source: AnimeSource
+    let startIndex: Int
+}
+
+enum MusicRepeatMode {
+    case off
+    case all
+    case one
+
+    var icon: String {
+        switch self {
+        case .one: return "repeat.1"
+        default: return "repeat"
+        }
+    }
+}
+
+final class MusicPlayerViewModel: ObservableObject {
+    let player = AVPlayer()
+    let request: MusicPlayRequest
+
+    @Published var isPlaying = false
+    @Published var isLoading = true
+    @Published var errorText: String?
+    @Published var currentIndex: Int
+    @Published var currentTime: Double = 0
+    @Published var duration: Double = 0
+    @Published var shuffle = false
+    @Published var repeatMode: MusicRepeatMode = .all
+
+    private var timeObserver: Any?
+    private var endObserver: NSObjectProtocol?
+    private var statusObserver: NSKeyValueObservation?
+    private var loadToken = 0
+    private var stopped = false
+    private var artwork: MPMediaItemArtwork?
+    private var remoteTokens: [Any] = []
+
+    init(request: MusicPlayRequest) {
+        self.request = request
+        self.currentIndex = request.startIndex
+        prepareAudioSession()
+        addTimeObserver()
+        setupRemoteCommands()
+        loadArtwork()
+    }
+
+    deinit {
+        stop()
+        if let timeObserver { player.removeTimeObserver(timeObserver) }
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        statusObserver?.invalidate()
+        for token in remoteTokens {
+            MPRemoteCommandCenter.shared().playCommand.removeTarget(token)
+            MPRemoteCommandCenter.shared().pauseCommand.removeTarget(token)
+            MPRemoteCommandCenter.shared().nextTrackCommand.removeTarget(token)
+            MPRemoteCommandCenter.shared().previousTrackCommand.removeTarget(token)
+            MPRemoteCommandCenter.shared().changePlaybackPositionCommand.removeTarget(token)
+        }
+    }
+
+    var tracks: [String] { request.source.episodes }
+
+    var currentRawURL: String {
+        guard request.source.directURLs.indices.contains(currentIndex) else { return "" }
+        return request.source.directURLs[currentIndex]
+    }
+
+    var trackTitle: String {
+        let full = tracks.indices.contains(currentIndex) ? tracks[currentIndex] : request.name
+        if let range = full.range(of: " - ") {
+            return String(full[..<range.lowerBound])
+        }
+        return full
+    }
+
+    var trackAlbum: String {
+        let full = tracks.indices.contains(currentIndex) ? tracks[currentIndex] : ""
+        if let range = full.range(of: " - ") {
+            return String(full[range.upperBound...])
+        }
+        return request.source.name
+    }
+
+    private func prepareAudioSession() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        try? AVAudioSession.sharedInstance().setActive(true)
+    }
+
+    private func addTimeObserver() {
+        let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
+        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+            guard let self else { return }
+            let sec = CMTimeGetSeconds(time)
+            if sec.isFinite && sec >= 0 { self.currentTime = sec }
+            if let d = self.player.currentItem?.duration {
+                let total = CMTimeGetSeconds(d)
+                if total.isFinite && total > 0 { self.duration = total }
+            }
+            self.updateNowPlayingInfo()
+        }
+    }
+
+    private func setupRemoteCommands() {
+        let center = MPRemoteCommandCenter.shared()
+        center.playCommand.isEnabled = true
+        center.pauseCommand.isEnabled = true
+        center.nextTrackCommand.isEnabled = true
+        center.previousTrackCommand.isEnabled = true
+        center.changePlaybackPositionCommand.isEnabled = true
+
+        remoteTokens.append(center.playCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { self?.play() }
+            return .success
+        })
+        remoteTokens.append(center.pauseCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { self?.pause() }
+            return .success
+        })
+        remoteTokens.append(center.nextTrackCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { self?.next(auto: false) }
+            return .success
+        })
+        remoteTokens.append(center.previousTrackCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { self?.previous() }
+            return .success
+        })
+        let posToken = center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let e = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            DispatchQueue.main.async { self?.seek(to: e.positionTime) }
+            return .success
+        }
+        remoteTokens.append(posToken)
+    }
+
+    func start() {
+        load(index: currentIndex)
+    }
+
+    func stop() {
+        stopped = true
+        loadToken += 1
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        isPlaying = false
+        isLoading = false
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
+    func load(index: Int) {
+        guard tracks.indices.contains(index) else { return }
+        stopped = false
+        loadToken += 1
+        let token = loadToken
+        currentIndex = index
+        isLoading = true
+        errorText = nil
+        currentTime = 0
+        duration = 0
+        isPlaying = false
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+
+        let raw = request.source.directURLs.indices.contains(index) ? request.source.directURLs[index] : ""
+        Task {
+            do {
+                let urlString: String
+                if raw.hasPrefix("kuwo:") {
+                    urlString = try await BuiltinHanxiaoquan.playURL(songId: String(raw.dropFirst(5)))
+                } else if raw.hasPrefix("http") {
+                    urlString = raw
+                } else {
+                    throw AnimeError.message("音乐播放地址无效")
+                }
+                guard let url = URL(string: urlString) else {
+                    throw AnimeError.message("音乐播放地址无效")
+                }
+                let options = AnimePlayerViewModel.assetOptions(for: url)
+                await MainActor.run {
+                    guard token == self.loadToken, !self.stopped else { return }
+                    let asset = AVURLAsset(url: url, options: options)
+                    let item = AVPlayerItem(asset: asset)
+                    self.observe(item: item)
+                    self.player.replaceCurrentItem(with: item)
+                    self.isLoading = false
+                    self.play()
+                    self.updateNowPlayingInfo()
+                }
+            } catch {
+                await MainActor.run {
+                    guard token == self.loadToken else { return }
+                    self.isLoading = false
+                    self.errorText = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func observe(item: AVPlayerItem) {
+        statusObserver?.invalidate()
+        statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if item.status == .failed {
+                    self.isLoading = false
+                    self.isPlaying = false
+                    self.errorText = item.error?.localizedDescription ?? "音乐加载失败"
+                } else if item.status == .readyToPlay {
+                    let total = CMTimeGetSeconds(item.duration)
+                    if total.isFinite && total > 0 {
+                        self.duration = total
+                        self.updateNowPlayingInfo()
+                    }
+                }
+            }
+        }
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime,
+                                                             object: item,
+                                                             queue: .main) { [weak self] _ in
+            self?.handleTrackEnd()
+        }
+    }
+
+    func play() {
+        if duration > 0 && currentTime >= duration - 0.5 {
+            seek(to: 0)
+        }
+        player.play()
+        isPlaying = true
+        updateNowPlayingInfo()
+    }
+
+    func pause() {
+        player.pause()
+        isPlaying = false
+        updateNowPlayingInfo()
+    }
+
+    func togglePlay() {
+        if isPlaying { pause() } else { play() }
+    }
+
+    func retry() {
+        load(index: currentIndex)
+    }
+
+    func seek(to value: Double) {
+        let clamped = min(max(value, 0), max(duration, 0))
+        player.seek(to: CMTime(seconds: clamped, preferredTimescale: 600)) { _ in
+            DispatchQueue.main.async {
+                self.currentTime = clamped
+                self.updateNowPlayingInfo()
+            }
+        }
+    }
+
+    func playTrack(at index: Int) {
+        guard tracks.indices.contains(index) else { return }
+        load(index: index)
+    }
+
+    func next(auto: Bool = false) {
+        let count = tracks.count
+        guard count > 0 else { return }
+        if auto {
+            if repeatMode == .one {
+                seek(to: 0)
+                play()
+                return
+            }
+            if repeatMode == .off && currentIndex == count - 1 {
+                isPlaying = false
+                updateNowPlayingInfo()
+                return
+            }
+        }
+        guard count > 1 else {
+            if auto { isPlaying = false }
+            return
+        }
+        var nextIndex = currentIndex
+        if shuffle {
+            while nextIndex == currentIndex {
+                nextIndex = Int.random(in: 0..<count)
+            }
+        } else {
+            nextIndex = (currentIndex + 1) % count
+        }
+        load(index: nextIndex)
+    }
+
+    func previous() {
+        if currentTime > 3 {
+            seek(to: 0)
+            return
+        }
+        let count = tracks.count
+        guard count > 1 else {
+            seek(to: 0)
+            return
+        }
+        var prev = currentIndex
+        if shuffle {
+            while prev == currentIndex { prev = Int.random(in: 0..<count) }
+        } else {
+            prev = (currentIndex - 1 + count) % count
+        }
+        load(index: prev)
+    }
+
+    private func handleTrackEnd() {
+        next(auto: true)
+    }
+
+    func toggleShuffle() {
+        shuffle.toggle()
+    }
+
+    func cycleRepeat() {
+        switch repeatMode {
+        case .off: repeatMode = .all
+        case .all: repeatMode = .one
+        case .one: repeatMode = .off
+        }
+    }
+
+    private func loadArtwork() {
+        guard !request.pic.isEmpty else { return }
+        Task {
+            guard let image = await AnimeImageLoader.shared.load(request.pic, maxPixel: 900) else { return }
+            let art = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            await MainActor.run {
+                self.artwork = art
+                self.updateNowPlayingInfo()
+            }
+        }
+    }
+
+    private func updateNowPlayingInfo() {
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: trackTitle,
+            MPMediaItemPropertyArtist: request.name,
+            MPMediaItemPropertyAlbumTitle: trackAlbum,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
+            MPMediaItemPropertyPlaybackDuration: duration
+        ]
+        if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+}
+
+// MARK: - Apple Music 风格音乐播放器
+
+struct MusicPlayerView: View {
+    let request: MusicPlayRequest
+    var onClose: () -> Void
+
+    @StateObject private var vm: MusicPlayerViewModel
+    @State private var artwork: UIImage?
+    @State private var showQueue = false
+    @State private var scrubValue: Double?
+
+    init(request: MusicPlayRequest, onClose: @escaping () -> Void) {
+        self.request = request
+        self.onClose = onClose
+        _vm = StateObject(wrappedValue: MusicPlayerViewModel(request: request))
+    }
+
+    var body: some View {
+        ZStack {
+            background
+            VStack(spacing: 0) {
+                topBar
+                Spacer(minLength: 10)
+                artworkView
+                    .padding(.horizontal, 28)
+                Spacer(minLength: 16)
+                trackInfo
+                    .padding(.horizontal, 28)
+                progressSection
+                    .padding(.horizontal, 28)
+                    .padding(.top, 18)
+                controlsRow
+                    .padding(.top, 14)
+                bottomBar
+                    .padding(.horizontal, 30)
+                    .padding(.top, 18)
+                    .padding(.bottom, 16)
+            }
+        }
+        .preferredColorScheme(.dark)
+        .task(id: request.pic) {
+            if request.pic.isEmpty { return }
+            artwork = await AnimeImageLoader.shared.load(request.pic, maxPixel: 900)
+        }
+        .onAppear { vm.start() }
+        .onDisappear { vm.stop() }
+        .sheet(isPresented: $showQueue) {
+            queueSheet
+        }
+    }
+
+    private var background: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.16, green: 0.12, blue: 0.26), Color.black],
+                           startPoint: .top, endPoint: .bottom)
+            if let artwork {
+                Image(uiImage: artwork)
+                    .resizable()
+                    .scaledToFill()
+                    .blur(radius: 70)
+                    .opacity(0.65)
+                    .overlay(Color.black.opacity(0.30))
+            }
+            LinearGradient(colors: [Color.black.opacity(0.15), Color.black.opacity(0.78)],
+                           startPoint: .top, endPoint: .bottom)
+        }
+        .ignoresSafeArea()
+    }
+
+    private var topBar: some View {
+        HStack {
+            Button {
+                onClose()
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .frame(width: 42, height: 42)
+                    .background(Color.white.opacity(0.10), in: Circle())
+            }
+            .buttonStyle(.plain)
+            Spacer()
+            VStack(spacing: 2) {
+                Text("正在播放")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.62))
+                Text(vm.trackAlbum)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.42))
+                    .lineLimit(1)
+            }
+            Spacer()
+            Menu {
+                Button {
+                    showQueue = true
+                } label: {
+                    Label("播放列表", systemImage: "list.bullet")
+                }
+                Button {
+                    vm.retry()
+                } label: {
+                    Label("重新加载", systemImage: "arrow.clockwise")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .frame(width: 42, height: 42)
+                    .background(Color.white.opacity(0.10), in: Circle())
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 8)
+    }
+
+    private var artworkView: some View {
+        GeometryReader { geo in
+            let side = min(geo.size.width, 360)
+            ZStack {
+                if let artwork {
+                    Image(uiImage: artwork)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: side, height: side)
+                        .clipped()
+                } else {
+                    LinearGradient(colors: [AnimeColor.purple, AnimeColor.blue, Color.black],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .frame(width: side, height: side)
+                    .overlay {
+                        Image(systemName: "music.note")
+                            .font(.system(size: 72, weight: .light))
+                            .foregroundStyle(.white.opacity(0.5))
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .shadow(color: .black.opacity(0.55), radius: 28, x: 0, y: 18)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: 380)
+    }
+
+    private var trackInfo: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(vm.trackTitle)
+                    .font(.system(size: 21, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                Text("\(request.name) · \(vm.trackAlbum)")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.62))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if vm.isLoading {
+                ProgressView().tint(.white)
+            }
+        }
+    }
+
+    private var progressSection: some View {
+        VStack(spacing: 4) {
+            Slider(value: Binding(get: {
+                scrubValue ?? vm.currentTime
+            }, set: { value in
+                scrubValue = value
+            }), in: 0...max(vm.duration, 1), onEditingChanged: { editing in
+                if !editing {
+                    let target = scrubValue ?? vm.currentTime
+                    vm.seek(to: target)
+                    scrubValue = nil
+                }
+            })
+            .tint(.white)
+            HStack {
+                Text(timeText(scrubValue ?? vm.currentTime))
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.55))
+                Spacer()
+                Text("-" + timeText(max(0, vm.duration - (scrubValue ?? vm.currentTime))))
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+        }
+    }
+
+    private var controlsRow: some View {
+        HStack(spacing: 30) {
+            Button { vm.toggleShuffle() } label: {
+                Image(systemName: "shuffle")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(vm.shuffle ? .white : .white.opacity(0.42))
+                    .frame(width: 34, height: 44)
+            }
+            .buttonStyle(.plain)
+
+            Button { vm.previous() } label: {
+                Image(systemName: "backward.fill")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                if vm.duration > 0 || vm.errorText == nil { vm.togglePlay() }
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 72, height: 72)
+                        .shadow(color: .black.opacity(0.35), radius: 12, x: 0, y: 6)
+                    if vm.isLoading {
+                        ProgressView().tint(.black)
+                    } else {
+                        Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 28, weight: .bold))
+                            .foregroundStyle(.black)
+                            .offset(x: vm.isPlaying ? 0 : 2)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(vm.isLoading)
+
+            Button { vm.next(auto: false) } label: {
+                Image(systemName: "forward.fill")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
+            }
+            .buttonStyle(.plain)
+
+            Button { vm.cycleRepeat() } label: {
+                Image(systemName: vm.repeatMode.icon)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(vm.repeatMode == .off ? .white.opacity(0.42) : .white)
+                    .frame(width: 34, height: 44)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.top, 4)
+    }
+
+    private var bottomBar: some View {
+        HStack {
+            Button { showQueue = true } label: {
+                Image(systemName: "list.bullet")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            Spacer()
+            Text("Apple Music 风格播放器 · 酷我音乐")
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(.white.opacity(0.32))
+            Spacer()
+            AnimeAirPlayButton()
+                .frame(width: 36, height: 36)
+        }
+        .overlay(alignment: .center) {
+            if let errorText = vm.errorText {
+                VStack(spacing: 8) {
+                    Text(errorText)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .multilineTextAlignment(.center)
+                    Button("重试") { vm.retry() }
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.white.opacity(0.16), in: Capsule())
+                }
+                .padding(12)
+                .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(.horizontal, 24)
+            }
+        }
+    }
+
+    private var queueSheet: some View {
+        NavigationStack {
+            ZStack {
+                Color(uiColor: .systemBackground).ignoresSafeArea()
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(request.source.episodes.enumerated()), id: \.offset) { index, name in
+                            Button {
+                                vm.playTrack(at: index)
+                                showQueue = false
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Group {
+                                        if index == vm.currentIndex {
+                                            Image(systemName: vm.isPlaying ? "speaker.wave.2.fill" : "pause.fill")
+                                                .foregroundStyle(AnimeColor.pink)
+                                        } else {
+                                            Text("\(index + 1)")
+                                                .foregroundStyle(Color.primary.opacity(0.38))
+                                        }
+                                    }
+                                    .font(AnimeFont.s(size: 13, weight: .semibold))
+                                    .frame(width: 24)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(name)
+                                            .font(AnimeFont.s(size: 14, weight: index == vm.currentIndex ? .semibold : .regular))
+                                            .foregroundStyle(index == vm.currentIndex ? AnimeColor.pink : Color.primary.opacity(0.88))
+                                            .lineLimit(2)
+                                            .multilineTextAlignment(.leading)
+                                        if index == vm.currentIndex {
+                                            Text("正在播放")
+                                                .font(AnimeFont.s(size: 11))
+                                                .foregroundStyle(Color.primary.opacity(0.45))
+                                        }
+                                    }
+                                    Spacer()
+                                }
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 11)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            Divider().padding(.leading, 54)
+                        }
+                    }
+                    .padding(.bottom, 30)
+                }
+            }
+            .navigationTitle("播放列表（\(request.source.episodes.count)）")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("关闭") { showQueue = false }
+                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .foregroundStyle(AnimeColor.pink)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func timeText(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds >= 0 else { return "0:00" }
+        let total = Int(seconds)
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}

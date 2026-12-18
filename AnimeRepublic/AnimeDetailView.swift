@@ -16,6 +16,7 @@ struct AnimeDetailView: View {
     @State private var errorText: String?
     @State private var expanded = false
     @State private var playRequest: PlayRequest?
+    @State private var musicRequest: MusicPlayRequest?
     @State private var didAutoResume = false
 
     private let epColumns = [GridItem(.adaptive(minimum: 78), spacing: 8)]
@@ -84,6 +85,9 @@ struct AnimeDetailView: View {
         .fullScreenCover(item: $playRequest) { req in
             AnimePlayerView(request: req, onClose: { playRequest = nil })
                 .environmentObject(library)
+        }
+        .fullScreenCover(item: $musicRequest) { req in
+            MusicPlayerView(request: req, onClose: { musicRequest = nil })
         }
         .task {
             if detail == nil { await load() }
@@ -392,6 +396,16 @@ struct AnimeDetailView: View {
         guard sources.indices.contains(idx), let d = detail else { return }
         let source = sources[idx]
         guard source.episodes.indices.contains(episode) || episode >= 0 else { return }
+        // 音乐源（酷我歌手歌曲）走 Apple Music 风格音乐播放器，不切横屏
+        let isMusic = itemSite?.isHanxiaoquan == true || source.directURLs.contains { $0.hasPrefix("kuwo:") }
+        if isMusic {
+            musicRequest = MusicPlayRequest(animeId: item.id,
+                                            name: d.name,
+                                            pic: d.pic.isEmpty ? item.pic : d.pic,
+                                            source: source,
+                                            startIndex: max(0, min(episode, max(0, source.episodes.count - 1))))
+            return
+        }
         var resume = 0.0
         if let rec = library.record(for: item.id), rec.episode == episode, rec.play == source.play {
             resume = rec.position
