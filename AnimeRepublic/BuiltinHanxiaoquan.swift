@@ -347,14 +347,17 @@ enum BuiltinHanxiaoquan {
     }
 
     private static func inflateZlib(_ data: Data) -> Data? {
-        guard !data.isEmpty else { return nil }
-        let capacity = max(data.count * 8, 64 * 1024)
+        // Compression 框架的 COMPRESSION_ZLIB 是 raw DEFLATE；酷我返回的是 zlib 封装，
+        // 需要去掉 2 字节 zlib 头和末尾 4 字节 adler32 校验
+        guard data.count > 6 else { return nil }
+        let raw = data[data.index(data.startIndex, offsetBy: 2)..<data.index(data.endIndex, offsetBy: -4)]
+        let capacity = max(raw.count * 16, 256 * 1024)
         var out = Data(count: capacity)
         let written = out.withUnsafeMutableBytes { dst -> Int in
-            data.withUnsafeBytes { src -> Int in
+            raw.withUnsafeBytes { src -> Int in
                 guard let dstPtr = dst.bindMemory(to: UInt8.self).baseAddress,
                       let srcPtr = src.bindMemory(to: UInt8.self).baseAddress else { return 0 }
-                return compression_decode_buffer(dstPtr, capacity, srcPtr, data.count, nil, COMPRESSION_ZLIB)
+                return compression_decode_buffer(dstPtr, capacity, srcPtr, raw.count, nil, COMPRESSION_ZLIB)
             }
         }
         guard written > 0 else { return nil }
