@@ -120,11 +120,11 @@ struct TVBoxSubscription: Codable, Identifiable, Hashable {
 
     static var builtin: TVBoxSubscription {
         TVBoxSubscription(id: builtinID,
-                          name: "Comic City 内置源",
+                          name: "Greasy TV 内置源",
                           url: "",
                           builtin: true,
                           updatedAt: 0,
-                          sites: [TVBoxSite(key: builtinSiteKey, name: "Comic City 动漫", type: nil,
+                          sites: [TVBoxSite(key: builtinSiteKey, name: "Greasy TV 动漫", type: nil,
                                             api: "builtin://comic-city", ext: "", searchable: true),
                                   TVBoxSite(key: "baxlan", name: "Baxlan 影视", type: nil,
                                             api: "builtin://baxlan", ext: "", searchable: true),
@@ -241,7 +241,7 @@ final class SubscriptionStore: ObservableObject {
     }
 
     var activeSiteName: String {
-        activeSite?.name ?? "Comic City"
+        activeSite?.name ?? "Greasy TV"
     }
 
     func select(sub: TVBoxSubscription, site: TVBoxSite) {

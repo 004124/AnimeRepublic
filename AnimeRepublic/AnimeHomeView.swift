@@ -111,7 +111,7 @@ struct AnimeHomeView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Comic City")
+                Text("Greasy TV")
                     .font(AnimeFont.s(size: 26, weight: .heavy))
                     .foregroundStyle(Color.primary)
                 Text(L("日漫 · 国漫 · 剧场版 · 在线高清播放"))
@@ -277,7 +277,7 @@ struct AnimeHomeView: View {
         case "PY":
             return "该源是 Python（.py）爬虫，当前客户端不执行 Python 脚本；请切换 JS / API / JSON 类型源。"
         default:
-            return "可切换其它源，或在「设置 → 订阅管理」里切回内置 Comic City 源。"
+            return "可切换其它源，或在「设置 → 订阅管理」里切回内置 Greasy TV 源。"
         }
     }
 

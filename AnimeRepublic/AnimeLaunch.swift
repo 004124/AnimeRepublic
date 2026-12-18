@@ -20,10 +20,10 @@ struct AnimeSplashView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                // 背景：深蓝 → 紫渐变
-                LinearGradient(colors: [Color(red: 0.05, green: 0.08, blue: 0.22),
-                                        Color(red: 0.13, green: 0.10, blue: 0.36),
-                                        Color(red: 0.06, green: 0.14, blue: 0.30)],
+                // 背景：Greasy TV 深海军蓝 → 品牌蓝渐变
+                LinearGradient(colors: [Color(red: 0.02, green: 0.06, blue: 0.16),
+                                        Color(red: 0.04, green: 0.20, blue: 0.48),
+                                        Color(red: 0.03, green: 0.45, blue: 0.90)],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
                     .ignoresSafeArea()
 
@@ -50,6 +50,14 @@ struct AnimeSplashView: View {
                     Spacer()
 
                     ZStack {
+                        // 扩散光环
+                        Circle()
+                            .stroke(AnimeColor.blue.opacity(0.65), lineWidth: 2)
+                            .frame(width: 150, height: 150)
+                            .scaleEffect(logoIn ? 1.55 : 0.72)
+                            .opacity(logoIn ? 0 : 0.85)
+                            .animation(.easeOut(duration: 1.15).delay(0.08), value: logoIn)
+
                         // 图标
                         Image("AppLogo")
                             .resizable()
@@ -60,20 +68,20 @@ struct AnimeSplashView: View {
                                 RoundedRectangle(cornerRadius: 30, style: .continuous)
                                     .strokeBorder(Color.white.opacity(0.25), lineWidth: 1)
                             }
-                            .shadow(color: AnimeColor.blue.opacity(0.65), radius: 30, x: 0, y: 12)
+                            .shadow(color: AnimeColor.blue.opacity(0.75), radius: 30, x: 0, y: 12)
                             .scaleEffect(logoIn ? 1.0 : 0.45)
                             .opacity(logoIn ? 1 : 0)
                             .rotation3DEffect(.degrees(logoIn ? 0 : -35), axis: (x: 0, y: 1, z: 0))
                     }
 
                     VStack(spacing: 8) {
-                        Text("Comic City")
-                            .font(AnimeFont.s(size: 32, weight: .heavy))
+                        Text("Greasy TV")
+                            .font(AnimeFont.s(size: 34, weight: .heavy))
                             .foregroundStyle(.white)
-                            .shadow(color: AnimeColor.blue.opacity(0.6), radius: 12, x: 0, y: 4)
-                        Text(L("海量动漫 · 高清在线观看"))
+                            .shadow(color: AnimeColor.blue.opacity(0.65), radius: 14, x: 0, y: 4)
+                        Text(L("海量影视 · 高清在线播放"))
                             .font(AnimeFont.s(size: 14, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.65))
+                            .foregroundStyle(.white.opacity(0.72))
                             .tracking(1.5)
                     }
                     .offset(y: titleIn ? 0 : 24)
@@ -81,9 +89,10 @@ struct AnimeSplashView: View {
 
                     Spacer()
 
-                    Text("Greasy")
-                        .font(AnimeFont.s(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.4))
+                    Text("GREASY TV")
+                        .font(AnimeFont.s(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .tracking(3)
                         .padding(.bottom, 26)
                         .opacity(titleIn ? 1 : 0)
                 }
@@ -156,7 +165,7 @@ struct AnimeTermsGateView: View {
                     Text(L("用户协议与隐私政策"))
                         .font(AnimeFont.s(size: 21, weight: .bold))
                         .foregroundStyle(Color.primary)
-                    Text(L("请仔细阅读以下条款，同意后方可进入Comic City"))
+                    Text(L("请仔细阅读以下条款，同意后方可进入Greasy TV"))
                         .font(AnimeFont.s(size: 12))
                         .foregroundStyle(Color.primary.opacity(0.5))
                 }
@@ -166,22 +175,22 @@ struct AnimeTermsGateView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 14) {
                         termsSection(title: "用户协议", items: [
-                            ("一、服务说明", "Comic City是一款第三方动漫聚合客户端，提供分类浏览、搜索、收藏、播放历史、在线播放等功能。本应用不存储、不制作、不分发任何视频内容，所有影片信息与播放地址均来自第三方公开接口，本应用仅作信息展示与播放工具。"),
+                            ("一、服务说明", "Greasy TV 是一款第三方影视 / 动漫 / 直播 / 音乐聚合客户端，提供分类浏览、搜索、收藏、播放历史、在线播放、直播与音乐播放等功能。本应用不存储、不制作、不分发任何视频或音频内容，所有影片信息、播放地址与音乐数据均来自第三方公开接口或你自行添加的订阅源，本应用仅作信息展示与播放工具。"),
                             ("二、使用规范", "本应用仅供个人学习、研究与交流使用。你承诺不将本应用用于任何商业用途、批量抓取、传播违法或侵权内容，不进行任何破坏或干扰第三方服务的行为。因使用本应用产生的全部责任由使用者自行承担。"),
-                            ("三、知识产权", "应用内展示的动漫作品、海报、名称等版权归原作者及版权方所有。若你认为相关内容侵犯了你的合法权益，可通过「设置 → 开发者」联系，我们会尽快处理。"),
-                            ("四、服务变更与免责", "第三方接口可能随时变更、限流或停止服务，导致搜索、播放等功能中断，本应用不对此作任何承诺。本应用按「现状」提供，不对使用或无法使用造成的直接或间接损失负责。"),
+                            ("三、知识产权", "应用内展示的影视、动漫、音乐作品、海报、封面、名称等版权归原作者及版权方所有。若你认为相关内容侵犯了你的合法权益，可通过「设置 → 开发者」联系，我们会尽快处理。"),
+                            ("四、服务变更与免责", "第三方接口与用户添加的订阅源可能随时变更、限流或停止服务，导致搜索、播放、直播、音乐等功能中断，本应用不对此作任何承诺。本应用按「现状」提供，不对使用或无法使用造成的直接或间接损失负责。"),
                             ("五、协议更新", "本协议可能随版本更新调整，更新后会在启动时重新提示；拒绝接受新条款可选择不同意并退出。")
                         ])
 
                         termsSection(title: "隐私政策", items: [
                             ("一、我们收集什么", "本应用不收集、不上传你的姓名、手机号、邮箱、定位、通讯录等任何个人信息；不包含广告 SDK、统计 SDK，不进行行为追踪。"),
-                            ("二、仅保存在本机的数据", "收藏记录、播放历史（含观看进度）、搜索历史、外观设置与协议同意状态仅保存在你设备本机的应用沙盒（UserDefaults）中，卸载应用即全部清除，不会上传到任何服务器。"),
-                            ("三、网络访问说明", "浏览、搜索、播放及查看封面时，会向第三方接口（bkbfdm.cenmo.fun、jxbfdm.cenmo.fun）及视频 CDN 发送请求，请求中可能包含你输入的搜索关键词、影片编号、集数与播放令牌；赞赏页会加载第三方图片（ab.tizkornews.top）。除上述外不向任何服务器发送数据。"),
+                            ("二、仅保存在本机的数据", "收藏记录、播放历史（含观看进度与音乐播放记录）、搜索历史、外观设置、订阅配置与协议同意状态仅保存在你设备本机的应用沙盒（UserDefaults）中，卸载应用即全部清除，不会上传到任何服务器。"),
+                            ("三、网络访问说明", "浏览、搜索、播放、直播、听歌及查看封面时，会向内置接口（如 bkbfdm.cenmo.fun、jxbfdm.cenmo.fun、www.zoqlan.com、app.api.basbas.cc、wapi.kuwo.cn、mlyric.kuwo.cn 等）、你自行添加的 TVBox / 直播订阅源及第三方媒体 CDN 发送请求，请求中可能包含搜索关键词、影片编号、集数、歌曲编号、播放令牌与必要的请求头；赞赏页会加载第三方图片。除上述外不向任何服务器发送数据。"),
                             ("四、权限说明", "本应用不申请相机、麦克风、定位、通讯录权限。相册写入权限仅在你点击「赞赏开发者」保存赞赏码时使用；打开其他应用（QQ）仅在你点击「开发者」时触发。"),
                             ("五、数据安全与联系", "本机数据保存在应用沙盒内，由系统沙盒机制保护。若你对本政策有疑问，或需要投诉侵权内容，可通过「设置 → 开发者」联系我们。")
                         ])
 
-                        Text(L("条款版本 v1.0 · 更新日期 2026-12-16"))
+                        Text(L("条款版本 v1.1 · 更新日期 2026-12-18"))
                             .font(AnimeFont.s(size: 11))
                             .foregroundStyle(Color.primary.opacity(0.35))
                             .frame(maxWidth: .infinity, alignment: .center)
@@ -230,7 +239,7 @@ struct AnimeTermsGateView: View {
         .alert(L("需要同意协议才能进入"), isPresented: $declined) {
             Button(L("重新阅读"), role: .cancel) {}
         } message: {
-            Text(L("使用Comic City需要先阅读并同意《用户协议》和《隐私政策》。如果你不同意，请退出应用。"))
+            Text(L("使用Greasy TV需要先阅读并同意《用户协议》和《隐私政策》。如果你不同意，请退出应用。"))
         }
     }
 
