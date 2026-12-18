@@ -71,11 +71,11 @@ struct AnimeDetailView: View {
                         }
                         .padding(.top, 80)
                     } else if let detail {
-                        headerCard(detail)
+                        heroHeader(detail)
                         actionRow(detail)
+                        detailsCard(detail)
                         sourceSection
                         episodeSection
-                        synopsisCard(detail)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -120,89 +120,198 @@ struct AnimeDetailView: View {
         }
     }
 
-    // MARK: 头部卡片
+    // MARK: 头部（Netflix 风格居中海报 + 标题 + 播放/收藏/分享）
 
-    private func headerCard(_ d: AnimeDetail) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            AnimeImage(urlString: d.pic.isEmpty ? item.pic : d.pic, corner: 14)
-                .frame(width: 108, height: 144)
-                .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 6)
+    private func heroHeader(_ d: AnimeDetail) -> some View {
+        VStack(spacing: 14) {
+            ZStack {
+                // 海报背后的柔光
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .fill(AnimeColor.blue.opacity(0.28))
+                    .frame(width: 184, height: 252)
+                    .blur(radius: 26)
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text(d.name)
-                    .font(AnimeFont.s(size: 19, weight: .bold))
-                    .foregroundStyle(Color.primary)
-                    .lineLimit(3)
-
-                HStack(spacing: 6) {
-                    if !d.year.isEmpty { AnimeTag(text: d.year, color: AnimeColor.purple) }
-                    if !d.area.isEmpty { AnimeTag(text: d.area, color: AnimeColor.green) }
-                    if !d.remark.isEmpty { AnimeTag(text: d.remark, color: AnimeColor.orange) }
-                }
-
-                if !d.director.isEmpty {
-                    Text("导演：\(d.director)")
-                        .font(AnimeFont.s(size: 11.5))
-                        .foregroundStyle(Color.primary.opacity(0.5))
-                        .lineLimit(1)
-                }
-                if !d.actor.isEmpty {
-                    Text("声优：\(d.actor)")
-                        .font(AnimeFont.s(size: 11.5))
-                        .foregroundStyle(Color.primary.opacity(0.5))
-                        .lineLimit(2)
-                }
-                if let rec = history {
-                    Text("看到 \(episodeName(rec.episode)) · \(rec.residualText)")
-                        .font(AnimeFont.s(size: 11.5, weight: .semibold))
-                        .foregroundStyle(AnimeColor.blue)
-                        .lineLimit(1)
-                }
+                AnimeImage(urlString: d.pic.isEmpty ? item.pic : d.pic, corner: 20)
+                    .frame(width: 168, height: 236)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                    }
+                    .shadow(color: Color.black.opacity(0.42), radius: 22, x: 0, y: 12)
             }
-            Spacer(minLength: 0)
+            .padding(.top, 6)
+
+            Text(d.name)
+                .font(AnimeFont.s(size: 25, weight: .heavy))
+                .foregroundStyle(Color.primary)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 6)
         }
-        .animeGlassCard(padding: 12, corner: 20)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func actionButtonBackground(_ color: Color) -> some View {
+        Circle()
+            .fill(color.opacity(0.16))
+            .overlay {
+                Circle().strokeBorder(color.opacity(0.28), lineWidth: 1)
+            }
     }
 
     private func actionRow(_ d: AnimeDetail) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 14) {
+            // 收藏
             Button {
                 let wasFavorite = isFav
                 library.toggleFavorite(item)
                 toast.show(wasFavorite ? "已取消收藏" : "已加入收藏")
             } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: isFav ? "heart.fill" : "heart")
-                        .font(AnimeFont.s(size: 14, weight: .semibold))
-                    Text(isFav ? "已收藏" : "收藏")
-                        .font(AnimeFont.s(size: 14, weight: .semibold))
-                }
-                .foregroundStyle(isFav ? AnimeColor.pink : Color.primary.opacity(0.75))
-                .padding(.horizontal, 16)
-                .frame(height: 44)
-                .background {
-                if isFav {
-                    Capsule().fill(AnimeColor.pink.opacity(0.18))
-                } else {
-                    Capsule().fill(Color.white.opacity(0.14))
-                }
-            }
+                Image(systemName: isFav ? "heart.fill" : "heart")
+                    .font(AnimeFont.s(size: 18, weight: .semibold))
+                    .foregroundStyle(isFav ? AnimeColor.pink : Color.primary.opacity(0.85))
+                    .frame(width: 50, height: 50)
+                    .background(actionButtonBackground(isFav ? AnimeColor.pink : Color.white))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(isFav ? "已收藏" : "收藏")
 
-            if let rec = history {
-                AnimeMainButton(title: "继续观看 \(episodeName(rec.episode)) · \(shortTime(rec.position))",
-                                icon: "play.fill",
-                                enabled: !sources.isEmpty) {
+            // 播放
+            Button {
+                if let rec = history {
                     let idx = sources.firstIndex { $0.play == rec.play && $0.quality == rec.quality } ?? sourceIndex
                     startPlay(sourceIndex: idx, episode: rec.episode)
-                }
-            } else {
-                AnimeMainButton(title: "立即播放", icon: "play.fill", enabled: !sources.isEmpty) {
+                } else {
                     startPlay(sourceIndex: sourceIndex, episode: 0)
                 }
+            } label: {
+                VStack(spacing: 2) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "play.fill")
+                            .font(AnimeFont.s(size: 15, weight: .bold))
+                        Text(history == nil ? "立即播放" : "继续播放")
+                            .font(AnimeFont.s(size: 16, weight: .bold))
+                    }
+                    if let rec = history {
+                        Text("\(episodeName(rec.episode)) · \(shortTime(rec.position))")
+                            .font(AnimeFont.s(size: 10, weight: .medium))
+                            .opacity(0.85)
+                    }
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 52)
+                .background(
+                    LinearGradient(colors: [AnimeColor.blue, AnimeColor.blue.opacity(0.72)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: Capsule()
+                )
+                .overlay {
+                    Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+                }
+                .shadow(color: AnimeColor.blue.opacity(sources.isEmpty ? 0 : 0.42), radius: 14, x: 0, y: 7)
+            }
+            .buttonStyle(.plain)
+            .disabled(sources.isEmpty)
+            .opacity(sources.isEmpty ? 0.45 : 1)
+
+            // 分享
+            ShareLink(item: shareText(d)) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(AnimeFont.s(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.primary.opacity(0.85))
+                    .frame(width: 50, height: 50)
+                    .background(actionButtonBackground(Color.white))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("分享")
+        }
+        .padding(.horizontal, 2)
+    }
+
+    private func shareText(_ d: AnimeDetail) -> String {
+        let desc = d.content.trimmingCharacters(in: .whitespacesAndNewlines)
+        let short = desc.count > 80 ? String(desc.prefix(80)) + "…" : desc
+        return "\(d.name)\n\(short)\n来自 Greasy TV"
+    }
+
+    // MARK: 影片详情
+
+    private func detailsCard(_ d: AnimeDetail) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Image(systemName: "info.circle.fill")
+                    .font(AnimeFont.s(size: 12, weight: .semibold))
+                    .foregroundStyle(AnimeColor.blue)
+                Text(L("影片详情"))
+                    .font(AnimeFont.s(size: 13.5, weight: .bold))
+                    .foregroundStyle(Color.primary.opacity(0.86))
+                Spacer()
+            }
+
+            let tags = [d.year, d.area, d.remark].filter { !$0.isEmpty }
+            if !tags.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(Array(tags.enumerated()), id: \.offset) { index, tag in
+                            AnimeTag(text: tag, color: index == 0 ? AnimeColor.purple : (index == 1 ? AnimeColor.green : AnimeColor.orange))
+                        }
+                    }
+                }
+            }
+
+            if !d.director.isEmpty || !d.actor.isEmpty || history != nil {
+                VStack(alignment: .leading, spacing: 5) {
+                    if !d.director.isEmpty {
+                        Text("导演：\(d.director)")
+                            .font(AnimeFont.s(size: 12))
+                            .foregroundStyle(Color.primary.opacity(0.55))
+                            .lineLimit(2)
+                    }
+                    if !d.actor.isEmpty {
+                        Text("主演 / 声优：\(d.actor)")
+                            .font(AnimeFont.s(size: 12))
+                            .foregroundStyle(Color.primary.opacity(0.55))
+                            .lineLimit(3)
+                    }
+                    if let rec = history {
+                        Text("看到 \(episodeName(rec.episode)) · \(rec.residualText)")
+                            .font(AnimeFont.s(size: 12, weight: .semibold))
+                            .foregroundStyle(AnimeColor.blue)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Divider().overlay(Color.primary.opacity(0.08))
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Label(L("剧情简介"), systemImage: "text.alignleft")
+                        .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                        .foregroundStyle(AnimeColor.blue)
+                    Spacer()
+                    if d.content.count > 90 {
+                        Button(expanded ? "收起" : "展开") {
+                            withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
+                        }
+                        .font(AnimeFont.s(size: 12, weight: .semibold))
+                        .foregroundStyle(AnimeColor.blue)
+                        .buttonStyle(.plain)
+                    }
+                }
+                Text(d.content.isEmpty ? "暂无简介" : d.content)
+                    .font(AnimeFont.s(size: 12.5))
+                    .foregroundStyle(Color.primary.opacity(0.68))
+                    .lineSpacing(4)
+                    .lineLimit(expanded ? nil : 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .animeGlassCard(padding: 14, corner: 20)
     }
 
     // MARK: 播放线路
