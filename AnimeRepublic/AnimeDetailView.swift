@@ -89,7 +89,7 @@ struct AnimeDetailView: View {
                 baseColor.ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     ZStack(alignment: .top) {
-                        heroBackdrop(height: max(620, geo.size.height))
+                        heroBackdrop(height: max(700, UIScreen.main.bounds.height))
                         VStack(spacing: 14) {
                             if loading && detail == nil {
                                 VStack(spacing: 12) {
@@ -118,7 +118,7 @@ struct AnimeDetailView: View {
                                 .padding(.top, 150)
                             } else if let detail {
                                 // 上半部分留给清晰海报主画面
-                                Spacer().frame(height: max(300, geo.size.height * 0.46))
+                                Spacer().frame(height: max(320, UIScreen.main.bounds.height * 0.46))
                                 heroInfo(detail)
                                 detailsCard(detail)
                                 sourceSection
@@ -129,10 +129,13 @@ struct AnimeDetailView: View {
                         .padding(.bottom, 50)
                     }
                 }
+                .ignoresSafeArea(edges: .top)
             }
         }
+        .ignoresSafeArea(edges: .top)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .fullScreenCover(item: $playRequest) { req in
             AnimePlayerView(request: req, onClose: { playRequest = nil })
                 .environmentObject(library)
@@ -429,21 +432,12 @@ struct AnimeDetailView: View {
                                 sourceIndex = index
                             } label: {
                                 Text(source.name)
-                                    .font(AnimeFont.s(size: 12.5, weight: active ? .semibold : .medium))
-                                    .foregroundStyle(active ? .white : Color.primary.opacity(0.78))
+                                    .font(AnimeFont.s(size: 13, weight: active ? .bold : .medium))
+                                    .foregroundStyle(active ? AnimeColor.blue : Color.primary.opacity(0.58))
                                     .lineLimit(1)
-                                    .padding(.horizontal, 13)
+                                    .padding(.horizontal, 4)
                                     .padding(.vertical, 8)
-                                    .background {
-                                        if active {
-                                            Capsule().fill(AnimeColor.blue)
-                                        } else {
-                                            Capsule().fill(Color.white.opacity(0.14))
-                                        }
-                                    }
-                                    .overlay {
-                                        Capsule().strokeBorder(active ? Color.clear : Color.white.opacity(0.28), lineWidth: 0.8)
-                                    }
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
