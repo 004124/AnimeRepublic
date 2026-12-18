@@ -547,18 +547,18 @@ struct MusicPlayerView: View {
 
     private var progressSection: some View {
         VStack(spacing: 4) {
-            Slider(value: Binding(get: {
-                scrubValue ?? vm.currentTime
-            }, set: { value in
-                scrubValue = value
-            }), in: 0...max(vm.duration, 1), onEditingChanged: { editing in
-                if !editing {
-                    let target = scrubValue ?? vm.currentTime
-                    vm.seek(to: target)
-                    scrubValue = nil
-                }
-            })
-            .tint(.white)
+            MusicProgressBar(value: scrubValue ?? vm.currentTime,
+                             total: max(vm.duration, 0.01),
+                             onEditingChanged: { editing in
+                                 if !editing {
+                                     let target = scrubValue ?? vm.currentTime
+                                     vm.seek(to: target)
+                                     scrubValue = nil
+                                 }
+                             },
+                             onChanged: { value in
+                                 scrubValue = value
+                             })
             HStack {
                 Text(timeText(scrubValue ?? vm.currentTime))
                     .font(.system(size: 11, weight: .medium))
@@ -640,10 +640,6 @@ struct MusicPlayerView: View {
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
-            Spacer()
-            Text("Apple Music 风格播放器 · 酷我音乐")
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(.white.opacity(0.32))
             Spacer()
             AnimeAirPlayButton()
                 .frame(width: 36, height: 36)
@@ -735,5 +731,48 @@ struct MusicPlayerView: View {
         guard seconds.isFinite, seconds >= 0 else { return "0:00" }
         let total = Int(seconds)
         return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+/// Apple Music 风格细进度条：无大圆点滑块，整条区域可拖动/点击定位
+private struct MusicProgressBar: View {
+    let value: Double
+    let total: Double
+    let onEditingChanged: (Bool) -> Void
+    let onChanged: (Double) -> Void
+
+    @State private var dragging = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = max(geo.size.width, 1)
+            let ratio = min(1, max(0, value / max(total, 0.01)))
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.white.opacity(0.24))
+                    .frame(height: 4)
+                Capsule()
+                    .fill(Color.white)
+                    .frame(width: max(0, width * ratio), height: 4)
+            }
+            .frame(maxHeight: .infinity, alignment: .center)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                    .onChanged { g in
+                        if !dragging {
+                            dragging = true
+                            onEditingChanged(true)
+                        }
+                        let r = min(1, max(0, g.location.x / width))
+                        onChanged(r * total)
+                    }
+                    .onEnded { _ in
+                        dragging = false
+                        onEditingChanged(false)
+                    }
+            )
+        }
+        .frame(height: 26)
     }
 }
