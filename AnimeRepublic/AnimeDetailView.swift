@@ -90,7 +90,7 @@ struct AnimeDetailView: View {
                 baseColor.ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     ZStack(alignment: .top) {
-                        heroBackdrop(height: max(700, UIScreen.main.bounds.height))
+                        heroBackdrop(width: geo.size.width, height: max(700, geo.size.height))
                         VStack(spacing: 14) {
                             if loading && detail == nil {
                                 VStack(spacing: 12) {
@@ -119,7 +119,7 @@ struct AnimeDetailView: View {
                                 .padding(.top, 150)
                             } else if let detail {
                                 // 上半部分留给清晰海报主画面
-                                Spacer().frame(height: max(320, UIScreen.main.bounds.height * 0.46))
+                                Spacer().frame(height: max(320, geo.size.height * 0.46))
                                 heroInfo(detail)
                                 detailsCard(detail)
                                 sourceSection
@@ -129,9 +129,14 @@ struct AnimeDetailView: View {
                         .padding(.horizontal, 16)
                         .padding(.bottom, 50)
                     }
+                    .frame(width: geo.size.width, alignment: .top)
                 }
+                .frame(width: geo.size.width)
+                .clipped()
                 .ignoresSafeArea(edges: .top)
             }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
         }
         .ignoresSafeArea(edges: .top)
         .navigationTitle("")
@@ -161,8 +166,7 @@ struct AnimeDetailView: View {
 
     // MARK: 全屏头部背景（上半清晰海报 → 下半模糊延伸 → 海报取色底色）
 
-    private func heroBackdrop(height: CGFloat) -> some View {
-        let width = UIScreen.main.bounds.width
+    private func heroBackdrop(width: CGFloat, height: CGFloat) -> some View {
         let posterHeight = height * 0.56
         return ZStack(alignment: .top) {
             baseColor
@@ -518,14 +522,14 @@ struct AnimeDetailView: View {
             VStack(spacing: 3) {
                 Text(ep)
                     .font(AnimeFont.s(size: 12, weight: watched ? .bold : .medium))
-                    .foregroundStyle(watched ? .white : Color.primary.opacity(0.82))
+                    .foregroundStyle(watched ? AnimeColor.blue : Color.primary.opacity(0.82))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 if watched, let rec {
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Color.white.opacity(0.3))
-                            Capsule().fill(Color.white)
+                            Capsule().fill(Color.primary.opacity(0.18))
+                            Capsule().fill(AnimeColor.blue)
                                 .frame(width: max(4, geo.size.width * rec.progress))
                         }
                     }
@@ -536,15 +540,12 @@ struct AnimeDetailView: View {
             .frame(width: 82)
             .frame(height: 42)
             .background {
-                if watched {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous).fill(AnimeColor.blue)
-                } else {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.12))
-                }
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(watched ? Color.primary.opacity(0.06) : Color.primary.opacity(0.08))
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(watched ? Color.clear : Color.white.opacity(0.25), lineWidth: 0.8)
+                    .strokeBorder(watched ? AnimeColor.blue.opacity(0.45) : Color.primary.opacity(0.12), lineWidth: 0.8)
             }
         }
         .buttonStyle(.plain)
