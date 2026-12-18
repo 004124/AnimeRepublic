@@ -20,6 +20,7 @@ struct AnimeFavoritesList: View {
 
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
+    @State private var chromeToken = UUID().uuidString
 
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
@@ -100,6 +101,8 @@ struct AnimeFavoritesList: View {
                 .padding(.bottom, showsHeader ? 120 : 40)
             }
         }
+        .onAppear { AppChromeState.shared.hideDock(chromeToken) }
+        .onDisappear { AppChromeState.shared.showDock(chromeToken) }
     }
 }
 
@@ -120,6 +123,7 @@ struct AnimeHistoryList: View {
 
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
+    @State private var chromeToken = UUID().uuidString
     @State private var confirmClear = false
 
     var body: some View {
@@ -186,6 +190,8 @@ struct AnimeHistoryList: View {
         } message: {
             Text(L("清空后无法恢复，收藏不受影响。"))
         }
+        .onAppear { AppChromeState.shared.hideDock(chromeToken) }
+        .onDisappear { AppChromeState.shared.showDock(chromeToken) }
     }
 
     private var clearButton: some View {

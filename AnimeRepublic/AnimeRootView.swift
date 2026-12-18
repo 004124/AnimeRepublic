@@ -1,5 +1,33 @@
 import SwiftUI
 
+/// 二级页面显示时隐藏底部 Dock（详情 / 搜索 / 历史 / 收藏）
+final class AppChromeState: ObservableObject {
+    static let shared = AppChromeState()
+    @Published private(set) var dockHidden = false
+    private var tokens = Set<String>()
+
+    func hideDock(_ token: String) {
+        tokens.insert(token)
+        sync()
+    }
+
+    func showDock(_ token: String) {
+        tokens.remove(token)
+        sync()
+    }
+
+    private func sync() {
+        let hidden = !tokens.isEmpty
+        if dockHidden != hidden {
+            DispatchQueue.main.async {
+                if self.dockHidden != hidden {
+                    self.dockHidden = hidden
+                }
+            }
+        }
+    }
+}
+
 enum AnimeTab: String, CaseIterable, Identifiable {
     case home
     case live
@@ -30,6 +58,7 @@ struct AnimeRootView: View {
     @State private var showMusicPlayer = false
     @ObservedObject private var music = MusicPlayerViewModel.shared
     @ObservedObject private var dockState = MusicDockState.shared
+    @ObservedObject private var chrome = AppChromeState.shared
     @AppStorage("anime.appearance") private var appearance = "system"
     @AppStorage("anime.lang") private var langRaw = "zh"
 
@@ -63,32 +92,36 @@ struct AnimeRootView: View {
                     .allowsHitTesting(tab == .settings)
             }
 
-            VStack(spacing: 6) {
-                if music.hasSession && !dockState.compact {
-                    MusicMiniPlayerView(vm: music) {
-                        showMusicPlayer = true
-                    }
-                    .padding(.horizontal, 12)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-                ZStack(alignment: .bottomTrailing) {
-                    AnimeTabBar(selection: $tab)
-                        .padding(.horizontal, 12)
-                    if music.hasSession && dockState.compact {
-                        MusicMiniPlayerCircle(vm: music) {
+            if !chrome.dockHidden {
+                VStack(spacing: 6) {
+                    if music.hasSession && !dockState.compact {
+                        MusicMiniPlayerView(vm: music) {
                             showMusicPlayer = true
                         }
-                        .padding(.trailing, 18)
-                        .padding(.bottom, 12)
-                        .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+                        .padding(.horizontal, 12)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                    ZStack(alignment: .bottomTrailing) {
+                        AnimeTabBar(selection: $tab)
+                            .padding(.horizontal, 12)
+                        if music.hasSession && dockState.compact {
+                            MusicMiniPlayerCircle(vm: music) {
+                                showMusicPlayer = true
+                            }
+                            .padding(.trailing, 18)
+                            .padding(.bottom, 12)
+                            .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+                        }
                     }
                 }
+                .opacity(keyboardShown ? 0 : 1)
+                .ignoresSafeArea(.keyboard, edges: .bottom)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .animation(.spring(response: 0.32, dampingFraction: 0.86), value: music.hasSession)
+                .animation(.spring(response: 0.30, dampingFraction: 0.86), value: dockState.compact)
             }
-            .opacity(keyboardShown ? 0 : 1)
-            .ignoresSafeArea(.keyboard, edges: .bottom)
-            .animation(.spring(response: 0.32, dampingFraction: 0.86), value: music.hasSession)
-            .animation(.spring(response: 0.30, dampingFraction: 0.86), value: dockState.compact)
         }
+        .animation(.easeInOut(duration: 0.2), value: chrome.dockHidden)
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .onChange(of: tab) { _ in
             if dockState.compact { dockState.compact = false }

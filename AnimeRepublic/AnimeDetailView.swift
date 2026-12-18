@@ -18,6 +18,7 @@ struct AnimeDetailView: View {
     @State private var playRequest: PlayRequest?
     @State private var musicRequest: MusicPlayRequest?
     @State private var didAutoResume = false
+    @State private var chromeToken = UUID().uuidString
 
     private let epColumns = [GridItem(.adaptive(minimum: 78), spacing: 8)]
 
@@ -103,6 +104,8 @@ struct AnimeDetailView: View {
         .task {
             if detail == nil { await load() }
         }
+        .onAppear { AppChromeState.shared.hideDock(chromeToken) }
+        .onDisappear { AppChromeState.shared.showDock(chromeToken) }
     }
 
     // MARK: 海报模糊背景

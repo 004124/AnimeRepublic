@@ -475,6 +475,7 @@ struct AnimeSearchView: View {
     @State private var skippedCount = 0
     @State private var failedCount = 0
     @State private var errorText: String?
+    @State private var chromeToken = UUID().uuidString
 
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
@@ -508,6 +509,8 @@ struct AnimeSearchView: View {
         }
         .navigationTitle("聚合搜索")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { AppChromeState.shared.hideDock(chromeToken) }
+        .onDisappear { AppChromeState.shared.showDock(chromeToken) }
     }
 
     private var searchBar: some View {
