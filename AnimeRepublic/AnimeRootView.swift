@@ -64,26 +64,25 @@ struct AnimeRootView: View {
             }
 
             VStack(spacing: 6) {
-                if music.hasSession {
-                    if dockState.compact {
-                        HStack {
-                            Spacer(minLength: 0)
-                            MusicMiniPlayerCircle(vm: music) {
-                                showMusicPlayer = true
-                            }
-                        }
-                        .padding(.horizontal, 18)
-                        .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
-                    } else {
-                        MusicMiniPlayerView(vm: music) {
+                if music.hasSession && !dockState.compact {
+                    MusicMiniPlayerView(vm: music) {
+                        showMusicPlayer = true
+                    }
+                    .padding(.horizontal, 12)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                ZStack(alignment: .bottomTrailing) {
+                    AnimeTabBar(selection: $tab)
+                        .padding(.horizontal, 12)
+                    if music.hasSession && dockState.compact {
+                        MusicMiniPlayerCircle(vm: music) {
                             showMusicPlayer = true
                         }
-                        .padding(.horizontal, 12)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .padding(.trailing, 18)
+                        .padding(.bottom, 12)
+                        .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
                     }
                 }
-                AnimeTabBar(selection: $tab)
-                    .padding(.horizontal, 12)
             }
             .opacity(keyboardShown ? 0 : 1)
             .ignoresSafeArea(.keyboard, edges: .bottom)

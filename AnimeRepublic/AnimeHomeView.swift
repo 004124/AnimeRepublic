@@ -19,6 +19,7 @@ private struct HomeScrollOffsetKey: PreferenceKey {
 struct AnimeHomeView: View {
     @EnvironmentObject private var store: SubscriptionStore
     @ObservedObject private var dockState = MusicDockState.shared
+    @State private var homeTopY: CGFloat?
     @State private var channels: [AnimeChannel] = []
     @State private var selectedChannelID: String = ""
     @State private var filters = AnimeFilters()
@@ -42,6 +43,11 @@ struct AnimeHomeView: View {
             ZStack {
                 AnimeBackground()
                 ScrollView(showsIndicators: false) {
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: HomeScrollOffsetKey.self,
+                                               value: proxy.frame(in: .global).minY)
+                    }
+                    .frame(height: 1)
                     LazyVStack(spacing: 12) {
                         header
                         sourceBar
@@ -52,17 +58,15 @@ struct AnimeHomeView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
                     .padding(.bottom, 120)
-                    .background {
-                        GeometryReader { proxy in
-                            Color.clear.preference(key: HomeScrollOffsetKey.self,
-                                                   value: proxy.frame(in: .named("homeScroll")).minY)
-                        }
-                    }
                 }
-                .coordinateSpace(name: "homeScroll")
                 .refreshable { await reload() }
-                .onPreferenceChange(HomeScrollOffsetKey.self) { offset in
-                    let compact = offset < -6
+                .onPreferenceChange(HomeScrollOffsetKey.self) { y in
+                    let baseline = homeTopY ?? y
+                    if homeTopY == nil {
+                        DispatchQueue.main.async { homeTopY = y }
+                    }
+                    let offset = y - baseline
+                    let compact = offset < -6 || offset > 8
                     if compact != dockState.compact {
                         DispatchQueue.main.async {
                             if compact != dockState.compact {

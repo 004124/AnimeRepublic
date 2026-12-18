@@ -312,6 +312,7 @@ final class MusicPlayerViewModel: ObservableObject {
     }
 
     func play() {
+        prepareAudioSession()
         if duration > 0 && currentTime >= duration - 0.5 {
             seek(to: 0)
         }
