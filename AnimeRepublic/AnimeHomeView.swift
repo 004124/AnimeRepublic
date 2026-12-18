@@ -7,10 +7,18 @@ enum HomeRoute: Hashable {
     case detail(AnimeItem)
 }
 
+private struct HomeScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
 // MARK: - 首页
 
 struct AnimeHomeView: View {
     @EnvironmentObject private var store: SubscriptionStore
+    @ObservedObject private var dockState = MusicDockState.shared
     @State private var channels: [AnimeChannel] = []
     @State private var selectedChannelID: String = ""
     @State private var filters = AnimeFilters()
@@ -44,8 +52,25 @@ struct AnimeHomeView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
                     .padding(.bottom, 120)
+                    .background {
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: HomeScrollOffsetKey.self,
+                                                   value: proxy.frame(in: .named("homeScroll")).minY)
+                        }
+                    }
                 }
+                .coordinateSpace(name: "homeScroll")
                 .refreshable { await reload() }
+                .onPreferenceChange(HomeScrollOffsetKey.self) { offset in
+                    let compact = offset < -28
+                    if compact != dockState.compact {
+                        DispatchQueue.main.async {
+                            if compact != dockState.compact {
+                                dockState.compact = compact
+                            }
+                        }
+                    }
+                }
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: HomeRoute.self) { route in

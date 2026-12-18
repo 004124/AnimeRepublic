@@ -947,6 +947,12 @@ struct MusicPlayerView: View {
     }
 }
 
+/// 首页滚动状态：迷你播放器收起为圆形
+final class MusicDockState: ObservableObject {
+    static let shared = MusicDockState()
+    @Published var compact = false
+}
+
 /// 底部 Dock 上方的迷你音乐播放器（音乐退出全屏后继续播放）
 struct MusicMiniPlayerView: View {
     @ObservedObject var vm: MusicPlayerViewModel
@@ -955,80 +961,76 @@ struct MusicMiniPlayerView: View {
     @State private var artwork: UIImage?
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Button(action: onTap) {
-                    HStack(spacing: 10) {
-                        ZStack {
-                            if let artwork {
-                                Image(uiImage: artwork)
-                                    .resizable()
-                                    .scaledToFill()
-                            } else {
-                                LinearGradient(colors: [AnimeColor.purple, AnimeColor.blue],
-                                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                                    .overlay {
-                                        Image(systemName: "music.note")
-                                            .font(.system(size: 15, weight: .semibold))
-                                            .foregroundStyle(.white.opacity(0.8))
-                                    }
-                            }
+        HStack(spacing: 8) {
+            Button(action: onTap) {
+                HStack(spacing: 10) {
+                    ZStack {
+                        if let artwork {
+                            Image(uiImage: artwork)
+                                .resizable()
+                                .scaledToFill()
+                        } else {
+                            LinearGradient(colors: [AnimeColor.purple, AnimeColor.blue],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                                .overlay {
+                                    Image(systemName: "music.note")
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundStyle(.white.opacity(0.8))
+                                }
                         }
-                        .frame(width: 42, height: 42)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(vm.trackTitle)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Color.primary.opacity(0.92))
-                                .lineLimit(1)
-                            Text(vm.request.name)
-                                .font(.system(size: 11))
-                                .foregroundStyle(Color.primary.opacity(0.52))
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
                     }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                    .frame(width: 42, height: 42)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-                Button {
-                    vm.togglePlay()
-                } label: {
-                    Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(Color.primary.opacity(0.88))
-                        .frame(width: 36, height: 36)
-                        .background(Color.primary.opacity(0.07), in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(vm.trackTitle)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Color.primary.opacity(0.92))
+                            .lineLimit(1)
+                        Text(vm.request.name)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.primary.opacity(0.52))
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
-
-                Button {
-                    vm.next(auto: false)
-                } label: {
-                    Image(systemName: "forward.end.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.primary.opacity(0.78))
-                        .frame(width: 34, height: 36)
-                }
-                .buttonStyle(.plain)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .buttonStyle(.plain)
 
-            GeometryReader { geo in
-                let ratio = vm.duration > 0 ? min(1, max(0, vm.currentTime / vm.duration)) : 0
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.08))
-                    Capsule().fill(AnimeColor.pink)
-                        .frame(width: max(0, geo.size.width * ratio))
-                }
+            Button {
+                vm.previous()
+            } label: {
+                Image(systemName: "backward.end.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.primary.opacity(0.75))
+                    .frame(width: 28, height: 36)
             }
-            .frame(height: 2)
-            .padding(.horizontal, 14)
-            .padding(.bottom, 5)
+            .buttonStyle(.plain)
+
+            Button {
+                vm.togglePlay()
+            } label: {
+                Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(Color.primary.opacity(0.88))
+                    .frame(width: 36, height: 36)
+                    .background(Color.primary.opacity(0.07), in: Circle())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                vm.next(auto: false)
+            } label: {
+                Image(systemName: "forward.end.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.primary.opacity(0.75))
+                    .frame(width: 28, height: 36)
+            }
+            .buttonStyle(.plain)
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -1039,6 +1041,59 @@ struct MusicMiniPlayerView: View {
             artwork = nil
             if !vm.request.pic.isEmpty {
                 artwork = await AnimeImageLoader.shared.load(vm.request.pic, maxPixel: 160)
+            }
+        }
+    }
+}
+
+/// 收起状态：Dock 右侧圆形封面按钮（Apple Music 风格）
+struct MusicMiniPlayerCircle: View {
+    @ObservedObject var vm: MusicPlayerViewModel
+    var onTap: () -> Void
+
+    @State private var artwork: UIImage?
+
+    var body: some View {
+        Button(action: onTap) {
+            ZStack(alignment: .bottomTrailing) {
+                ZStack {
+                    if let artwork {
+                        Image(uiImage: artwork)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        LinearGradient(colors: [AnimeColor.purple, AnimeColor.blue],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                            .overlay {
+                                Image(systemName: "music.note")
+                                    .font(.system(size: 18, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(0.85))
+                            }
+                    }
+                }
+                .frame(width: 52, height: 52)
+                .clipShape(Circle())
+                .overlay {
+                    Circle().strokeBorder(Color.white.opacity(0.75), lineWidth: 1.5)
+                }
+                .shadow(color: .black.opacity(0.28), radius: 10, x: 0, y: 5)
+
+                Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 18, height: 18)
+                    .background(Color.black.opacity(0.72), in: Circle())
+                    .overlay {
+                        Circle().strokeBorder(Color.white.opacity(0.65), lineWidth: 1)
+                    }
+                    .offset(x: 2, y: 2)
+            }
+        }
+        .buttonStyle(.plain)
+        .task(id: vm.request.pic) {
+            artwork = nil
+            if !vm.request.pic.isEmpty {
+                artwork = await AnimeImageLoader.shared.load(vm.request.pic, maxPixel: 180)
             }
         }
     }

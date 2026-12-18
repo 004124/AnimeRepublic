@@ -3,8 +3,6 @@ import SwiftUI
 enum AnimeTab: String, CaseIterable, Identifiable {
     case home
     case live
-    case favorites
-    case history
     case settings
 
     var id: String { rawValue }
@@ -13,8 +11,6 @@ enum AnimeTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return L("首页")
         case .live: return L("直播")
-        case .favorites: return L("收藏")
-        case .history: return L("历史")
         case .settings: return L("设置")
         }
     }
@@ -23,8 +19,6 @@ enum AnimeTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "house.fill"
         case .live: return "tv.fill"
-        case .favorites: return "heart.fill"
-        case .history: return "clock.arrow.circlepath"
         case .settings: return "gearshape.fill"
         }
     }
@@ -35,6 +29,7 @@ struct AnimeRootView: View {
     @State private var keyboardShown = false
     @State private var showMusicPlayer = false
     @ObservedObject private var music = MusicPlayerViewModel.shared
+    @ObservedObject private var dockState = MusicDockState.shared
     @AppStorage("anime.appearance") private var appearance = "system"
     @AppStorage("anime.lang") private var langRaw = "zh"
 
@@ -63,14 +58,6 @@ struct AnimeRootView: View {
                     .opacity(tab == .live ? 1 : 0)
                     .allowsHitTesting(tab == .live)
 
-                AnimeFavoritesView()
-                    .opacity(tab == .favorites ? 1 : 0)
-                    .allowsHitTesting(tab == .favorites)
-
-                AnimeHistoryView()
-                    .opacity(tab == .history ? 1 : 0)
-                    .allowsHitTesting(tab == .history)
-
                 AnimeSettingsView()
                     .opacity(tab == .settings ? 1 : 0)
                     .allowsHitTesting(tab == .settings)
@@ -78,20 +65,38 @@ struct AnimeRootView: View {
 
             VStack(spacing: 6) {
                 if music.hasSession {
-                    MusicMiniPlayerView(vm: music) {
-                        showMusicPlayer = true
+                    if dockState.compact {
+                        HStack {
+                            Spacer(minLength: 0)
+                            MusicMiniPlayerCircle(vm: music) {
+                                showMusicPlayer = true
+                            }
+                        }
+                        .padding(.horizontal, 18)
+                        .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+                    } else {
+                        MusicMiniPlayerView(vm: music) {
+                            showMusicPlayer = true
+                        }
+                        .padding(.horizontal, 12)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    .padding(.horizontal, 12)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 AnimeTabBar(selection: $tab)
                     .padding(.horizontal, 12)
             }
             .opacity(keyboardShown ? 0 : 1)
             .ignoresSafeArea(.keyboard, edges: .bottom)
-            .animation(.spring(response: 0.32, dampingFraction: 0.88), value: music.hasSession)
+            .animation(.spring(response: 0.32, dampingFraction: 0.86), value: music.hasSession)
+            .animation(.spring(response: 0.30, dampingFraction: 0.86), value: dockState.compact)
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .onChange(of: tab) { _ in
+            if dockState.compact { dockState.compact = false }
+        }
+        .onChange(of: showMusicPlayer) { newValue in
+            if !newValue && dockState.compact { dockState.compact = false }
+        }
         .fullScreenCover(isPresented: $showMusicPlayer) {
             Group {
                 if music.hasSession {
