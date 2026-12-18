@@ -655,7 +655,11 @@ struct AnimeSearchView: View {
                 .font(AnimeFont.s(size: 12, weight: .medium))
                 .foregroundStyle(Color.primary.opacity(0.55))
             Spacer()
-            if skippedCount > 0 {
+            if failedCount > 0 {
+                Text("失败 \(failedCount) 个源")
+                    .font(AnimeFont.s(size: 10.5))
+                    .foregroundStyle(AnimeColor.orange.opacity(0.75))
+            } else if skippedCount > 0 {
                 Text("跳过 \(skippedCount) 个 JAR/PY 源")
                     .font(AnimeFont.s(size: 10.5))
                     .foregroundStyle(Color.primary.opacity(0.35))

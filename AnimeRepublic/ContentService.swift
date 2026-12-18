@@ -97,16 +97,38 @@ enum GenericCMS {
 
     // MARK: 请求
 
-    private static func fetch(_ api: String, _ params: [String: String]) async throws -> Raw {
-        var urlString = api.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// 统一拼接 CMS 接口地址：兼容末尾带 `/`、`?`/`&`、已有查询参数和 `apikey` 的第三方源，
+    /// 并覆盖旧的 ac/wd/ids/pg/t 参数，避免出现重复参数或 `??ac=` 导致搜索失效。
+    private static func buildURL(_ api: String, _ params: [String: String]) -> String {
+        let raw = api.trimmingCharacters(in: .whitespacesAndNewlines)
+        var base = raw
+        var extras: [(String, String)] = []
+        if let qIndex = raw.firstIndex(of: "?") {
+            base = String(raw[..<qIndex])
+            let query = String(raw[raw.index(after: qIndex)...])
+            for pair in query.split(separator: "&", omittingEmptySubsequences: true) {
+                let text = String(pair)
+                let parts = text.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                let key = parts.first.map(String.init) ?? ""
+                let value = parts.count > 1 ? String(parts[1]) : ""
+                let reserved = ["ac", "wd", "ids", "pg", "t"].contains(key) || params[key] != nil
+                if !reserved { extras.append((key, value)) }
+            }
+        }
+        base = base.trimmingCharacters(in: CharacterSet(charactersIn: "?&"))
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-_.~")
-        let query = params.filter { !$0.value.isEmpty }.map {
-            "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: allowed) ?? $0.value)"
-        }.joined(separator: "&")
-        if !query.isEmpty {
-            urlString += (urlString.contains("?") ? "&" : "?") + query
+        var queryParts: [String] = extras.map { pair in
+            "\(pair.0)=\(pair.1.addingPercentEncoding(withAllowedCharacters: allowed) ?? pair.1)"
         }
+        for (key, value) in params where !value.isEmpty {
+            queryParts.append("\(key)=\(value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value)")
+        }
+        return base + (queryParts.isEmpty ? "" : "?" + queryParts.joined(separator: "&"))
+    }
+
+    private static func fetch(_ api: String, _ params: [String: String]) async throws -> Raw {
+        let urlString = buildURL(api, params)
         guard let url = URL(string: urlString) else { throw AnimeError.message("源接口地址无效") }
 
         // 很多 CMS / TVBox 接口会校验 UA（拉取订阅时用 okhttp 才好使），依次尝试 TVBox UA
@@ -191,14 +213,17 @@ enum GenericCMS {
     // MARK: 列表 & 搜索
 
     private static func parseItem(_ row: [String: Any], cid: String) -> AnimeItem? {
-        let id = str(row["vod_id"])
+        let id = str(row["vod_id"]).isEmpty ? str(row["id"]) : str(row["vod_id"])
         guard !id.isEmpty else { return nil }
+        let name = str(row["vod_name"]).isEmpty ? str(row["name"]) : str(row["vod_name"])
+        let pic = str(row["vod_pic"]).isEmpty ? str(row["pic"]) : str(row["vod_pic"])
+        let remark = str(row["vod_remarks"]).isEmpty ? str(row["remark"]) : str(row["vod_remarks"])
         return AnimeItem(id: id,
-                         name: str(row["vod_name"]),
-                         pic: str(row["vod_pic"]),
-                         remark: str(row["vod_remarks"]),
-                         year: str(row["vod_year"]),
-                         area: str(row["vod_area"]),
+                         name: name,
+                         pic: pic,
+                         remark: remark,
+                         year: str(row["vod_year"]).isEmpty ? str(row["year"]) : str(row["vod_year"]),
+                         area: str(row["vod_area"]).isEmpty ? str(row["area"]) : str(row["vod_area"]),
                          cid: cid)
     }
 
@@ -237,22 +262,41 @@ enum GenericCMS {
     }
 
     static func search(api: String, key: String, page: Int) async throws -> [AnimeItem] {
-        let raw = try await fetch(api, ["ac": "videolist", "wd": key, "pg": String(page)])
-        if let obj = jsonDict(raw) {
-            let list = obj["list"] as? [[String: Any]] ?? []
-            return list.compactMap { parseItem($0, cid: "") }
+        var lastError: Error = AnimeError.message("该源不支持搜索或返回格式异常")
+        var parsedEmpty = false
+        // 不同 TVBox CMS 源对 ac 参数支持不一致：部分只认 detail，部分只认 videolist
+        for ac in ["videolist", "detail"] {
+            do {
+                let raw = try await fetch(api, ["ac": ac, "wd": key, "pg": String(page)])
+                if let obj = jsonDict(raw) {
+                    let list = obj["list"] as? [[String: Any]] ?? []
+                    let items = list.compactMap { parseItem($0, cid: "") }
+                    if !items.isEmpty { return items }
+                    parsedEmpty = true
+                    continue
+                }
+                if looksLikeXML(raw), let root = CMSXMLTreeBuilder.parse(raw.data) {
+                    let items = root.descendants("video").compactMap { parseXMLItem($0, cid: "") }
+                    if !items.isEmpty { return items }
+                    parsedEmpty = true
+                    continue
+                }
+                lastError = AnimeError.message("该源不支持搜索或返回格式异常")
+            } catch {
+                lastError = error
+            }
         }
-        if looksLikeXML(raw), let root = CMSXMLTreeBuilder.parse(raw.data) {
-            return root.descendants("video").compactMap { parseXMLItem($0, cid: "") }
-        }
-        throw AnimeError.message("该源不支持搜索或返回格式异常")
+        if parsedEmpty { return [] }
+        throw lastError
     }
 
     // MARK: 详情
 
     private static func detailFromJSONRow(_ row: [String: Any], fallbackId: String) -> AnimeDetail {
-        let fromNames = str(row["vod_play_from"]).components(separatedBy: "$$$")
-        let groups = str(row["vod_play_url"]).components(separatedBy: "$$$")
+        let playFrom = str(row["vod_play_from"]).isEmpty ? str(row["play_from"]) : str(row["vod_play_from"])
+        let playURL = str(row["vod_play_url"]).isEmpty ? str(row["play_url"]) : str(row["vod_play_url"])
+        let fromNames = playFrom.components(separatedBy: "$$$")
+        let groups = playURL.components(separatedBy: "$$$")
         var parts: [AnimePart] = []
         for (index, group) in groups.enumerated() {
             let rawEps = group.components(separatedBy: "#").filter { !$0.isEmpty }
@@ -277,15 +321,16 @@ enum GenericCMS {
             let name = index < fromNames.count && !fromNames[index].isEmpty ? fromNames[index] : "线路\(index + 1)"
             parts.append(AnimePart(play: "g\(index)", playZh: name, episodes: titles, directURLs: urls))
         }
-        return AnimeDetail(id: str(row["vod_id"]).isEmpty ? fallbackId : str(row["vod_id"]),
-                           name: str(row["vod_name"]),
-                           pic: str(row["vod_pic"]),
-                           year: str(row["vod_year"]),
-                           area: str(row["vod_area"]),
-                           remark: str(row["vod_remarks"]),
-                           actor: str(row["vod_actor"]),
-                           director: str(row["vod_director"]),
-                           content: clean(str(row["vod_content"])),
+        let contentRaw = str(row["vod_content"]).isEmpty ? (str(row["content"]).isEmpty ? str(row["des"]) : str(row["content"])) : str(row["vod_content"])
+        return AnimeDetail(id: str(row["vod_id"]).isEmpty ? (str(row["id"]).isEmpty ? fallbackId : str(row["id"])) : str(row["vod_id"]),
+                           name: str(row["vod_name"]).isEmpty ? str(row["name"]) : str(row["vod_name"]),
+                           pic: str(row["vod_pic"]).isEmpty ? str(row["pic"]) : str(row["vod_pic"]),
+                           year: str(row["vod_year"]).isEmpty ? str(row["year"]) : str(row["vod_year"]),
+                           area: str(row["vod_area"]).isEmpty ? str(row["area"]) : str(row["vod_area"]),
+                           remark: str(row["vod_remarks"]).isEmpty ? str(row["remark"]) : str(row["vod_remarks"]),
+                           actor: str(row["vod_actor"]).isEmpty ? str(row["actor"]) : str(row["vod_actor"]),
+                           director: str(row["vod_director"]).isEmpty ? str(row["director"]) : str(row["vod_director"]),
+                           content: clean(contentRaw),
                            parts: parts)
     }
 
