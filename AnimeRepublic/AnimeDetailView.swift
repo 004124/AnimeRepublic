@@ -87,7 +87,7 @@ struct AnimeDetailView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                baseColor.ignoresSafeArea()
+                baseColor.ignoresSafeArea(edges: .all)
                 ScrollView(showsIndicators: false) {
                     ZStack(alignment: .top) {
                         heroBackdrop(width: geo.size.width, height: max(700, geo.size.height))
@@ -133,12 +133,13 @@ struct AnimeDetailView: View {
                 }
                 .frame(width: geo.size.width)
                 .clipped()
-                .ignoresSafeArea(edges: .top)
+                .ignoresSafeArea(edges: [.top, .bottom])
             }
-            .frame(width: geo.size.width, height: geo.size.height)
+            .frame(width: geo.size.width)
+            .frame(maxHeight: .infinity)
             .clipped()
         }
-        .ignoresSafeArea(edges: .top)
+        .ignoresSafeArea(edges: [.top, .bottom])
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
