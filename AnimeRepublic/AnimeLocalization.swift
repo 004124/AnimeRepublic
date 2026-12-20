@@ -230,11 +230,13 @@ enum AnimeFont {
         return .system(size: size)
     }
 
-    /// 影片标题：中文用 ch.ttf，维吾尔语/其他用 uy.ttf
+    /// 影片详情页播放按钮上方的标题：维语界面用 uy.ttf，中文界面用 ch.ttf
     static func movieTitle(_ text: String, size: CGFloat) -> Font {
-        if containsChinese(text) { return ch(size: size) }
-        if containsArabicScript(text) { return uy(size: size) }
-        return uy(size: size)
+        switch LangStore.current {
+        case .zh: return ch(size: size)
+        case .ug: return uy(size: size)
+        case .en: return .system(size: size, weight: .heavy)
+        }
     }
 
     static func containsArabicScript(_ text: String) -> Bool {
@@ -250,10 +252,7 @@ enum AnimeFont {
     }
 
     static func s(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
-        if LangStore.current == .zh, let uiFont = chUIFont(size: size) {
-            return Font(uiFont)
-        }
-        // 维吾尔语 / 兜底沿用 Uyfonts11；English 使用系统字体
+        // 全局中文 / 维吾尔语统一沿用 Uyfonts11；English 使用系统字体
         if LangStore.current != .en, let uiFont = customUIFont(size: size) {
             return Font(uiFont)
         }
@@ -261,9 +260,7 @@ enum AnimeFont {
     }
 
     static func text(_ string: String, size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
-        if containsChinese(string), let uiFont = chUIFont(size: size) {
-            return Font(uiFont)
-        }
+        // 全局中文 / 维吾尔语统一沿用 Uyfonts11；English 使用系统字体
         if LangStore.current != .en, let uiFont = customUIFont(size: size) {
             return Font(uiFont)
         }
