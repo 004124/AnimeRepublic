@@ -31,6 +31,7 @@ final class AppChromeState: ObservableObject {
 enum AnimeTab: String, CaseIterable, Identifiable {
     case home
     case live
+    case more
     case settings
 
     var id: String { rawValue }
@@ -39,6 +40,7 @@ enum AnimeTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return L("首页")
         case .live: return L("直播")
+        case .more: return L("更多")
         case .settings: return L("设置")
         }
     }
@@ -47,6 +49,7 @@ enum AnimeTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "house.fill"
         case .live: return "tv.fill"
+        case .more: return "square.grid.2x2.fill"
         case .settings: return "gearshape.fill"
         }
     }
@@ -86,6 +89,10 @@ struct AnimeRootView: View {
                 AnimeLiveView()
                     .opacity(tab == .live ? 1 : 0)
                     .allowsHitTesting(tab == .live)
+
+                AnimeMoreView()
+                    .opacity(tab == .more ? 1 : 0)
+                    .allowsHitTesting(tab == .more)
 
                 AnimeSettingsView()
                     .opacity(tab == .settings ? 1 : 0)

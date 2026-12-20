@@ -30,6 +30,7 @@ struct AnimeHomeView: View {
     @State private var loadingMore = false
     @State private var errorText: String?
     @State private var initialized = false
+    @State private var carouselIndex = 0
     @State private var path: [HomeRoute] = []
 
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
@@ -50,9 +51,7 @@ struct AnimeHomeView: View {
                     .frame(height: 1)
                     LazyVStack(spacing: 12) {
                         header
-                        sourceBar
-                        channelBar
-                        if selectedChannel != nil { filterBar }
+                        if !items.isEmpty { carouselSection }
                         content
                     }
                     .padding(.horizontal, 16)
@@ -100,6 +99,7 @@ struct AnimeHomeView: View {
                     items = []
                     total = 0
                     filters = AnimeFilters()
+                    carouselIndex = 0
                     errorText = nil
                     loading = true
                 }
@@ -110,14 +110,6 @@ struct AnimeHomeView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Greasy TV")
-                    .font(AnimeFont.s(size: 26, weight: .heavy))
-                    .foregroundStyle(Color.primary)
-                Text(L("日漫 · 国漫 · 剧场版 · 在线高清播放"))
-                    .font(AnimeFont.s(size: 12))
-                    .foregroundStyle(Color.primary.opacity(0.45))
-            }
             Spacer(minLength: 0)
             Button {
                 path.append(.search)
@@ -131,6 +123,47 @@ struct AnimeHomeView: View {
             .buttonStyle(.plain)
         }
         .padding(.top, 4)
+    }
+
+    // MARK: 首页轮播（当前源前 5 部最新影片）
+
+    private var carouselItems: [AnimeItem] { Array(items.prefix(5)) }
+
+    private var carouselSection: some View {
+        VStack(spacing: 8) {
+            TabView(selection: $carouselIndex) {
+                ForEach(Array(carouselItems.enumerated()), id: \.element.id) { index, item in
+                    HomeCarouselSlide(item: item)
+                        .contentShape(Rectangle())
+                        .onTapGesture { path.append(.detail(item)) }
+                        .tag(index)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: 330)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .task(id: carouselItems.map(\.id).joined(separator: "|")) {
+                guard carouselItems.count > 1 else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 4_000_000_000)
+                    if Task.isCancelled { break }
+                    await MainActor.run {
+                        withAnimation(.easeInOut(duration: 0.45)) {
+                            carouselIndex = (carouselIndex + 1) % max(1, carouselItems.count)
+                        }
+                    }
+                }
+            }
+
+            HStack(spacing: 6) {
+                ForEach(0..<carouselItems.count, id: \.self) { i in
+                    Capsule()
+                        .fill(i == carouselIndex ? AnimeColor.blue : Color.primary.opacity(0.18))
+                        .frame(width: i == carouselIndex ? 18 : 6, height: 6)
+                        .animation(.easeInOut(duration: 0.2), value: carouselIndex)
+                }
+            }
+        }
     }
 
     private var sourceBar: some View {
@@ -361,6 +394,10 @@ struct AnimeHomeView: View {
             await MainActor.run {
                 channels = list
                 if selectedChannelID.isEmpty { selectedChannelID = list.first?.id ?? "" }
+                // 首页轮播取当前源前五部最新影片
+                filters = AnimeFilters()
+                filters.sort = "time"
+                carouselIndex = 0
             }
             if selectedChannelID.isEmpty {
                 await MainActor.run { loading = false; errorText = "没有获取到分类" }
@@ -417,6 +454,91 @@ struct AnimeHomeView: View {
             } catch {
                 await MainActor.run { loadingMore = false }
             }
+        }
+    }
+}
+
+// MARK: - 首页轮播卡片
+
+struct HomeCarouselSlide: View {
+    let item: AnimeItem
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color(uiColor: .secondarySystemBackground)
+
+            Group {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    LinearGradient(colors: [AnimeColor.blue.opacity(0.45), Color(red: 0.05, green: 0.12, blue: 0.30)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 330)
+            .clipped()
+
+            // 与详情页一致的模糊延伸 + 底部取色渐变效果
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 330)
+                    .clipped()
+                    .blur(radius: 26)
+                    .opacity(0.42)
+                    .allowsHitTesting(false)
+            }
+
+            LinearGradient(
+                stops: [
+                    .init(color: Color.clear, location: 0.22),
+                    .init(color: Color.black.opacity(0.28), location: 0.5),
+                    .init(color: Color.black.opacity(0.72), location: 0.78),
+                    .init(color: Color.black.opacity(0.92), location: 1.0)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .allowsHitTesting(false)
+
+            VStack(spacing: 7) {
+                Text(item.name)
+                    .font(AnimeFont.movieTitle(item.name, size: 21))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.78)
+                    .shadow(color: .black.opacity(0.5), radius: 8, x: 0, y: 3)
+
+                let meta = [item.year, item.area, item.remark].filter { !$0.isEmpty }
+                if !meta.isEmpty {
+                    Text(meta.joined(separator: " · "))
+                        .font(AnimeFont.s(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 18)
+        }
+        .frame(height: 330)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+        }
+        .shadow(color: Color.black.opacity(0.28), radius: 16, x: 0, y: 8)
+        .task(id: item.pic) {
+            if let cached = AnimeImageLoader.shared.cached(item.pic) {
+                image = cached
+                return
+            }
+            image = await AnimeImageLoader.shared.load(item.pic, maxPixel: 900)
         }
     }
 }
