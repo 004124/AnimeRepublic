@@ -147,12 +147,22 @@ let zhUg: [String: String] = [
 
 enum AnimeFont {
     private static var cgFont: CGFont?
+    private static var chCGFont: CGFont?
+    private static var uyCGFont: CGFont?
 
     static func registerFonts() {
-        guard let url = Bundle.main.url(forResource: "Uyfonts11", withExtension: "ttf") else { return }
-        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
-        if let provider = CGDataProvider(url: url as CFURL), let font = CGFont(provider) {
-            cgFont = font
+        if let url = Bundle.main.url(forResource: "Uyfonts11", withExtension: "ttf") {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            if let provider = CGDataProvider(url: url as CFURL), let font = CGFont(provider) {
+                cgFont = font
+            }
+        }
+        for (name, isUy) in [("ch", false), ("uy", true)] {
+            guard let url = Bundle.main.url(forResource: name, withExtension: "ttf") else { continue }
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            if let provider = CGDataProvider(url: url as CFURL), let font = CGFont(provider) {
+                if isUy { uyCGFont = font } else { chCGFont = font }
+            }
         }
         applyGlobalAppearance()
     }
@@ -180,10 +190,51 @@ enum AnimeFont {
         UIBarButtonItem.appearance().setTitleTextAttributes([.font: buttonFont], for: .highlighted)
     }
 
-    private static func customUIFont(size: CGFloat) -> UIFont? {
-        guard let cgFont else { return nil }
-        let ctFont = CTFontCreateWithGraphicsFont(cgFont, size, nil, nil)
+    private static func uiFont(from cg: CGFont?, size: CGFloat) -> UIFont? {
+        guard let cg else { return nil }
+        let ctFont = CTFontCreateWithGraphicsFont(cg, size, nil, nil)
         return unsafeBitCast(ctFont, to: UIFont.self)
+    }
+
+    private static func customUIFont(size: CGFloat) -> UIFont? {
+        uiFont(from: cgFont, size: size)
+    }
+
+    private static func chUIFont(size: CGFloat) -> UIFont? {
+        uiFont(from: chCGFont, size: size)
+    }
+
+    private static func uyUIFont(size: CGFloat) -> UIFont? {
+        uiFont(from: uyCGFont, size: size)
+    }
+
+    static func containsChinese(_ text: String) -> Bool {
+        for scalar in text.unicodeScalars {
+            if (0x4E00...0x9FFF).contains(scalar.value) || (0x3400...0x4DBF).contains(scalar.value)
+                || (0xF900...0xFAFF).contains(scalar.value) {
+                return true
+            }
+        }
+        return false
+    }
+
+    static func ch(size: CGFloat) -> Font {
+        if let f = chUIFont(size: size) { return Font(f) }
+        if LangStore.current != .en, let f = customUIFont(size: size) { return Font(f) }
+        return .system(size: size)
+    }
+
+    static func uy(size: CGFloat) -> Font {
+        if let f = uyUIFont(size: size) { return Font(f) }
+        if LangStore.current != .en, let f = customUIFont(size: size) { return Font(f) }
+        return .system(size: size)
+    }
+
+    /// 影片标题：中文用 ch.ttf，维吾尔语/其他用 uy.ttf
+    static func movieTitle(_ text: String, size: CGFloat) -> Font {
+        if containsChinese(text) { return ch(size: size) }
+        if containsArabicScript(text) { return uy(size: size) }
+        return uy(size: size)
     }
 
     static func containsArabicScript(_ text: String) -> Bool {
@@ -199,7 +250,10 @@ enum AnimeFont {
     }
 
     static func s(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
-        // 中文 / 维吾尔语沿用 Uyfonts11；English 使用系统字体，避免该字体的拉丁字形触发 CoreText 崩溃
+        if LangStore.current == .zh, let uiFont = chUIFont(size: size) {
+            return Font(uiFont)
+        }
+        // 维吾尔语 / 兜底沿用 Uyfonts11；English 使用系统字体
         if LangStore.current != .en, let uiFont = customUIFont(size: size) {
             return Font(uiFont)
         }
@@ -207,6 +261,9 @@ enum AnimeFont {
     }
 
     static func text(_ string: String, size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
+        if containsChinese(string), let uiFont = chUIFont(size: size) {
+            return Font(uiFont)
+        }
         if LangStore.current != .en, let uiFont = customUIFont(size: size) {
             return Font(uiFont)
         }

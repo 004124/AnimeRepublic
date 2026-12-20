@@ -235,7 +235,7 @@ struct AnimeDetailView: View {
     private func heroInfo(_ d: AnimeDetail) -> some View {
         VStack(spacing: 11) {
             Text(d.name)
-                .font(AnimeFont.s(size: 25, weight: .heavy))
+                .font(AnimeFont.movieTitle(d.name, size: 25))
                 .foregroundStyle(Color.primary)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)

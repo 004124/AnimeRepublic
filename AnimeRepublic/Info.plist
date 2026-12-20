@@ -58,6 +58,8 @@
 	<key>UIAppFonts</key>
 	<array>
 		<string>Uyfonts11.ttf</string>
+		<string>ch.ttf</string>
+		<string>uy.ttf</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
