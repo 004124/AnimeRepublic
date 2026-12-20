@@ -475,6 +475,7 @@ struct MusicPlayerView: View {
     var onClose: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.layoutDirection) private var layoutDirection
     @EnvironmentObject private var library: AnimeLibrary
     @ObservedObject private var vm = MusicPlayerViewModel.shared
     @State private var artwork: UIImage?
@@ -534,6 +535,7 @@ struct MusicPlayerView: View {
             .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .environment(\.layoutDirection, LangStore.current.layoutDirection)
         .preferredColorScheme(.dark)
         .task(id: request.pic) {
             if request.pic.isEmpty { return }
@@ -597,6 +599,7 @@ struct MusicPlayerView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 16, weight: .bold))
+                        .scaleEffect(x: LangStore.current == .ug ? -1 : 1)
                     Text("返回")
                         .font(.system(size: 14, weight: .semibold))
                 }
@@ -729,6 +732,7 @@ struct MusicPlayerView: View {
                 Image(systemName: "shuffle")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(vm.shuffle ? .white : .white.opacity(0.42))
+                    .scaleEffect(x: LangStore.current == .ug ? -1 : 1)
                     .frame(width: 34, height: 44)
             }
             .buttonStyle(.plain)
@@ -737,6 +741,7 @@ struct MusicPlayerView: View {
                 Image(systemName: "backward.fill")
                     .font(.system(size: 28, weight: .semibold))
                     .foregroundStyle(.white)
+                    .scaleEffect(x: LangStore.current == .ug ? -1 : 1)
                     .frame(width: 48, height: 48)
             }
             .buttonStyle(.plain)
@@ -766,6 +771,7 @@ struct MusicPlayerView: View {
                 Image(systemName: "forward.fill")
                     .font(.system(size: 28, weight: .semibold))
                     .foregroundStyle(.white)
+                    .scaleEffect(x: LangStore.current == .ug ? -1 : 1)
                     .frame(width: 48, height: 48)
             }
             .buttonStyle(.plain)
@@ -774,6 +780,7 @@ struct MusicPlayerView: View {
                 Image(systemName: vm.repeatMode.icon)
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(vm.repeatMode == .off ? .white.opacity(0.42) : .white)
+                    .scaleEffect(x: LangStore.current == .ug ? -1 : 1)
                     .frame(width: 34, height: 44)
             }
             .buttonStyle(.plain)
@@ -959,77 +966,23 @@ struct MusicMiniPlayerView: View {
     @ObservedObject var vm: MusicPlayerViewModel
     var onTap: () -> Void
 
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var artwork: UIImage?
 
+    private var isRTL: Bool { LangStore.current == .ug }
+
     var body: some View {
+        // 手动控制 RTL 镜像顺序，避免系统自动反转导致封面与按钮位置互换
         HStack(spacing: 8) {
-            Button(action: onTap) {
-                HStack(spacing: 10) {
-                    ZStack {
-                        if let artwork {
-                            Image(uiImage: artwork)
-                                .resizable()
-                                .scaledToFill()
-                        } else {
-                            LinearGradient(colors: [AnimeColor.purple, AnimeColor.blue],
-                                           startPoint: .topLeading, endPoint: .bottomTrailing)
-                                .overlay {
-                                    Image(systemName: "music.note")
-                                        .font(.system(size: 15, weight: .semibold))
-                                        .foregroundStyle(.white.opacity(0.8))
-                                }
-                        }
-                    }
-                    .frame(width: 42, height: 42)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(vm.trackTitle)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Color.primary.opacity(0.92))
-                            .lineLimit(1)
-                        Text(vm.request.name)
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.primary.opacity(0.52))
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
+            if isRTL {
+                controlsRow
+                infoButton
+            } else {
+                infoButton
+                controlsRow
             }
-            .buttonStyle(.plain)
-
-            Button {
-                vm.previous()
-            } label: {
-                Image(systemName: "backward.end.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.primary.opacity(0.75))
-                    .frame(width: 28, height: 36)
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                vm.togglePlay()
-            } label: {
-                Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(Color.primary.opacity(0.88))
-                    .frame(width: 36, height: 36)
-                    .background(Color.primary.opacity(0.07), in: Circle())
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                vm.next(auto: false)
-            } label: {
-                Image(systemName: "forward.end.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.primary.opacity(0.75))
-                    .frame(width: 28, height: 36)
-            }
-            .buttonStyle(.plain)
         }
+        .environment(\.layoutDirection, .leftToRight)
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -1044,6 +997,119 @@ struct MusicMiniPlayerView: View {
                 artwork = await AnimeImageLoader.shared.load(vm.request.pic, maxPixel: 160)
             }
         }
+    }
+
+    private var artworkView: some View {
+        ZStack {
+            if let artwork {
+                Image(uiImage: artwork)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                LinearGradient(colors: [AnimeColor.purple, AnimeColor.blue],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .overlay {
+                        Image(systemName: "music.note")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.8))
+                    }
+            }
+        }
+        .frame(width: 42, height: 42)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private var infoButton: some View {
+        Button(action: onTap) {
+            HStack(spacing: 10) {
+                if isRTL {
+                    Spacer(minLength: 0)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(vm.trackTitle)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Color.primary.opacity(0.92))
+                            .lineLimit(1)
+                            .multilineTextAlignment(.trailing)
+                        Text(vm.request.name)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.primary.opacity(0.52))
+                            .lineLimit(1)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    artworkView
+                } else {
+                    artworkView
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(vm.trackTitle)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Color.primary.opacity(0.92))
+                            .lineLimit(1)
+                            .multilineTextAlignment(.leading)
+                        Text(vm.request.name)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.primary.opacity(0.52))
+                            .lineLimit(1)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var controlsRow: some View {
+        HStack(spacing: 0) {
+            if isRTL {
+                nextButton
+                playButton
+                previousButton
+            } else {
+                previousButton
+                playButton
+                nextButton
+            }
+        }
+    }
+
+    private var previousButton: some View {
+        Button {
+            vm.previous()
+        } label: {
+            Image(systemName: "backward.end.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.primary.opacity(0.75))
+                .scaleEffect(x: isRTL ? -1 : 1)
+                .frame(width: 28, height: 36)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var playButton: some View {
+        Button {
+            vm.togglePlay()
+        } label: {
+            Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(Color.primary.opacity(0.88))
+                .frame(width: 36, height: 36)
+                .background(Color.primary.opacity(0.07), in: Circle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var nextButton: some View {
+        Button {
+            vm.next(auto: false)
+        } label: {
+            Image(systemName: "forward.end.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.primary.opacity(0.75))
+                .scaleEffect(x: isRTL ? -1 : 1)
+                .frame(width: 28, height: 36)
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -1107,13 +1173,14 @@ private struct MusicProgressBar: View {
     let onEditingChanged: (Bool) -> Void
     let onChanged: (Double) -> Void
 
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var dragging = false
 
     var body: some View {
         GeometryReader { geo in
             let width = max(geo.size.width, 1)
             let ratio = min(1, max(0, value / max(total, 0.01)))
-            ZStack(alignment: .leading) {
+            ZStack(alignment: LangStore.current == .ug ? .trailing : .leading) {
                 Capsule()
                     .fill(Color.white.opacity(0.24))
                     .frame(height: 4)
@@ -1130,7 +1197,8 @@ private struct MusicProgressBar: View {
                             dragging = true
                             onEditingChanged(true)
                         }
-                        let r = min(1, max(0, g.location.x / width))
+                        let raw = min(1, max(0, g.location.x / width))
+                        let r = LangStore.current == .ug ? 1 - raw : raw
                         onChanged(r * total)
                     }
                     .onEnded { _ in
