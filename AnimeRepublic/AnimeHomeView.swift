@@ -31,6 +31,7 @@ struct AnimeHomeView: View {
     @State private var errorText: String?
     @State private var initialized = false
     @State private var carouselIndex = 0
+    @State private var selectedTopCategory = "home"
     @State private var path: [HomeRoute] = []
 
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
@@ -41,7 +42,7 @@ struct AnimeHomeView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ZStack(alignment: .topTrailing) {
+            ZStack {
                 Color.black.ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     GeometryReader { proxy in
@@ -50,6 +51,7 @@ struct AnimeHomeView: View {
                     }
                     .frame(height: 1)
                     LazyVStack(spacing: 0) {
+                        topCategoryBar
                         if !items.isEmpty { carouselSection }
                         content
                             .padding(.horizontal, 16)
@@ -57,7 +59,6 @@ struct AnimeHomeView: View {
                     }
                     .padding(.bottom, 120)
                 }
-                .ignoresSafeArea(edges: .top)
                 .refreshable { await reload() }
                 .onPreferenceChange(HomeScrollOffsetKey.self) { y in
                     let baseline = homeTopY ?? y
@@ -74,23 +75,6 @@ struct AnimeHomeView: View {
                         }
                     }
                 }
-
-                // 悬浮搜索入口，保持 Banner 从屏幕顶部完整延伸
-                Button {
-                    path.append(.search)
-                } label: {
-                    Image(systemName: "magnifyingglass")
-                        .font(AnimeFont.s(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 38, height: 38)
-                        .background(Color.black.opacity(0.38), in: Circle())
-                        .overlay {
-                            Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8)
-                        }
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 8)
-                .padding(.trailing, 16)
             }
             .environment(\.colorScheme, .dark)
             .toolbar(.hidden, for: .navigationBar)
@@ -117,6 +101,7 @@ struct AnimeHomeView: View {
                     items = []
                     total = 0
                     filters = AnimeFilters()
+                    selectedTopCategory = "home"
                     carouselIndex = 0
                     errorText = nil
                     loading = true
@@ -141,6 +126,94 @@ struct AnimeHomeView: View {
             .buttonStyle(.plain)
         }
         .padding(.top, 4)
+    }
+
+    // MARK: 顶部分类导航（横向滚动一级菜单 + 搜索）
+
+    private var orderedChannels: [AnimeChannel] {
+        let keywords: [[String]] = [
+            ["电影"],
+            ["电视剧", "剧集", "连续剧"],
+            ["节目", "综艺"],
+            ["动漫", "卡通"]
+        ]
+        var result: [AnimeChannel] = []
+        for group in keywords {
+            if let hit = channels.first(where: { ch in
+                !result.contains(where: { $0.id == ch.id }) && group.contains(where: { ch.name.contains($0) })
+            }) {
+                result.append(hit)
+            }
+        }
+        for ch in channels where !result.contains(where: { $0.id == ch.id }) {
+            result.append(ch)
+        }
+        return result
+    }
+
+    private func categoryDisplayName(_ name: String) -> String {
+        if name.contains("综艺") { return "节目" }
+        if name.contains("剧集") || name.contains("连续剧") { return "电视剧" }
+        return name
+    }
+
+    private func topCategoryButton(title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(AnimeFont.s(size: 14, weight: active ? .bold : .medium))
+                .foregroundStyle(active ? .white : Color.white.opacity(0.55))
+                .lineLimit(1)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(active ? Color.white.opacity(0.16) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var topCategoryBar: some View {
+        HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    topCategoryButton(title: "首页", active: selectedTopCategory == "home") {
+                        guard selectedTopCategory != "home" else { return }
+                        selectedTopCategory = "home"
+                        selectedChannelID = channels.first?.id ?? ""
+                        filters = AnimeFilters()
+                        filters.sort = "time"
+                        carouselIndex = 0
+                        Task { await reload() }
+                    }
+                    ForEach(orderedChannels) { ch in
+                        topCategoryButton(title: categoryDisplayName(ch.name), active: selectedTopCategory == ch.id) {
+                            guard selectedTopCategory != ch.id else { return }
+                            selectedTopCategory = ch.id
+                            selectedChannelID = ch.id
+                            filters = AnimeFilters()
+                            carouselIndex = 0
+                            Task { await reload() }
+                        }
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+
+            Button {
+                path.append(.search)
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(AnimeFont.s(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(Color.white.opacity(0.10), in: Circle())
+                    .overlay {
+                        Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8)
+                    }
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .background(Color.black)
     }
 
     // MARK: 首页轮播（当前源前 5 部最新影片）
@@ -421,6 +494,7 @@ struct AnimeHomeView: View {
                 // 首页轮播取当前源前五部最新影片
                 filters = AnimeFilters()
                 filters.sort = "time"
+                selectedTopCategory = "home"
                 carouselIndex = 0
             }
             if selectedChannelID.isEmpty {
@@ -442,17 +516,51 @@ struct AnimeHomeView: View {
         await MainActor.run { loading = true; errorText = nil }
         do {
             let result = try await ContentService.videos(channel: channel, page: 1, filters: filters)
+            let site = ContentService.activeSite
             await MainActor.run {
                 items = result.items
                 total = result.total
                 page = 1
                 loading = false
                 errorText = nil
+                if carouselIndex >= max(1, min(5, result.items.count)) { carouselIndex = 0 }
             }
+            await enrichBannerMetadata(site: site)
         } catch {
             await MainActor.run {
                 loading = false
                 errorText = error.localizedDescription
+            }
+        }
+    }
+
+    /// Banner 前五部影片若缺少年份/地区/评分，按详情接口并发补全（兼容 Basbas、旺旺等列表信息较少的源）
+    private func enrichBannerMetadata(site: TVBoxSite?) async {
+        let snapshot = Array(items.prefix(5))
+        guard !snapshot.isEmpty else { return }
+        let updates = await withTaskGroup(of: (Int, AnimeItem)?.self) { group -> [(Int, AnimeItem)] in
+            for (index, item) in snapshot.enumerated() {
+                if !item.year.isEmpty && !item.area.isEmpty && !item.score.isEmpty { continue }
+                group.addTask {
+                    guard let d = try? await ContentService.detail(id: item.id, site: site) else { return nil }
+                    var x = item
+                    if x.year.isEmpty { x.year = d.year }
+                    if x.area.isEmpty { x.area = d.area }
+                    if x.score.isEmpty { x.score = d.score }
+                    if x.remark.isEmpty { x.remark = d.remark }
+                    return (index, x)
+                }
+            }
+            var out: [(Int, AnimeItem)] = []
+            for await update in group {
+                if let update { out.append(update) }
+            }
+            return out
+        }
+        guard !updates.isEmpty else { return }
+        await MainActor.run {
+            for (index, updated) in updates where index < items.count && items[index].id == updated.id {
+                items[index] = updated
             }
         }
     }
@@ -493,7 +601,12 @@ struct HomeCarouselSlide: View {
     @State private var image: UIImage?
 
     private var meta: [String] {
-        [item.year, item.area, item.remark].filter { !$0.isEmpty }
+        var parts: [String] = []
+        if !item.year.isEmpty { parts.append(item.year) }
+        if !item.area.isEmpty { parts.append(item.area) }
+        if !item.remark.isEmpty { parts.append(item.remark) }
+        if !item.score.isEmpty { parts.append("⭐\(item.score)") }
+        return parts
     }
 
     var body: some View {

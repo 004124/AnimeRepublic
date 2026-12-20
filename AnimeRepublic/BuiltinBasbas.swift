@@ -24,6 +24,15 @@ enum BuiltinBasbas {
         return 0
     }
 
+    private static func scoreText(_ any: Any?) -> String {
+        var value: Double?
+        if let n = any as? NSNumber { value = n.doubleValue }
+        else if let s = any as? String { value = Double(s) }
+        guard let v = value, v > 0, v.isFinite else { return "" }
+        let rounded = (v * 10).rounded() / 10
+        return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), rounded)
+    }
+
     private static func fetch(_ path: String) async throws -> [String: Any] {
         guard let url = URL(string: AnimeURL.encode(apiBase + path)) else {
             throw AnimeError.message("Basbas 接口地址无效")
@@ -140,6 +149,7 @@ enum BuiltinBasbas {
                            actor: "",
                            director: "",
                            content: str(view["content"]),
-                           parts: parts)
+                           parts: parts,
+                           score: scoreText(view["score"]))
     }
 }

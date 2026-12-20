@@ -200,15 +200,35 @@ enum BuiltinKoznak {
         return ""
     }
 
+    private static func scoreText(_ any: Any?) -> String {
+        let s = str(any)
+        guard let v = Double(s), v > 0, v.isFinite else { return "" }
+        let rounded = (v * 10).rounded() / 10
+        return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), rounded)
+    }
+
+    private static func yearText(_ any: Any?) -> String {
+        let s = str(any)
+        if s.count >= 4, let y = Int(s.prefix(4)) { return String(y) }
+        return s
+    }
+
     private static func fmtList(_ rows: [[String: Any]]) -> [AnimeItem] {
         var out: [AnimeItem] = []
         for it in rows {
             let id = str(it["id"]).isEmpty ? str(it["video_id"]) : str(it["id"])
             let name = str(it["name"])
             guard !id.isEmpty, !name.isEmpty else { continue }
-            var remark = str(it["kind"])
-            if remark.isEmpty, let arg = it["arg_list"] as? [String: Any] { remark = str(arg["kind"]) }
-            out.append(AnimeItem(id: id, name: name, pic: img(it), remark: remark, year: "", area: "", cid: ""))
+            let arg = it["arg_list"] as? [String: Any] ?? [:]
+            var remark = str(arg["kind"])
+            if remark.isEmpty { remark = str(it["kind"]) }
+            let year = yearText(arg["online_time"] ?? it["online_time"] ?? it["year"])
+            let area = str(arg["area"]).isEmpty ? str(it["area"]) : str(arg["area"])
+            var score = scoreText(arg["user_score"])
+            if score.isEmpty || score == "0.0" { score = scoreText(arg["douban_score"]) }
+            if score.isEmpty { score = scoreText(it["score"]) }
+            out.append(AnimeItem(id: id, name: name, pic: img(it), remark: remark,
+                                 year: year, area: area, cid: "", score: score))
         }
         return out
     }
@@ -398,8 +418,10 @@ enum BuiltinKoznak {
         let parts: [AnimePart] = episodes.isEmpty ? [] : [
             AnimePart(play: "koznak", playZh: "كۆزنەك-超清(高清)", episodes: episodes, directURLs: urls)
         ]
-        return AnimeDetail(id: id, name: name, pic: pic, year: str(vod["show_time"]), area: str(vod["area"]),
+        var score = scoreText(vod["user_score"])
+        if score.isEmpty || score == "0.0" { score = scoreText(vod["douban_score"]) }
+        return AnimeDetail(id: id, name: name, pic: pic, year: yearText(vod["show_time"]), area: str(vod["area"]),
                            remark: meta.joined(separator: " · "), actor: str(vod["actor"]),
-                           director: str(vod["director"]), content: str(vod["summary"]), parts: parts)
+                           director: str(vod["director"]), content: str(vod["summary"]), parts: parts, score: score)
     }
 }

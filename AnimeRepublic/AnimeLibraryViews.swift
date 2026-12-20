@@ -122,11 +122,16 @@ struct AnimeHistoryView: View {
 /// 播放历史列表（可嵌入 Tab 或设置里 push 出来的独立页面）
 struct AnimeHistoryList: View {
     var showsHeader: Bool = true
+    var musicOnly: Bool = false
 
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
     @State private var chromeToken = UUID().uuidString
     @State private var confirmClear = false
+
+    private var records: [WatchRecord] {
+        musicOnly ? library.history.filter { $0.play == "kuwo" || $0.sourceName.contains("酷我") } : library.history
+    }
 
     var body: some View {
         ZStack {
@@ -139,41 +144,41 @@ struct AnimeHistoryList: View {
                                 Text(L("播放历史"))
                                     .font(AnimeFont.s(size: 26, weight: .heavy))
                                     .foregroundStyle(Color.primary)
-                                Text(library.history.isEmpty ? "看过的动漫会记录在这里" : "共 \(library.history.count) 条记录")
+                                Text(records.isEmpty ? (musicOnly ? "听过的歌曲会记录在这里" : "看过的动漫会记录在这里") : "共 \(records.count) 条记录")
                                     .font(AnimeFont.s(size: 12))
                                     .foregroundStyle(Color.primary.opacity(0.45))
                             }
                             Spacer()
-                            if !library.history.isEmpty {
+                            if !musicOnly && !records.isEmpty {
                                 clearButton
                             }
                         }
                         .padding(.top, 4)
-                    } else if !library.history.isEmpty {
+                    } else if !records.isEmpty {
                         HStack {
-                            Text("共 \(library.history.count) 条记录")
+                            Text("共 \(records.count) 条记录")
                                 .font(AnimeFont.s(size: 12))
                                 .foregroundStyle(Color.primary.opacity(0.45))
                             Spacer()
-                            clearButton
+                            if !musicOnly { clearButton }
                         }
                     }
 
-                    if library.history.isEmpty {
+                    if records.isEmpty {
                         VStack(spacing: 10) {
-                            Image(systemName: "clock.arrow.circlepath")
+                            Image(systemName: musicOnly ? "music.note" : "clock.arrow.circlepath")
                                 .font(AnimeFont.s(size: 36, weight: .light))
                                 .foregroundStyle(Color.primary.opacity(0.25))
-                            Text(L("还没有播放记录"))
+                            Text(L(musicOnly ? "还没有音乐播放记录" : "还没有播放记录"))
                                 .font(AnimeFont.s(size: 13.5, weight: .semibold))
                                 .foregroundStyle(Color.primary.opacity(0.55))
-                            Text(L("随便点开一集动画，这里就会记住进度"))
+                            Text(L(musicOnly ? "播放过的歌曲会记录在这里" : "随便点开一集动画，这里就会记住进度"))
                                 .font(AnimeFont.s(size: 12))
                                 .foregroundStyle(Color.primary.opacity(0.38))
                         }
                         .padding(.top, 90)
                     } else {
-                        ForEach(library.history) { rec in
+                        ForEach(records) { rec in
                             historyRow(rec)
                         }
                     }
@@ -306,104 +311,95 @@ struct AnimeSettingsView: View {
         return "\(v) (\(b))"
     }
 
+    private var userID: String {
+        if let saved = UserDefaults.standard.string(forKey: "anime.userId"), !saved.isEmpty { return saved }
+        let newID = "GT" + String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(10))
+        UserDefaults.standard.set(newID, forKey: "anime.userId")
+        return newID
+    }
+
+    private var musicHistoryCount: Int {
+        library.history.filter { $0.play == "kuwo" || $0.sourceName.contains("酷我") }.count
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
-                AnimeBackground()
+                Color.black.ignoresSafeArea()
+                LinearGradient(colors: [Color(red: 0.05, green: 0.07, blue: 0.12), Color.black],
+                               startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 14) {
+                        settingsTopBar
                         profileHeader
+                        quickLinks
 
-                        // 记录
-                        VStack(spacing: 0) {
-                            NavigationLink {
-                                AnimeHistoryList(showsHeader: false)
-                                    .navigationTitle(L("播放历史"))
-                                    .navigationBarTitleDisplayMode(.inline)
+                        // 内容与订阅
+                        settingsCard {
+                            Button {
+                                showSubscriptions = true
                             } label: {
-                                settingsRow(icon: "clock.arrow.circlepath", color: AnimeColor.blue,
-                                            title: "播放历史",
-                                            detail: library.history.isEmpty ? "暂无记录" : "\(library.history.count) 条")
+                                settingsRow(icon: "square.stack.3d.up", color: .white,
+                                            title: L("订阅管理"),
+                                            detail: "\(store.allSites().count) 源")
                             }
                             .buttonStyle(.plain)
 
-                            Divider().overlay(Color.primary.opacity(0.08)).padding(.leading, 50)
+                            settingsDivider
 
-                            NavigationLink {
-                                AnimeFavoritesList(showsHeader: false)
-                                    .navigationTitle(L("收藏记录"))
-                                    .navigationBarTitleDisplayMode(.inline)
+                            Button {
+                                showLiveSubscriptions = true
                             } label: {
-                                settingsRow(icon: "heart.fill", color: AnimeColor.pink,
-                                            title: "收藏记录",
-                                            detail: library.favorites.isEmpty ? "暂无收藏" : "\(library.favorites.count) 部")
+                                settingsRow(icon: "tv", color: .white,
+                                            title: L("直播订阅"),
+                                            detail: "\(store.liveSubscriptions.count) 个")
                             }
                             .buttonStyle(.plain)
                         }
-                        .animeCard(padding: 4, corner: 18)
-
-                        // 订阅管理（独立弹窗页面，不走二级导航）
-                        Button {
-                            showSubscriptions = true
-                        } label: {
-                            settingsRow(icon: "square.stack.3d.up.fill", color: AnimeColor.purple,
-                                        title: L("订阅管理"),
-                                        detail: "\(store.allSites().count) 源")
-                        }
-                        .buttonStyle(.plain)
-                        .animeCard(padding: 4, corner: 18)
-
-                        // 直播订阅（独立弹窗页面）
-                        Button {
-                            showLiveSubscriptions = true
-                        } label: {
-                            settingsRow(icon: "tv.fill", color: AnimeColor.green,
-                                        title: L("直播订阅"),
-                                        detail: "\(store.liveSubscriptions.count) 个")
-                        }
-                        .buttonStyle(.plain)
-                        .animeCard(padding: 4, corner: 18)
 
                         // 外观
-                        VStack(alignment: .leading, spacing: 10) {
-                            Label(L("外观"), systemImage: "circle.lefthalf.filled")
-                                .font(AnimeFont.s(size: 13, weight: .semibold))
-                                .foregroundStyle(AnimeColor.blue)
-                            HStack(spacing: 8) {
-                                appearanceChip(id: "light", title: "浅色", icon: "sun.max.fill", color: AnimeColor.orange)
-                                appearanceChip(id: "dark", title: "深色", icon: "moon.fill", color: Color(red: 0.36, green: 0.40, blue: 0.90))
-                                appearanceChip(id: "system", title: "跟随系统", icon: "gearshape.fill", color: AnimeColor.blue)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .animeCard(padding: 14, corner: 18)
-
-                        // 语言
-                        VStack(alignment: .leading, spacing: 10) {
-                            Label(L("语言"), systemImage: "globe")
-                                .font(AnimeFont.s(size: 13, weight: .semibold))
-                                .foregroundStyle(AnimeColor.blue)
-                            HStack(spacing: 8) {
-                                ForEach(AppLanguage.allCases) { lang in
-                                    languageChip(lang)
+                        settingsCard {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Label(L("外观"), systemImage: "circle.lefthalf.filled")
+                                    .font(AnimeFont.s(size: 13, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(0.78))
+                                HStack(spacing: 8) {
+                                    appearanceChip(id: "light", title: "浅色", icon: "sun.max", color: AnimeColor.orange)
+                                    appearanceChip(id: "dark", title: "深色", icon: "moon", color: Color(red: 0.50, green: 0.56, blue: 1.0))
+                                    appearanceChip(id: "system", title: "跟随系统", icon: "gearshape", color: AnimeColor.blue)
                                 }
                             }
+                            .padding(14)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .animeCard(padding: 14, corner: 18)
 
-                        // 数据
-                        VStack(spacing: 0) {
+                        // 语言
+                        settingsCard {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Label(L("语言"), systemImage: "globe")
+                                    .font(AnimeFont.s(size: 13, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(0.78))
+                                HStack(spacing: 8) {
+                                    ForEach(AppLanguage.allCases) { lang in
+                                        languageChip(lang)
+                                    }
+                                }
+                            }
+                            .padding(14)
+                        }
+
+                        // 数据与清理
+                        settingsCard {
                             Button {
                                 confirmClear = true
                             } label: {
-                                settingsRow(icon: "trash.fill", color: AnimeColor.pink,
+                                settingsRow(icon: "trash", color: .white,
                                             title: "清空播放历史",
                                             detail: library.history.isEmpty ? "暂无记录" : "\(library.history.count) 条")
                             }
                             .buttonStyle(.plain)
 
-                            Divider().overlay(Color.primary.opacity(0.08)).padding(.leading, 50)
+                            settingsDivider
 
                             Button {
                                 AnimeImageLoader.shared.clear()
@@ -411,41 +407,45 @@ struct AnimeSettingsView: View {
                                 URLCache.shared.removeAllCachedResponses()
                                 toast.show("封面缓存已清除")
                             } label: {
-                                settingsRow(icon: "photo.stack.fill", color: AnimeColor.orange,
+                                settingsRow(icon: "photo.on.rectangle", color: .white,
                                             title: "清除封面缓存", detail: "")
                             }
                             .buttonStyle(.plain)
                         }
-                        .animeCard(padding: 4, corner: 18)
 
-                        // 开发者
-                        VStack(spacing: 0) {
+                        // 其他
+                        settingsCard {
                             Button {
                                 openDeveloper()
                             } label: {
-                                settingsRow(icon: "person.2.fill", color: AnimeColor.blue,
+                                settingsRow(icon: "person", color: .white,
                                             title: "开发者", detail: "Greasy")
                             }
                             .buttonStyle(.plain)
 
-                            Divider().overlay(Color.primary.opacity(0.08)).padding(.leading, 50)
+                            settingsDivider
 
                             Button {
                                 showTip = true
                             } label: {
-                                settingsRow(icon: "heart.fill", color: AnimeColor.pink,
+                                settingsRow(icon: "heart", color: .white,
                                             title: "赞赏开发者", detail: "为爱发电")
                             }
                             .buttonStyle(.plain)
                         }
-                        .animeCard(padding: 4, corner: 18)
 
+                        Text("Greasy TV \(version)")
+                            .font(AnimeFont.s(size: 11))
+                            .foregroundStyle(.white.opacity(0.3))
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 4)
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
                     .padding(.bottom, 120)
                 }
             }
+            .environment(\.colorScheme, .dark)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: AnimeItem.self) { item in
                 AnimeDetailView(item: item)
@@ -474,7 +474,6 @@ struct AnimeSettingsView: View {
             Button(L("切换")) {
                 if let target = pendingLang {
                     pendingLang = nil
-                    // 等系统弹窗完全收起后再切换语言并重建界面，避免 SwiftUI 在弹窗 dismiss 过程中重载整棵树导致闪退
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
                         LangStore.set(target)
                     }
@@ -493,6 +492,104 @@ struct AnimeSettingsView: View {
             }
         } message: {
             Text(L("清空后无法恢复，收藏不受影响。"))
+        }
+    }
+
+    private var settingsTopBar: some View {
+        HStack {
+            Button {
+                toast.show("暂无新消息")
+            } label: {
+                Image(systemName: "bell")
+                    .font(AnimeFont.s(size: 17, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .frame(width: 38, height: 38)
+                    .background(Color.white.opacity(0.07), in: Circle())
+            }
+            .buttonStyle(.plain)
+
+            Spacer()
+
+            VStack(spacing: 2) {
+                Text("我的")
+                    .font(AnimeFont.s(size: 19, weight: .bold))
+                    .foregroundStyle(.white)
+                Text("ID: \(userID)")
+                    .font(AnimeFont.s(size: 10.5))
+                    .foregroundStyle(.white.opacity(0.42))
+            }
+
+            Spacer()
+
+            Image(systemName: "bell")
+                .font(AnimeFont.s(size: 17, weight: .medium))
+                .foregroundStyle(.clear)
+                .frame(width: 38, height: 38)
+        }
+        .padding(.top, 4)
+    }
+
+    private var quickLinks: some View {
+        HStack(spacing: 10) {
+            quickLink(title: "记录", icon: "clock", count: "\(library.history.count)") {
+                AnimeHistoryList(showsHeader: false)
+                    .navigationTitle(L("播放历史"))
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+            quickLink(title: "收藏", icon: "heart", count: "\(library.favorites.count)") {
+                AnimeFavoritesList(showsHeader: false)
+                    .navigationTitle(L("收藏记录"))
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+            quickLink(title: "音乐播放记录", icon: "music.note", count: "\(musicHistoryCount)") {
+                AnimeHistoryList(showsHeader: false, musicOnly: true)
+                    .navigationTitle("音乐播放记录")
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+        }
+    }
+
+    private func quickLink<Destination: View>(title: String, icon: String, count: String,
+                                             @ViewBuilder destination: @escaping () -> Destination) -> some View {
+        NavigationLink(destination: destination()) {
+            VStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(AnimeFont.s(size: 18, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.8))
+                Text(title)
+                    .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Text(count)
+                    .font(AnimeFont.s(size: 11))
+                    .foregroundStyle(.white.opacity(0.42))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var settingsDivider: some View {
+        Divider()
+            .overlay(Color.white.opacity(0.08))
+            .padding(.leading, 48)
+    }
+
+    private func settingsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 0) {
+            content()
+        }
+        .background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.075), lineWidth: 1)
         }
     }
 
@@ -588,28 +685,27 @@ struct AnimeSettingsView: View {
     }
 
     private func settingsRow(icon: String, color: Color, title: String, detail: String) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(AnimeFont.s(size: 13, weight: .semibold))
-                .foregroundStyle(color)
-                .frame(width: 28, height: 28)
-                .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .font(AnimeFont.s(size: 15, weight: .medium))
+                .foregroundStyle(.white.opacity(0.72))
+                .frame(width: 24, height: 24)
             Text(L(title))
                 .font(AnimeFont.s(size: 14, weight: .medium))
-                .foregroundStyle(Color.primary.opacity(0.88))
+                .foregroundStyle(.white.opacity(0.92))
             Spacer()
             if !detail.isEmpty {
                 Text(detail)
                     .font(AnimeFont.s(size: 12))
-                    .foregroundStyle(Color.primary.opacity(0.4))
+                    .foregroundStyle(.white.opacity(0.38))
                     .lineLimit(1)
             }
             Image(systemName: "chevron.right")
                 .font(AnimeFont.s(size: 11, weight: .semibold))
-                .foregroundStyle(Color.primary.opacity(0.25))
+                .foregroundStyle(.white.opacity(0.28))
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 11)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 13)
         .contentShape(Rectangle())
     }
 

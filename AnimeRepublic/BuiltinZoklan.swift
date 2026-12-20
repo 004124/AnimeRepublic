@@ -25,6 +25,15 @@ enum BuiltinZoklan {
         return 0
     }
 
+    private static func scoreText(_ any: Any?) -> String {
+        var value: Double?
+        if let n = any as? NSNumber { value = n.doubleValue }
+        else if let s = any as? String { value = Double(s) }
+        guard let v = value, v > 0, v.isFinite else { return "" }
+        let rounded = (v * 10).rounded() / 10
+        return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), rounded)
+    }
+
     private static func clean(_ html: String) -> String {
         var text = html.replacingOccurrences(of: "<br\\s*/?>", with: "\n", options: .regularExpression)
         text = text.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
@@ -71,7 +80,8 @@ enum BuiltinZoklan {
                              remark: str(row["vod_remarks"]).isEmpty ? str(row["vod_sub"]) : str(row["vod_remarks"]),
                              year: str(row["vod_year"]),
                              area: str(row["vod_area"]),
-                             cid: "")
+                             cid: "",
+                             score: scoreText(row["vod_score"] ?? row["score"]))
         }
         let explicit = max(int(data["total"]), int(root["total"]))
         let total = max(explicit, items.count)
@@ -157,6 +167,7 @@ enum BuiltinZoklan {
                            actor: str(data["vod_actor"]),
                            director: str(data["vod_director"]),
                            content: clean(str(data["vod_content"])),
-                           parts: parts)
+                           parts: parts,
+                           score: scoreText(data["vod_score"] ?? data["score"]))
     }
 }

@@ -22,6 +22,7 @@ struct AnimeItem: Identifiable, Hashable {
     var siteSubID: String = ""
     var siteKey: String = ""
     var siteName: String = ""
+    var score: String = ""
 }
 
 struct AnimePart: Hashable {
@@ -42,6 +43,7 @@ struct AnimeDetail: Hashable {
     let director: String
     let content: String
     let parts: [AnimePart]
+    var score: String = ""
 }
 
 struct AnimeQuality: Hashable {

@@ -106,7 +106,8 @@ enum BuiltinBaxlan {
                          remark: rem.joined(separator: " · "),
                          year: str(m["year"]),
                          area: regionLabel,
-                         cid: str(m["type"]))
+                         cid: str(m["type"]),
+                         score: scoreText(m["score"]))
     }
 
     private static func query(page: Int, type: String, keyword: String) -> [String: Any] {
@@ -175,6 +176,7 @@ enum BuiltinBaxlan {
                            actor: str(d["actor_list"]),
                            director: "",
                            content: intro.isEmpty ? fallbackIntro : intro,
-                           parts: parts)
+                           parts: parts,
+                           score: score)
     }
 }
