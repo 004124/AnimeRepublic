@@ -651,6 +651,7 @@ struct AnimePlayerView: View {
     @State private var dragIgnored = false
     @State private var showLiveChannels = false
     @State private var showShareSheet = false
+    @State private var centerToast: String?
 
     init(request: PlayRequest, onClose: (() -> Void)? = nil) {
         self.request = request
@@ -715,6 +716,15 @@ struct AnimePlayerView: View {
         }
     }
 
+    private func showCenterToast(_ text: String) {
+        withAnimation(.easeOut(duration: 0.15)) { centerToast = text }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            if centerToast == text {
+                withAnimation(.easeIn(duration: 0.2)) { centerToast = nil }
+            }
+        }
+    }
+
     @ViewBuilder
     private func playerBody(size: CGSize) -> some View {
         ZStack {
@@ -725,13 +735,26 @@ struct AnimePlayerView: View {
             Color.clear
                 .contentShape(Rectangle())
                 .ignoresSafeArea()
-                .onTapGesture {
-                    if locked {
-                        withAnimation(.easeOut(duration: 0.18)) { showUnlockHint.toggle() }
-                    } else {
-                        vm.toggleControls()
-                    }
-                }
+                .gesture(
+                    SpatialTapGesture()
+                        .onEnded { value in
+                            if locked {
+                                withAnimation(.easeOut(duration: 0.18)) { showUnlockHint.toggle() }
+                                return
+                            }
+                            let centerX = size.width / 2
+                            let centerY = size.height / 2
+                            let inCenter = abs(value.location.x - centerX) < 110 && abs(value.location.y - centerY) < 100
+                            if inCenter {
+                                let willPlay = !vm.isPlaying
+                                vm.togglePlay()
+                                vm.bumpInteraction()
+                                showCenterToast(willPlay ? "开始播放" : "已暂停")
+                            } else {
+                                vm.toggleControls()
+                            }
+                        }
+                )
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 14, coordinateSpace: .local)
                         .onChanged { value in
@@ -791,6 +814,22 @@ struct AnimePlayerView: View {
                 .opacity((vm.controlsVisible && !locked) ? 1 : 0)
                 .animation(.easeInOut(duration: 0.2), value: vm.controlsVisible)
                 .allowsHitTesting(!locked && vm.controlsVisible)
+        }
+        .overlay(alignment: .top) {
+            if let centerToast {
+                Text(centerToast)
+                    .font(AnimeFont.s(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(.black.opacity(0.68), in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8)
+                    }
+                    .padding(.top, 18)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .allowsHitTesting(false)
+            }
         }
         .overlay(alignment: .topTrailing) {
             playerWatermark
@@ -879,21 +918,7 @@ struct AnimePlayerView: View {
 
             Spacer()
 
-            if vm.controlsVisible && !vm.isLoading && vm.errorText == nil {
-                Button {
-                    vm.togglePlay()
-                    vm.bumpInteraction()
-                } label: {
-                    Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
-                        .font(AnimeFont.s(size: 38, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.6), radius: 8, x: 0, y: 3)
-                        .frame(width: 78, height: 78)
-                }
-                .buttonStyle(.plain)
-                .transition(.scale.combined(with: .opacity))
-            }
-
+            // 中央暂停/播放按钮隐藏，仅保留进度条下方的播放控制按钮
             Spacer()
 
             if request.isLive {
