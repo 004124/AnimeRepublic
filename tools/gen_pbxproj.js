@@ -19,15 +19,20 @@ const resIds = {};
 resFiles.forEach(f => { resIds[f] = { ref: nid(), build: nid() }; });
 
 const assetRef = nid(), assetBuild = nid(), plistRef = nid(), productRef = nid();
+const vlcRef = nid(), vlcLink = nid(), vlcEmbed = nid();
 const grpRoot = nid(), grpSrc = nid(), grpProducts = nid();
 const targetId = nid(), projectId = nid();
-const phSources = nid(), phFrameworks = nid(), phResources = nid();
+const phSources = nid(), phFrameworks = nid(), phResources = nid(), phEmbed = nid();
 const cfgListProj = nid(), cfgListTarget = nid();
 const cfgProjDebug = nid(), cfgProjRelease = nid(), cfgTgtDebug = nid(), cfgTgtRelease = nid();
 
 const buildFiles = swiftFiles
   .map(f => `\t\t${ids[f].build} /* ${f} in Sources */ = {isa = PBXBuildFile; fileRef = ${ids[f].ref} /* ${f} */; };`)
-  .concat([`\t\t${assetBuild} /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ${assetRef} /* Assets.xcassets */; };`])
+  .concat([
+    `\t\t${assetBuild} /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ${assetRef} /* Assets.xcassets */; };`,
+    `\t\t${vlcLink} /* MobileVLCKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ${vlcRef} /* MobileVLCKit.xcframework */; };`,
+    `\t\t${vlcEmbed} /* MobileVLCKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ${vlcRef} /* MobileVLCKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };`
+  ])
   .join('\n');
 
 const swiftRefs = swiftFiles
@@ -64,13 +69,29 @@ ${swiftRefs}
 ${resRefs}
 \t\t${assetRef} /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 \t\t${plistRef} /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+\t\t${vlcRef} /* MobileVLCKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MobileVLCKit.xcframework; path = Vendor/MobileVLCKit.xcframework; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+\t\t${phEmbed} /* Embed Frameworks */ = {
+\t\t\tisa = PBXCopyFilesBuildPhase;
+\t\t\tbuildActionMask = 2147483647;
+\t\t\tdstPath = "";
+\t\t\tdstSubfolderSpec = 10;
+\t\t\tfiles = (
+\t\t\t\t${vlcEmbed} /* MobileVLCKit.xcframework in Embed Frameworks */,
+\t\t\t);
+\t\t\tname = "Embed Frameworks";
+\t\t\trunOnlyForDeploymentPostprocessing = 0;
+\t\t};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFrameworksBuildPhase section */
 \t\t${phFrameworks} /* Frameworks */ = {
 \t\t\tisa = PBXFrameworksBuildPhase;
 \t\t\tbuildActionMask = 2147483647;
 \t\t\tfiles = (
+\t\t\t\t${vlcLink} /* MobileVLCKit.xcframework in Frameworks */,
 \t\t\t);
 \t\t\trunOnlyForDeploymentPostprocessing = 0;
 \t\t};
@@ -81,6 +102,7 @@ ${resRefs}
 \t\t\tisa = PBXGroup;
 \t\t\tchildren = (
 \t\t\t\t${grpSrc} /* AnimeRepublic */,
+\t\t\t\t${vlcRef} /* MobileVLCKit.xcframework */,
 \t\t\t\t${grpProducts} /* Products */,
 \t\t\t);
 \t\t\tsourceTree = "<group>";
@@ -111,6 +133,7 @@ ${resChildren}
 \t\t\tbuildPhases = (
 \t\t\t\t${phSources} /* Sources */,
 \t\t\t\t${phFrameworks} /* Frameworks */,
+\t\t\t\t${phEmbed} /* Embed Frameworks */,
 \t\t\t\t${phResources} /* Resources */,
 \t\t\t);
 \t\t\tbuildRules = (
@@ -237,7 +260,7 @@ ${sourceSection}
 \t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 \t\t\t\tASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 \t\t\t\tCODE_SIGN_STYLE = Automatic;
-\t\t\t\tCURRENT_PROJECT_VERSION = 60;
+\t\t\t\tCURRENT_PROJECT_VERSION = 61;
 \t\t\t\tENABLE_PREVIEWS = YES;
 \t\t\t\tGENERATE_INFOPLIST_FILE = NO;
 \t\t\t\tINFOPLIST_FILE = AnimeRepublic/Info.plist;
@@ -246,7 +269,15 @@ ${sourceSection}
 \t\t\t\t\t"$(inherited)",
 \t\t\t\t\t"@executable_path/Frameworks",
 \t\t\t\t);
-\t\t\t\tMARKETING_VERSION = 1.5.5;
+\t\t\t\tOTHER_LDFLAGS = (
+\t\t\t\t\t"$(inherited)",
+\t\t\t\t\t"-lc++",
+\t\t\t\t\t"-lz",
+\t\t\t\t\t"-lbz2",
+\t\t\t\t\t"-lxml2",
+\t\t\t\t\t"-liconv",
+\t\t\t\t);
+\t\t\t\tMARKETING_VERSION = 1.6.0;
 \t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 \t\t\t\tPRODUCT_NAME = "$(TARGET_NAME)";
 \t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -262,7 +293,7 @@ ${sourceSection}
 \t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 \t\t\t\tASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 \t\t\t\tCODE_SIGN_STYLE = Automatic;
-\t\t\t\tCURRENT_PROJECT_VERSION = 60;
+\t\t\t\tCURRENT_PROJECT_VERSION = 61;
 \t\t\t\tENABLE_PREVIEWS = YES;
 \t\t\t\tGENERATE_INFOPLIST_FILE = NO;
 \t\t\t\tINFOPLIST_FILE = AnimeRepublic/Info.plist;
@@ -271,7 +302,15 @@ ${sourceSection}
 \t\t\t\t\t"$(inherited)",
 \t\t\t\t\t"@executable_path/Frameworks",
 \t\t\t\t);
-\t\t\t\tMARKETING_VERSION = 1.5.5;
+\t\t\t\tOTHER_LDFLAGS = (
+\t\t\t\t\t"$(inherited)",
+\t\t\t\t\t"-lc++",
+\t\t\t\t\t"-lz",
+\t\t\t\t\t"-lbz2",
+\t\t\t\t\t"-lxml2",
+\t\t\t\t\t"-liconv",
+\t\t\t\t);
+\t\t\t\tMARKETING_VERSION = 1.6.0;
 \t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 \t\t\t\tPRODUCT_NAME = "$(TARGET_NAME)";
 \t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

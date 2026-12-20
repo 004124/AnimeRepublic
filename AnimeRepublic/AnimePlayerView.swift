@@ -43,6 +43,7 @@ final class AnimePlayerViewModel: ObservableObject {
     @Published var currentIndex: Int
     @Published var liveIndex: Int
     @Published var resolvedURL: String = ""
+    @Published var vlcRequest: VLCPlaybackRequest?
 
     var onSaveProgress: ((Double, Double, Int, Bool) -> Void)?
 
@@ -401,6 +402,23 @@ final class AnimePlayerViewModel: ObservableObject {
                     throw AnimeError.message("播放地址无效")
                 }
                 self.resolvedURL = urlString
+
+                // AVPlayer 不支持的封装格式交给内置 VLCKit 播放器（硬解/软解自动切换）
+                let vlcExts: Set<String> = ["mkv", "avi", "flv", "rmvb", "rm", "wmv", "mov", "ts", "webm", "mpg", "mpeg", "3gp", "m4v", "ogv"]
+                let ext = url.pathExtension.lowercased()
+                let lowerURL = urlString.lowercased()
+                let useVLC = vlcExts.contains(ext) || vlcExts.contains { lowerURL.contains(".\($0)?") || lowerURL.contains(".\($0)#") }
+                if useVLC {
+                    let opts = AnimePlayerViewModel.assetOptions(for: url)
+                    let hdr = opts["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
+                    await MainActor.run {
+                        self.vlcRequest = VLCPlaybackRequest(url: urlString,
+                                                              title: request.animeName + " · " + episode,
+                                                              headers: hdr)
+                        self.isLoading = false
+                    }
+                    return
+                }
                 var options = AnimePlayerViewModel.assetOptions(for: url)
                 var playURL = url
                 var localRemux: RemuxHLSServer?
@@ -573,8 +591,21 @@ struct AnimePlayerView: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            playerBody(size: geo.size)
+        ZStack {
+            GeometryReader { geo in
+                playerBody(size: geo.size)
+            }
+            if let vreq = vm.vlcRequest {
+                VLCPlayerScreen(request: vreq, onProgress: { t, d in
+                    vm.currentTime = t
+                    if d > 0 { vm.duration = d }
+                }, onClose: {
+                    vm.vlcRequest = nil
+                    closePlayer()
+                })
+                .transition(.opacity)
+                .zIndex(30)
+            }
         }
         .sheet(isPresented: $showShareSheet) {
             ActivityView(items: shareItems)

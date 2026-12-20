@@ -8,6 +8,20 @@ OUT="AnimeRepublic-unsigned.ipa"
 BUILD="build"
 
 rm -rf "$BUILD" "$OUT"
+mkdir -p "$BUILD" Vendor
+
+if [ ! -d Vendor/MobileVLCKit.xcframework ]; then
+  echo "==> 下载 MobileVLCKit XCFramework（支持 MKV/AVI/FLV/RMVB 等格式）"
+  curl -fL --retry 2 "https://instaply-public-libs.s3.eu-west-1.amazonaws.com/ios/MobileVLCKit.xcframework.zip" -o "$BUILD/MobileVLCKit.xcframework.zip"
+  unzip -q "$BUILD/MobileVLCKit.xcframework.zip" -d "$BUILD/vlc-unzip"
+  VLC_XC=$(find "$BUILD/vlc-unzip" -maxdepth 3 -name "MobileVLCKit.xcframework" -type d | head -1)
+  if [ -z "$VLC_XC" ]; then
+    echo "!! 未找到解压后的 MobileVLCKit.xcframework"
+    exit 1
+  fi
+  rm -rf Vendor/MobileVLCKit.xcframework
+  cp -R "$VLC_XC" Vendor/MobileVLCKit.xcframework
+fi
 
 echo "==> 编译 (Release, arm64, 不签名)"
 xcodebuild \
