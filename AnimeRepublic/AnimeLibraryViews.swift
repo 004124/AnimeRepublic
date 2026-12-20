@@ -325,8 +325,8 @@ struct AnimeSettingsView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.black.ignoresSafeArea()
-                LinearGradient(colors: [Color(red: 0.05, green: 0.07, blue: 0.12), Color.black],
+                Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+                LinearGradient(colors: [Color(uiColor: .secondarySystemGroupedBackground).opacity(0.75), Color(uiColor: .systemGroupedBackground)],
                                startPoint: .top, endPoint: .bottom)
                     .ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
@@ -363,7 +363,7 @@ struct AnimeSettingsView: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 Label(L("外观"), systemImage: "circle.lefthalf.filled")
                                     .font(AnimeFont.s(size: 13, weight: .semibold))
-                                    .foregroundStyle(.white.opacity(0.78))
+                                    .foregroundStyle(Color.primary.opacity(0.78))
                                 HStack(spacing: 8) {
                                     appearanceChip(id: "light", title: "浅色", icon: "sun.max", color: AnimeColor.orange)
                                     appearanceChip(id: "dark", title: "深色", icon: "moon", color: Color(red: 0.50, green: 0.56, blue: 1.0))
@@ -378,7 +378,7 @@ struct AnimeSettingsView: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 Label(L("语言"), systemImage: "globe")
                                     .font(AnimeFont.s(size: 13, weight: .semibold))
-                                    .foregroundStyle(.white.opacity(0.78))
+                                    .foregroundStyle(Color.primary.opacity(0.78))
                                 HStack(spacing: 8) {
                                     ForEach(AppLanguage.allCases) { lang in
                                         languageChip(lang)
@@ -436,7 +436,7 @@ struct AnimeSettingsView: View {
 
                         Text("Greasy TV \(version)")
                             .font(AnimeFont.s(size: 11))
-                            .foregroundStyle(.white.opacity(0.3))
+                            .foregroundStyle(Color.primary.opacity(0.35))
                             .frame(maxWidth: .infinity)
                             .padding(.top, 4)
                     }
@@ -445,7 +445,6 @@ struct AnimeSettingsView: View {
                     .padding(.bottom, 120)
                 }
             }
-            .environment(\.colorScheme, .dark)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: AnimeItem.self) { item in
                 AnimeDetailView(item: item)
@@ -502,9 +501,9 @@ struct AnimeSettingsView: View {
             } label: {
                 Image(systemName: "bell")
                     .font(AnimeFont.s(size: 17, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Color.primary.opacity(0.85))
                     .frame(width: 38, height: 38)
-                    .background(Color.white.opacity(0.07), in: Circle())
+                    .background(Color.primary.opacity(0.06), in: Circle())
             }
             .buttonStyle(.plain)
 
@@ -513,10 +512,10 @@ struct AnimeSettingsView: View {
             VStack(spacing: 2) {
                 Text("我的")
                     .font(AnimeFont.s(size: 19, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.primary)
                 Text("ID: \(userID)")
                     .font(AnimeFont.s(size: 10.5))
-                    .foregroundStyle(.white.opacity(0.42))
+                    .foregroundStyle(Color.primary.opacity(0.45))
             }
 
             Spacer()
@@ -555,22 +554,22 @@ struct AnimeSettingsView: View {
             VStack(spacing: 6) {
                 Image(systemName: icon)
                     .font(AnimeFont.s(size: 18, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(Color.primary.opacity(0.8))
                 Text(title)
                     .font(AnimeFont.s(size: 12.5, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(Color.primary.opacity(0.92))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                 Text(count)
                     .font(AnimeFont.s(size: 11))
-                    .foregroundStyle(.white.opacity(0.42))
+                    .foregroundStyle(Color.primary.opacity(0.45))
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
-            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
             }
         }
         .buttonStyle(.plain)
@@ -578,7 +577,7 @@ struct AnimeSettingsView: View {
 
     private var settingsDivider: some View {
         Divider()
-            .overlay(Color.white.opacity(0.08))
+            .overlay(Color.primary.opacity(0.08))
             .padding(.leading, 48)
     }
 
@@ -586,10 +585,10 @@ struct AnimeSettingsView: View {
         VStack(spacing: 0) {
             content()
         }
-        .background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.075), lineWidth: 1)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
         }
     }
 
@@ -688,21 +687,21 @@ struct AnimeSettingsView: View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(AnimeFont.s(size: 15, weight: .medium))
-                .foregroundStyle(.white.opacity(0.72))
+                .foregroundStyle(Color.primary.opacity(0.72))
                 .frame(width: 24, height: 24)
             Text(L(title))
                 .font(AnimeFont.s(size: 14, weight: .medium))
-                .foregroundStyle(.white.opacity(0.92))
+                .foregroundStyle(Color.primary.opacity(0.92))
             Spacer()
             if !detail.isEmpty {
                 Text(detail)
                     .font(AnimeFont.s(size: 12))
-                    .foregroundStyle(.white.opacity(0.38))
+                    .foregroundStyle(Color.primary.opacity(0.42))
                     .lineLimit(1)
             }
             Image(systemName: "chevron.right")
                 .font(AnimeFont.s(size: 11, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.28))
+                .foregroundStyle(Color.primary.opacity(0.28))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 13)

@@ -42,8 +42,8 @@ struct AnimeHomeView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ZStack {
-                Color.black.ignoresSafeArea()
+            ZStack(alignment: .top) {
+                Color(uiColor: .systemBackground).ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     GeometryReader { proxy in
                         Color.clear.preference(key: HomeScrollOffsetKey.self,
@@ -51,14 +51,14 @@ struct AnimeHomeView: View {
                     }
                     .frame(height: 1)
                     LazyVStack(spacing: 0) {
-                        topCategoryBar
                         if !items.isEmpty { carouselSection }
                         content
                             .padding(.horizontal, 16)
-                            .padding(.top, 16)
+                            .padding(.top, items.isEmpty ? 60 : 16)
                     }
                     .padding(.bottom, 120)
                 }
+                .ignoresSafeArea(edges: .top)
                 .refreshable { await reload() }
                 .onPreferenceChange(HomeScrollOffsetKey.self) { y in
                     let baseline = homeTopY ?? y
@@ -75,8 +75,10 @@ struct AnimeHomeView: View {
                         }
                     }
                 }
+
+                // 透明分类导航悬浮在轮播图/状态栏下方，不占用独立背景
+                topCategoryBar
             }
-            .environment(\.colorScheme, .dark)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
@@ -213,7 +215,8 @@ struct AnimeHomeView: View {
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)
-        .background(Color.black)
+        .padding(.top, 2)
+        .background(Color.clear)
     }
 
     // MARK: 首页轮播（当前源前 5 部最新影片）
@@ -221,7 +224,7 @@ struct AnimeHomeView: View {
     private var carouselItems: [AnimeItem] { Array(items.prefix(5)) }
 
     private var bannerHeight: CGFloat {
-        max(520, UIScreen.main.bounds.height * 0.64)
+        max(560, UIScreen.main.bounds.height * 0.68)
     }
 
     private var carouselSection: some View {
@@ -611,7 +614,7 @@ struct HomeCarouselSlide: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Color.black
+            Color(uiColor: .systemBackground)
 
             Group {
                 if let image {
@@ -628,7 +631,7 @@ struct HomeCarouselSlide: View {
 
             // 顶部轻微压暗，保证状态栏/搜索按钮在亮色海报上可见
             LinearGradient(
-                colors: [Color.black.opacity(0.42), Color.black.opacity(0.08), Color.clear],
+                colors: [Color.black.opacity(0.58), Color.black.opacity(0.12), Color.clear],
                 startPoint: .top, endPoint: .bottom
             )
             .frame(height: height * 0.32)
@@ -641,8 +644,9 @@ struct HomeCarouselSlide: View {
                     .init(color: Color.clear, location: 0.0),
                     .init(color: Color.black.opacity(0.22), location: 0.30),
                     .init(color: Color.black.opacity(0.62), location: 0.56),
-                    .init(color: Color.black.opacity(0.90), location: 0.78),
-                    .init(color: Color.black, location: 1.0)
+                    .init(color: Color.black.opacity(0.92), location: 0.78),
+                    .init(color: Color.black.opacity(0.97), location: 0.90),
+                    .init(color: Color(uiColor: .systemBackground), location: 1.0)
                 ],
                 startPoint: .top, endPoint: .bottom
             )
