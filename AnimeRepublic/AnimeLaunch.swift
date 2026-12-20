@@ -5,7 +5,6 @@ import SwiftUI
 struct AnimeSplashView: View {
     var onFinished: () -> Void
 
-    @Environment(\.colorScheme) private var colorScheme
     @State private var logoIn = false
     @State private var titleIn = false
     @State private var glowPulse = false
@@ -18,28 +17,19 @@ struct AnimeSplashView: View {
         (0.92, 0.58, 3, 0.45), (0.20, 0.74, 3, 0.15), (0.78, 0.72, 4, 0.55)
     ]
 
-    private var isDark: Bool { colorScheme == .dark }
-    private var titleColor: Color {
-        isDark ? .white : Color(red: 0.05, green: 0.16, blue: 0.11)
-    }
-
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                // 背景：跟随软件主题（深色 / 浅色 + #0AFC83 主题绿）
-                LinearGradient(colors: isDark
-                               ? [Color(red: 0.01, green: 0.04, blue: 0.03),
-                                  Color(red: 0.02, green: 0.12, blue: 0.08),
-                                  Color(red: 0.03, green: 0.30, blue: 0.19)]
-                               : [Color(uiColor: .systemGroupedBackground),
-                                  Color(red: 0.91, green: 0.995, blue: 0.955),
-                                  Color(red: 0.76, green: 0.98, blue: 0.87)],
+                // 背景：深色中性渐变（无绿色元素）
+                LinearGradient(colors: [Color(red: 0.02, green: 0.02, blue: 0.03),
+                                        Color(red: 0.07, green: 0.07, blue: 0.09),
+                                        Color(red: 0.15, green: 0.15, blue: 0.18)],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
                     .ignoresSafeArea()
 
-                // 光晕（主题强调色）
-                RadialGradient(colors: [AnimeColor.blue.opacity(isDark ? 0.5 : 0.35), .clear],
-                               center: .center, startRadius: 10, endRadius: geo.size.width * 0.9)
+                // 图标后方白色光晕
+                RadialGradient(colors: [Color.white.opacity(0.42), .clear],
+                               center: .center, startRadius: 10, endRadius: geo.size.width * 0.85)
                     .blur(radius: 30)
                     .scaleEffect(glowPulse ? 1.15 : 0.92)
                     .animation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true), value: glowPulse)
@@ -49,7 +39,7 @@ struct AnimeSplashView: View {
                 ForEach(Array(stars.enumerated()), id: \.offset) { index, star in
                     Image(systemName: index % 2 == 0 ? "sparkle" : "star.fill")
                         .font(AnimeFont.s(size: star.size, weight: .semibold))
-                        .foregroundStyle(isDark ? Color.white.opacity(0.85) : AnimeColor.blue.opacity(0.75))
+                        .foregroundStyle(Color.white.opacity(0.85))
                         .position(x: geo.size.width * star.x, y: geo.size.height * star.y)
                         .opacity(twinkle ? 0.9 : 0.25)
                         .scaleEffect(twinkle ? 1.0 : 0.6)
@@ -70,7 +60,7 @@ struct AnimeSplashView: View {
                                 RoundedRectangle(cornerRadius: 30, style: .continuous)
                                     .strokeBorder(Color.white.opacity(0.25), lineWidth: 1)
                             }
-                            .shadow(color: AnimeColor.blue.opacity(0.75), radius: 30, x: 0, y: 12)
+                            .shadow(color: Color.white.opacity(0.45), radius: 30, x: 0, y: 8)
                             .scaleEffect(logoIn ? 1.0 : 0.45)
                             .opacity(logoIn ? 1 : 0)
                             .rotation3DEffect(.degrees(logoIn ? 0 : -35), axis: (x: 0, y: 1, z: 0))
@@ -79,11 +69,11 @@ struct AnimeSplashView: View {
                     VStack(spacing: 8) {
                         Text("Greasy TV")
                             .font(AnimeFont.s(size: 34, weight: .heavy))
-                            .foregroundStyle(titleColor)
-                            .shadow(color: AnimeColor.blue.opacity(isDark ? 0.55 : 0.35), radius: 14, x: 0, y: 4)
+                            .foregroundStyle(.white)
+                            .shadow(color: Color.white.opacity(0.22), radius: 12, x: 0, y: 3)
                         Text(L("海量影视 · 高清在线播放"))
                             .font(AnimeFont.s(size: 14, weight: .medium))
-                            .foregroundStyle(titleColor.opacity(0.64))
+                            .foregroundStyle(Color.white.opacity(0.64))
                             .tracking(1.5)
                     }
                     .offset(y: titleIn ? 0 : 24)
@@ -93,7 +83,7 @@ struct AnimeSplashView: View {
 
                     Text("GREASY TV")
                         .font(AnimeFont.s(size: 11, weight: .semibold))
-                        .foregroundStyle(titleColor.opacity(0.45))
+                        .foregroundStyle(Color.white.opacity(0.45))
                         .tracking(3)
                         .padding(.bottom, 26)
                         .opacity(titleIn ? 1 : 0)
@@ -120,16 +110,7 @@ struct AnimeSplashView: View {
 
 struct AnimeLaunchContainer: View {
     @AppStorage("anime.termsAgreed") private var agreed = false
-    @AppStorage("anime.appearance") private var appearance = "system"
     @State private var showSplash = true
-
-    private var preferredScheme: ColorScheme? {
-        switch appearance {
-        case "light": return .light
-        case "dark": return .dark
-        default: return nil
-        }
-    }
 
     var body: some View {
         ZStack {
@@ -151,7 +132,7 @@ struct AnimeLaunchContainer: View {
                 .zIndex(10)
             }
         }
-        .preferredColorScheme(preferredScheme)
+        .preferredColorScheme(.dark)
     }
 }
 

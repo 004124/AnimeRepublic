@@ -295,7 +295,6 @@ struct AnimeSettingsView: View {
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
     @EnvironmentObject private var store: SubscriptionStore
-    @AppStorage("anime.appearance") private var appearance = "system"
     @AppStorage("anime.lang") private var langRaw = "zh"
 
     @State private var confirmClear = false
@@ -368,21 +367,6 @@ struct AnimeSettingsView: View {
                                     ForEach(AppLanguage.allCases) { lang in
                                         languageChip(lang)
                                     }
-                                }
-                            }
-                            .padding(14)
-                        }
-
-                        // 外观（主题）
-                        settingsCard {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Label(L("外观"), systemImage: "circle.lefthalf.filled")
-                                    .font(AnimeFont.s(size: 13, weight: .semibold))
-                                    .foregroundStyle(Color.primary.opacity(0.78))
-                                HStack(spacing: 8) {
-                                    appearanceChip(id: "system", title: "跟随系统", icon: "gearshape.fill", color: .secondary)
-                                    appearanceChip(id: "light", title: "浅色", icon: "sun.max.fill", color: AnimeColor.orange)
-                                    appearanceChip(id: "dark", title: "深色", icon: "moon.fill", color: AnimeColor.purple)
                                 }
                             }
                             .padding(14)
@@ -605,7 +589,6 @@ struct AnimeSettingsView: View {
                         RoundedRectangle(cornerRadius: 15, style: .continuous)
                             .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
                     }
-                    .shadow(color: AnimeColor.blue.opacity(0.28), radius: 10, x: 0, y: 5)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Greasy TV")
@@ -654,33 +637,6 @@ struct AnimeSettingsView: View {
         case .en: return L("确定要把界面语言切换为 English 吗？切换后界面会重新加载。")
         case .ug: return L("确定要把界面语言切换为 ئۇيغۇرچە 吗？切换后界面会重新加载。")
         }
-    }
-
-    private func appearanceChip(id: String, title: String, icon: String, color: Color) -> some View {
-        let active = appearance == id
-        return Button {
-            withAnimation(.easeInOut(duration: 0.18)) { appearance = id }
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(AnimeFont.s(size: 11, weight: .semibold))
-                    .foregroundStyle(active ? .white : color)
-                Text(L(title))
-                    .font(AnimeFont.s(size: 12.5, weight: active ? .semibold : .medium))
-                    .foregroundStyle(active ? .white : Color.primary.opacity(0.72))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 38)
-            .background(active ? AnimeColor.blue : Color.primary.opacity(0.055),
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(active ? Color.clear : Color.primary.opacity(0.07), lineWidth: 1)
-            }
-        }
-        .buttonStyle(.plain)
     }
 
     private func settingsRow(icon: String, color: Color, title: String, detail: String) -> some View {

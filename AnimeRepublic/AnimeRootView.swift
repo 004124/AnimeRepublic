@@ -63,7 +63,6 @@ struct AnimeRootView: View {
     @ObservedObject private var dockState = MusicDockState.shared
     @ObservedObject private var chrome = AppChromeState.shared
     @AppStorage("anime.lang") private var langRaw = "zh"
-    @AppStorage("anime.appearance") private var appearance = "system"
 
     private var language: AppLanguage { AppLanguage(rawValue: langRaw) ?? .zh }
     @StateObject private var library = AnimeLibrary()
@@ -146,7 +145,7 @@ struct AnimeRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(.easeOut(duration: 0.18)) { keyboardShown = false }
         }
-        .preferredColorScheme(appearance == "light" ? .light : (appearance == "dark" ? .dark : nil))
+        .preferredColorScheme(.dark)
         .environment(\.layoutDirection, language.layoutDirection)
         .environment(\.font, AnimeFont.s(size: 15))
         .id(langRaw)
