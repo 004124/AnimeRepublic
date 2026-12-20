@@ -128,7 +128,7 @@ struct AnimeTipSheet: View {
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 50)
-                                .background(AnimeColor.blue, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .background(Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }

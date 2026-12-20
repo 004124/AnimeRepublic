@@ -80,7 +80,7 @@ for (let y = 0; y < th; y++) {
     if (a <= 1) continue;
     const dx = ox + x, dy = oy + y;
     const i = (dy * S + dx) * 4;
-    out[i] = 10; out[i + 1] = 252; out[i + 2] = 131; out[i + 3] = Math.round(a);
+    out[i] = 255; out[i + 1] = 255; out[i + 2] = 255; out[i + 3] = Math.round(a);
   }
 }
 function crc32(b) {

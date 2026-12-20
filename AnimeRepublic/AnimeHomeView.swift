@@ -915,7 +915,7 @@ struct AnimeSearchView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
-                    .background(AnimeColor.blue, in: Capsule())
+                    .background(Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0), in: Capsule())
             }
             .buttonStyle(.plain)
         }
@@ -1066,7 +1066,7 @@ struct AnimeSearchView: View {
                 .lineLimit(1)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 7)
-                .background(active ? AnimeColor.blue : Color.primary.opacity(0.055), in: Capsule())
+                .background(active ? Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0) : Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
         }
         .buttonStyle(.plain)
     }

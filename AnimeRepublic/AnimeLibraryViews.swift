@@ -623,7 +623,7 @@ struct AnimeSettingsView: View {
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity)
                 .frame(height: 38)
-                .background(active ? AnimeColor.blue : Color.primary.opacity(0.055),
+                .background(active ? Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0) : Color.primary.opacity(0.055),
                             in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)

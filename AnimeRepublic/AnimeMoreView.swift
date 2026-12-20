@@ -142,7 +142,7 @@ struct AnimeMoreView: View {
                             .foregroundStyle(active ? .white : Color.primary.opacity(0.72))
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
-                            .background(active ? AnimeColor.blue : Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+                            .background(active ? Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0) : Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -211,10 +211,10 @@ struct AnimeMoreView: View {
             Image(systemName: "chevron.down")
                 .font(AnimeFont.s(size: 8, weight: .bold))
         }
-        .foregroundStyle(active ? AnimeColor.blue : Color.primary.opacity(0.6))
+        .foregroundStyle(active ? .white : Color.primary.opacity(0.6))
         .padding(.horizontal, 11)
         .padding(.vertical, 7)
-        .background(active ? AnimeColor.blue.opacity(0.12) : Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+        .background(active ? Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0) : Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
     }
 
     @ViewBuilder
