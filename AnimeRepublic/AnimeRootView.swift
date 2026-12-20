@@ -111,6 +111,7 @@ struct AnimeRootView: View {
                             .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
                         }
                     }
+                    .environment(\.layoutDirection, .leftToRight)
                 }
                 .opacity(keyboardShown ? 0 : 1)
                 .ignoresSafeArea(.keyboard, edges: .bottom)
