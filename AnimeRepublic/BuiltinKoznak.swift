@@ -5,10 +5,67 @@ import Security
 enum BuiltinKoznak {
     static let n39 = "http://epg.koznak.tv:36220/nn_cms/nn_cms_view/xjcbc/n39_a.php"
     static let n51 = "http://aaa.koznak.tv:88/nn_cms/nn_cms_view/xjcbc/n51_a.php"
-    static let uid = "oc_51101440185183655281711547273"
-    static let webToken = "6618475488fb88f9d588dc0b4cf3bccf"
-    static let deviceID = "d50ec3136669935f"
+    static let fallbackUID = "oc_51101440185183655281711547273"
+    static let fallbackToken = "6618475488fb88f9d588dc0b4cf3bccf"
+    static let fallbackDevice = "d50ec3136669935f"
+    static let userInfoURL = "https://bilbil.ujma.cn/kozkoz/api.php?action=user-info"
     static let ua = "okhttp/4.9.3"
+
+    private struct Creds {
+        let uid: String
+        let token: String
+        let device: String
+    }
+
+    private static let credLock = NSLock()
+    private static var cachedUID = fallbackUID
+    private static var cachedToken = fallbackToken
+    private static var cachedDevice = fallbackDevice
+    private static var cachedExpireAt: Double = 0
+
+    /// 自动从 user-info 接口获取当前有效会员 token；到期或 N51 报 TOKEN不存在 时刷新
+    private static func credentials(force: Bool = false) async -> Creds {
+        let now = Date().timeIntervalSince1970
+        credLock.lock()
+        if !force && !cachedToken.isEmpty && cachedExpireAt > now + 60 {
+            let c = Creds(uid: cachedUID, token: cachedToken, device: cachedDevice)
+            credLock.unlock()
+            return c
+        }
+        credLock.unlock()
+
+        if let u = URL(string: userInfoURL) {
+            var req = URLRequest(url: u)
+            req.timeoutInterval = 15
+            req.setValue(ua, forHTTPHeaderField: "User-Agent")
+            if let (data, _) = try? await session.data(for: req),
+               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let d = obj["data"] as? [String: Any],
+               let cur = d["current"] as? [String: Any] {
+                let t = str(cur["web_token"])
+                let uid = str(cur["user_id"])
+                let dev = str(cur["device_id"])
+                let exp: Double
+                if let n = cur["expire_at"] as? NSNumber { exp = n.doubleValue }
+                else if let s = cur["expire_at"] as? String, let v = Double(s) { exp = v }
+                else { exp = 0 }
+                if !t.isEmpty && !uid.isEmpty {
+                    let device = dev.isEmpty ? fallbackDevice : dev
+                    credLock.lock()
+                    cachedUID = uid
+                    cachedToken = t
+                    cachedDevice = device
+                    cachedExpireAt = exp > 0 ? exp : now + 3600
+                    credLock.unlock()
+                    return Creds(uid: uid, token: t, device: device)
+                }
+            }
+        }
+        credLock.lock()
+        let fallback = Creds(uid: cachedUID, token: cachedToken, device: cachedDevice)
+        credLock.unlock()
+        return fallback
+    }
 
     private static let rsaKeyBase64 = "MIICaAIBAAKBhAC/CqGWElxuCB+Cq35tdhmw+g85pmlSNTsQUOCaW2867pH27S/4pb3tG3UdZpfH15daSCtgHljL2Z1NkzoYRTtBpc4hieRfPH1hQFJxWe1jYc7bk626cxEHue0o8rAK9demLOcXMh75u8kXrI9hLZRhXESfhTni4pn9+xSQrfWSPdaGaQIDAQABAoGDcByRDzzfOUNTGqABpcM0+IMHBFIAZNoQO1b7OBqIgBEZX8t553V8q/T9Ga/nSsPecoD/03x7p8WhZrEL2spmJ/RRdFIyAefvizVS9g7fgGGcrOqCVOZDzljmzeXib0VTvCv7C1O7yRD7GvILmbBGD5x5Om7UOMBD1xkyIWPgIGigegECQg5KbnObNBw+lo4rJgAgo9tZk3EoCV6Kd1KPUAbiOmKw3d/jBsCYdhH9MkY9CpQUsDL58kG9ZejuyooKSpRGnhz5kQJCDV5CI0lAamFHjxurn2n63MDQnAAGOKYf+9D1K22IcyoU24sU7f2Ay41Nzg4lL6O+8MWoK/z8s3W3QXml5++8XhNZAkFlinlE9oZOKmmZwv0/6qxc6R276b6pAzTUa3k1cD9q/02GhJp14NkQ+QNAEHoZtOZFT7cJZbm4XwDD1lwVNbBCMQJCC+L+aCXgUzdAy+1Mw6kW2WfRloUnAwQkeGMrPXxd0hlfBoA7EgtRlK2Gu2w0gJHXXHxEtyhzApfvZRboAL5Y/kWxAkID2hMfBEiXoYQTNuuEHTjbCGQJF/yLCxuOXNrWrmCXF3o3rsXJCoTVKkVFIK96LsF0maE2w0xIWh7GiB3MBLlEdlc="
 
@@ -37,12 +94,12 @@ enum BuiltinKoznak {
          ("nns_version", "9.12.17.android_Koznak_release")]
     }
 
-    private static func auth(_ pairs: inout [(String, String)]) {
+    private static func auth(_ pairs: inout [(String, String)], creds: Creds) {
         let ms = String(Int64(Date().timeIntervalSince1970 * 1000))
-        pairs.append(("nns_user_id", uid))
-        pairs.append(("nns_webtoken", webToken))
-        pairs.append(("nns_mac_id", deviceID))
-        pairs.append(("nns_device_id", deviceID))
+        pairs.append(("nns_user_id", creds.uid))
+        pairs.append(("nns_webtoken", creds.token))
+        pairs.append(("nns_mac_id", creds.device))
+        pairs.append(("nns_device_id", creds.device))
         pairs.append(("systemTime", ms))
     }
 
@@ -114,8 +171,9 @@ enum BuiltinKoznak {
     }
 
     private static func apiGet(_ pairs: [(String, String)]) async -> [String: Any] {
+        let creds = await credentials()
         var full = pairs
-        auth(&full)
+        auth(&full, creds: creds)
         let text = await httpGet(n39 + "?" + queryString(full))
         guard let data = text.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
@@ -231,39 +289,49 @@ enum BuiltinKoznak {
     }
 
     private static func playerURL(videoID: String, index: Int, quality: String) async -> String {
-        let ms = String(Int64(Date().timeIntervalSince1970 * 1000))
-        let params: [(String, String)] = [
-            ("nns_video_id", videoID),
-            ("nns_video_type", "0"),
-            ("nns_video_index", String(index)),
-            ("nns_clt_data", "nud="),
-            ("nns_quality", quality),
-            ("nns_user_agent", "nn_phone/android_phone/1.0.0"),
-            ("nns_tag", "29"),
-            ("nns_version", "9.12.17.android_Koznak_release"),
-            ("nns_user_id", uid),
-            ("nns_webtoken", webToken),
-            ("systemTime", ms),
-            ("nns_mac_id", deviceID),
-            ("nns_device_id", deviceID)
-        ]
-        let pack = packKey4(params)
-        guard !pack.isEmpty else { return "" }
-        var hashParams = params
-        hashParams.append(("nns_output_type", "json"))
-        hashParams.append(("nns_func", "check_auth_and_get_media_by_media"))
-        let hash = generateHash(hashParams)
-        let enc = pack.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? pack
-        let url = n51 + "?Pack=" + enc + "&Hash=" + hash + "&Codec=10041004&nns_output_type=json&nns_func=check_auth_and_get_media_by_media"
-        let body = await httpGet(url, host: "aaa.koznak.tv:88")
-        let plain = decode(body)
-        guard let data = plain.data(using: .utf8),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return "" }
-        if let u = obj["playurl"] as? String, !u.isEmpty { return u }
-        if let video = obj["video"] as? [String: Any],
-           let idx = video["index"] as? [String: Any],
-           let media = idx["media"] as? [String: Any],
-           let u = media["url"] as? String, !u.isEmpty { return u }
+        for attempt in 0..<2 {
+            let creds = await credentials(force: attempt > 0)
+            let ms = String(Int64(Date().timeIntervalSince1970 * 1000))
+            let params: [(String, String)] = [
+                ("nns_video_id", videoID),
+                ("nns_video_type", "0"),
+                ("nns_video_index", String(index)),
+                ("nns_clt_data", "nud="),
+                ("nns_quality", quality),
+                ("nns_user_agent", "nn_phone/android_phone/1.0.0"),
+                ("nns_tag", "29"),
+                ("nns_version", "9.12.17.android_Koznak_release"),
+                ("nns_user_id", creds.uid),
+                ("nns_webtoken", creds.token),
+                ("systemTime", ms),
+                ("nns_mac_id", creds.device),
+                ("nns_device_id", creds.device)
+            ]
+            let pack = packKey4(params)
+            guard !pack.isEmpty else { return "" }
+            var hashParams = params
+            hashParams.append(("nns_output_type", "json"))
+            hashParams.append(("nns_func", "check_auth_and_get_media_by_media"))
+            let hash = generateHash(hashParams)
+            let enc = pack.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? pack
+            let url = n51 + "?Pack=" + enc + "&Hash=" + hash + "&Codec=10041004&nns_output_type=json&nns_func=check_auth_and_get_media_by_media"
+            let body = await httpGet(url, host: "aaa.koznak.tv:88")
+            let plain = decode(body)
+            guard let data = plain.data(using: .utf8),
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+            if let u = obj["playurl"] as? String, !u.isEmpty { return u }
+            if let video = obj["video"] as? [String: Any],
+               let idx = video["index"] as? [String: Any],
+               let media = idx["media"] as? [String: Any],
+               let u = media["url"] as? String, !u.isEmpty { return u }
+            // 判断是否为会员 token 失效，触发下一轮强制刷新
+            let reason = str((obj["result"] as? [String: Any])?["reason"])
+            let state = str((obj["result"] as? [String: Any])?["state"])
+            if attempt == 0 && (state == "9" || reason.contains("TOKEN") || reason.contains("token")) {
+                continue
+            }
+            return ""
+        }
         return ""
     }
 

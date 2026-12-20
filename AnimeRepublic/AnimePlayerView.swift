@@ -42,6 +42,7 @@ final class AnimePlayerViewModel: ObservableObject {
     @Published var speed: Double = 1.0
     @Published var currentIndex: Int
     @Published var liveIndex: Int
+    @Published var resolvedURL: String = ""
 
     var onSaveProgress: ((Double, Double, Int, Bool) -> Void)?
 
@@ -399,6 +400,7 @@ final class AnimePlayerViewModel: ObservableObject {
                 guard let url = URL(string: urlString) else {
                     throw AnimeError.message("播放地址无效")
                 }
+                self.resolvedURL = urlString
                 var options = AnimePlayerViewModel.assetOptions(for: url)
                 var playURL = url
                 var localRemux: RemuxHLSServer?
@@ -553,6 +555,7 @@ struct AnimePlayerView: View {
     @State private var hudVisible = false
     @State private var dragIgnored = false
     @State private var showLiveChannels = false
+    @State private var showShareSheet = false
 
     init(request: PlayRequest, onClose: (() -> Void)? = nil) {
         self.request = request
@@ -572,6 +575,35 @@ struct AnimePlayerView: View {
     var body: some View {
         GeometryReader { geo in
             playerBody(size: geo.size)
+        }
+        .sheet(isPresented: $showShareSheet) {
+            ActivityView(items: shareItems)
+        }
+    }
+
+    private var shareItems: [Any] {
+        let raw = vm.resolvedURL
+        if let url = URL(string: raw), !raw.isEmpty { return [url, request.animeName] }
+        return [request.animeName]
+    }
+
+    private func openExternalPlayer(_ target: String) {
+        let raw = vm.resolvedURL
+        guard !raw.isEmpty, let enc = raw.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return }
+        let scheme: String
+        switch target {
+        case "vlc":
+            scheme = "vlc-x-callback://x-callback-url/stream?url=\(enc)"
+        case "infuse":
+            scheme = "infuse://x-callback-url/play?url=\(enc)"
+        case "nplayer":
+            scheme = "nplayer-http://x-callback-url/open-url?url=\(enc)"
+        default:
+            showShareSheet = true
+            return
+        }
+        if let url = URL(string: scheme) {
+            UIApplication.shared.open(url)
         }
     }
 
@@ -1028,6 +1060,49 @@ struct AnimePlayerView: View {
                     .background(.white.opacity(0.16), in: Capsule())
             }
 
+            Menu {
+                Button {} label: {
+                    Label("系统播放器（硬件解码）", systemImage: "checkmark")
+                }
+                .disabled(true)
+
+                Divider()
+
+                Button {
+                    showShareSheet = true
+                    vm.bumpInteraction()
+                } label: {
+                    Label("分享 / 用其他 App 打开", systemImage: "square.and.arrow.up")
+                }
+
+                Button {
+                    openExternalPlayer("vlc")
+                    vm.bumpInteraction()
+                } label: {
+                    Label("VLC 播放", systemImage: "play.rectangle")
+                }
+
+                Button {
+                    openExternalPlayer("infuse")
+                    vm.bumpInteraction()
+                } label: {
+                    Label("Infuse 播放", systemImage: "play.rectangle.fill")
+                }
+
+                Button {
+                    openExternalPlayer("nplayer")
+                    vm.bumpInteraction()
+                } label: {
+                    Label("nPlayer 播放", systemImage: "play.square")
+                }
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .font(AnimeFont.s(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 32)
+                    .background(.white.opacity(0.16), in: Capsule())
+            }
+
             Button {
                 showEpisodes = true
                 vm.bumpInteraction()
@@ -1415,4 +1490,13 @@ struct AnimeSeekBar: View {
         }
         .frame(height: 30)
     }
+}
+
+/// 系统分享面板：用于把当前视频地址交给 VLC / Infuse / 文件等其他 App 打开
+struct ActivityView: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
