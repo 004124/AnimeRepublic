@@ -113,10 +113,10 @@ struct AnimeMoreView: View {
                     Image(systemName: "chevron.down")
                         .font(AnimeFont.s(size: 9, weight: .bold))
                 }
-                .foregroundStyle(AnimeColor.blue)
+                .foregroundStyle(.white)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 7)
-                .background(AnimeColor.blue.opacity(0.12), in: Capsule())
+                .background(Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0), in: Capsule())
             }
             Text("切换源")
                 .font(AnimeFont.s(size: 11))

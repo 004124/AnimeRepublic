@@ -879,7 +879,7 @@ struct AnimeSearchView: View {
                 .padding(.bottom, 80)
             }
         }
-        .navigationTitle("聚合搜索")
+        .navigationTitle("搜索")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { AppChromeState.shared.hideDock(chromeToken) }
         .onDisappear { AppChromeState.shared.showDock(chromeToken) }

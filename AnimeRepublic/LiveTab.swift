@@ -253,7 +253,7 @@ struct AnimeLiveView: View {
                             .lineLimit(1)
                             .padding(.horizontal, 13)
                             .padding(.vertical, 8)
-                            .background(active ? AnimeColor.blue : Color.primary.opacity(0.06), in: Capsule())
+                            .background(active ? Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0) : Color.primary.opacity(0.06), in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
