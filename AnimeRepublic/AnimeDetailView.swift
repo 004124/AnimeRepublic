@@ -49,11 +49,8 @@ struct AnimeDetailView: View {
     }
 
     private var baseColor: Color {
-        let bg: UIColor = colorScheme == .dark
-            ? UIColor(red: 0.025, green: 0.045, blue: 0.085, alpha: 1)
-            : UIColor(red: 0.96, green: 0.97, blue: 0.99, alpha: 1)
-        guard let avg = posterAverage else { return Color(uiColor: bg) }
-        return Color(uiColor: blend(avg, with: bg, ratio: colorScheme == .dark ? 0.68 : 0.80))
+        // 统一使用与设置页一致的系统分组背景
+        Color(uiColor: .systemGroupedBackground)
     }
 
     private func blend(_ a: UIColor, with b: UIColor, ratio: CGFloat) -> UIColor {
@@ -346,7 +343,7 @@ struct AnimeDetailView: View {
             HStack(spacing: 6) {
                 Image(systemName: "info.circle.fill")
                     .font(AnimeFont.s(size: 12, weight: .semibold))
-                    .foregroundStyle(AnimeColor.blue)
+                    .foregroundStyle(Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0))
                 Text(L("影片详情"))
                     .font(AnimeFont.s(size: 13.5, weight: .bold))
                     .foregroundStyle(Color.primary.opacity(0.86))
@@ -370,7 +367,7 @@ struct AnimeDetailView: View {
                     if let rec = history {
                         Text("看到 \(episodeName(rec.episode)) · \(rec.residualText)")
                             .font(AnimeFont.s(size: 12, weight: .semibold))
-                            .foregroundStyle(AnimeColor.blue)
+                            .foregroundStyle(Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0))
                             .lineLimit(1)
                     }
                 }
@@ -385,14 +382,14 @@ struct AnimeDetailView: View {
                 HStack {
                     Label(L("剧情简介"), systemImage: "text.alignleft")
                         .font(AnimeFont.s(size: 12.5, weight: .semibold))
-                        .foregroundStyle(AnimeColor.blue)
+                        .foregroundStyle(Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0))
                     Spacer()
                     if displayContent.count > 90 {
                         Button(expanded ? "收起" : "展开") {
                             withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
                         }
                         .font(AnimeFont.s(size: 12, weight: .semibold))
-                        .foregroundStyle(AnimeColor.blue)
+                        .foregroundStyle(Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0))
                         .buttonStyle(.plain)
                     }
                 }
@@ -414,7 +411,7 @@ struct AnimeDetailView: View {
             HStack(spacing: 6) {
                 Image(systemName: "rectangle.stack.fill")
                     .font(AnimeFont.s(size: 11.5, weight: .semibold))
-                    .foregroundStyle(AnimeColor.blue)
+                    .foregroundStyle(Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0))
                 Text(L("播放线路"))
                     .font(AnimeFont.s(size: 13, weight: .semibold))
                     .foregroundStyle(Color.primary.opacity(0.8))
@@ -442,7 +439,7 @@ struct AnimeDetailView: View {
                             } label: {
                                 Text(source.name)
                                     .font(AnimeFont.s(size: 13, weight: active ? .bold : .medium))
-                                    .foregroundStyle(active ? AnimeColor.blue : Color.primary.opacity(0.58))
+                                    .foregroundStyle(active ? Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0) : Color.primary.opacity(0.58))
                                     .lineLimit(1)
                                     .padding(.horizontal, 4)
                                     .padding(.vertical, 8)
@@ -464,7 +461,7 @@ struct AnimeDetailView: View {
             HStack(spacing: 6) {
                 Image(systemName: "list.number")
                     .font(AnimeFont.s(size: 11.5, weight: .semibold))
-                    .foregroundStyle(AnimeColor.blue)
+                    .foregroundStyle(Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0))
                 Text(L("选集"))
                     .font(AnimeFont.s(size: 13, weight: .semibold))
                     .foregroundStyle(Color.primary.opacity(0.8))
@@ -484,10 +481,10 @@ struct AnimeDetailView: View {
                             Text(episodeReversed ? "正序" : "倒序")
                                 .font(AnimeFont.s(size: 12, weight: .semibold))
                         }
-                        .foregroundStyle(AnimeColor.blue)
+                        .foregroundStyle(Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
-                        .background(AnimeColor.blue.opacity(0.12), in: Capsule())
+                        .background(Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0).opacity(0.12), in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -523,7 +520,7 @@ struct AnimeDetailView: View {
             VStack(spacing: 3) {
                 Text(ep)
                     .font(AnimeFont.s(size: 12, weight: watched ? .bold : .medium))
-                    .foregroundStyle(watched ? AnimeColor.blue : Color.primary.opacity(0.82))
+                    .foregroundStyle(watched ? Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0) : Color.primary.opacity(0.82))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
@@ -535,7 +532,7 @@ struct AnimeDetailView: View {
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(watched ? AnimeColor.blue.opacity(0.45) : Color.primary.opacity(0.12), lineWidth: 0.8)
+                    .strokeBorder(watched ? Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0).opacity(0.45) : Color.primary.opacity(0.12), lineWidth: 0.8)
             }
         }
         .buttonStyle(.plain)
@@ -548,14 +545,14 @@ struct AnimeDetailView: View {
             HStack {
                 Label(L("剧情简介"), systemImage: "text.alignleft")
                     .font(AnimeFont.s(size: 13, weight: .semibold))
-                    .foregroundStyle(AnimeColor.blue)
+                    .foregroundStyle(Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0))
                 Spacer()
                 if d.content.count > 90 {
                     Button(expanded ? "收起" : "展开") {
                         withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
                     }
                     .font(AnimeFont.s(size: 12, weight: .semibold))
-                    .foregroundStyle(AnimeColor.blue)
+                    .foregroundStyle(Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0))
                     .buttonStyle(.plain)
                 }
             }

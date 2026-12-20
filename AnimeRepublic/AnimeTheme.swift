@@ -12,16 +12,8 @@ enum AnimeColor {
 
 struct AnimeBackground: View {
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                Color(uiColor: .systemGroupedBackground)
-                RadialGradient(colors: [AnimeColor.blue.opacity(0.20), .clear],
-                               center: .topLeading, startRadius: 0, endRadius: max(geo.size.width, geo.size.height) * 0.9)
-                RadialGradient(colors: [AnimeColor.purple.opacity(0.14), .clear],
-                               center: .bottomTrailing, startRadius: 0, endRadius: max(geo.size.width, geo.size.height) * 0.8)
-            }
-        }
-        .ignoresSafeArea()
+        Color(uiColor: .systemGroupedBackground)
+            .ignoresSafeArea()
     }
 }
 
@@ -31,7 +23,7 @@ struct AnimeCardModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(padding)
-            .background(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.86),
+            .background(Color(uiColor: .secondarySystemGroupedBackground),
                         in: RoundedRectangle(cornerRadius: corner, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: corner, style: .continuous)

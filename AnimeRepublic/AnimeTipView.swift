@@ -220,13 +220,10 @@ struct TipRow: View {
                 } else if isSaved {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(AnimeColor.green)
-                } else {
-                    Image(systemName: "arrow.down.circle")
-                        .foregroundStyle(Color.primary.opacity(0.35))
                 }
             }
             .padding(10)
-            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
