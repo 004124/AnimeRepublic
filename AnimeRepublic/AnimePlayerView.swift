@@ -237,12 +237,14 @@ final class AnimePlayerViewModel: ObservableObject {
     struct HLSProbeResult {
         let mediaURL: URL
         let isHEVC: Bool
+        let needsVLC: Bool
     }
 
-    /// 解析 HLS：跟随 302 与 master playlist，选出真实媒体 m3u8，并判断是否为 HEVC-in-MPEG-TS。
+    /// 解析 HLS：跟随 302 与 master playlist，选出真实媒体 m3u8，并判断 HEVC / 不兼容音频（AC3/EAC3/DTS）。
     static func probeHLS(_ url: URL) async -> HLSProbeResult? {
         var current = url
         var text = ""
+        var masterNeedsVLC = false
         for _ in 0..<3 {
             var preq = URLRequest(url: current)
             preq.timeoutInterval = 8
@@ -252,6 +254,10 @@ final class AnimePlayerViewModel: ObservableObject {
             if let finalURL = presp.url { current = finalURL }
             text = String(data: pd, encoding: .utf8) ?? String(decoding: pd, as: UTF8.self)
             guard text.contains("#EXTM3U") else { return nil }
+            let lowerMaster = text.lowercased()
+            if lowerMaster.contains("ac-3") || lowerMaster.contains("ec-3") || lowerMaster.contains("dtsc") || lowerMaster.contains("dtsh") || lowerMaster.contains("dtsl") || lowerMaster.contains("dtsx") {
+                masterNeedsVLC = true
+            }
             if text.contains("#EXT-X-STREAM-INF") {
                 guard let variant = TSRemuxer.bestVariantURL(text, base: current), variant != current else { return nil }
                 current = variant
@@ -261,7 +267,7 @@ final class AnimePlayerViewModel: ObservableObject {
         }
         guard text.contains("#EXTM3U") else { return nil }
         if text.contains("EXT-X-MAP") {
-            return HLSProbeResult(mediaURL: current, isHEVC: false)
+            return HLSProbeResult(mediaURL: current, isHEVC: false, needsVLC: masterNeedsVLC)
         }
         let lines = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -273,11 +279,14 @@ final class AnimePlayerViewModel: ObservableObject {
             sreq.setValue("bytes=0-524287", forHTTPHeaderField: "Range")
             sreq.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
             guard let (sd, _) = try? await URLSession.shared.data(for: sreq), !sd.isEmpty else { continue }
-            if tsContainsHEVC([UInt8](sd)) {
-                return HLSProbeResult(mediaURL: current, isHEVC: true)
+            let bytes = [UInt8](sd)
+            let hevc = tsContainsHEVC(bytes)
+            let unsupportedAudio = tsHasUnsupportedAudio(bytes)
+            if hevc || unsupportedAudio || masterNeedsVLC {
+                return HLSProbeResult(mediaURL: current, isHEVC: hevc, needsVLC: true)
             }
         }
-        return HLSProbeResult(mediaURL: current, isHEVC: false)
+        return HLSProbeResult(mediaURL: current, isHEVC: false, needsVLC: masterNeedsVLC)
     }
 
     static func isHEVCTSPlaylist(_ url: URL) async -> Bool {
@@ -320,6 +329,58 @@ final class AnimePlayerViewModel: ObservableObject {
                     while q + 5 <= end {
                         let st = data[q]
                         if st == 0x24 { return true }
+                        let esLen = ((Int(data[q + 3]) & 0x0f) << 8) | Int(data[q + 4])
+                        q += 5 + esLen
+                    }
+                    return false
+                }
+            }
+            off += 188
+        }
+        return false
+    }
+
+    /// 检测 TS PMT 中是否存在 AVPlayer 不支持的音频类型（AC3 0x81 / EAC3 0x87 / DTS 等）
+    static func tsHasUnsupportedAudio(_ data: [UInt8]) -> Bool {
+        let n = data.count
+        var off = 0
+        var pmtPid: Int? = nil
+        while off + 188 <= n {
+            if data[off] != 0x47 { off += 1; continue }
+            let pid = ((Int(data[off + 1]) & 0x1f) << 8) | Int(data[off + 2])
+            let pusi = (data[off + 1] & 0x40) != 0
+            let afc = (data[off + 3] >> 4) & 3
+            var p = off + 4
+            if afc & 2 != 0 && p < off + 188 {
+                let alen = Int(data[off + 4])
+                p += 1 + alen
+            }
+            if pusi && p < off + 188 && afc & 1 != 0 {
+                let ptr = Int(data[p])
+                p += 1 + ptr
+                if pid == 0 && p + 8 <= off + 188 {
+                    let secLen = ((Int(data[p + 1]) & 0x0f) << 8) | Int(data[p + 2])
+                    let end = min(p + 3 + secLen - 4, off + 188)
+                    var q = p + 8
+                    while q + 4 <= end {
+                        let prog = (Int(data[q]) << 8) | Int(data[q + 1])
+                        let mapPid = ((Int(data[q + 2]) & 0x1f) << 8) | Int(data[q + 3])
+                        if prog != 0 { pmtPid = mapPid }
+                        q += 4
+                    }
+                } else if let target = pmtPid, pid == target && p + 12 <= off + 188 {
+                    let secLen = ((Int(data[p + 1]) & 0x0f) << 8) | Int(data[p + 2])
+                    let end = min(p + 3 + secLen - 4, off + 188)
+                    let progInfoLen = ((Int(data[p + 10]) & 0x0f) << 8) | Int(data[p + 11])
+                    var q = p + 12 + progInfoLen
+                    while q + 5 <= end {
+                        let st = data[q]
+                        // 0x03/0x04 MPEG Audio、0x0f AAC ADTS、0x11 LATM AAC 可由 AVPlayer 播放
+                        let supportedAudio: Set<UInt8> = [0x03, 0x04, 0x0f, 0x11]
+                        let videoTypes: Set<UInt8> = [0x01, 0x02, 0x10, 0x1b, 0x24, 0x42, 0xea]
+                        if !videoTypes.contains(st) && !supportedAudio.contains(st) && (st == 0x81 || st == 0x87 || st == 0x8a || st == 0x82 || st == 0x85 || st == 0x86) {
+                            return true
+                        }
                         let esLen = ((Int(data[q + 3]) & 0x0f) << 8) | Int(data[q + 4])
                         q += 5 + esLen
                     }
@@ -435,14 +496,19 @@ final class AnimePlayerViewModel: ObservableObject {
                 if isHLS {
                     if let probe = await AnimePlayerViewModel.probeHLS(url) {
                         playURL = probe.mediaURL
-                        if probe.isHEVC {
-                            let server = try await RemuxHLSServer.start(playlistURL: probe.mediaURL, userAgent: AnimeAPI.ua)
-                            localRemux = server
-                            playURL = server.localPlaylistURL
-                            options = [:]
-                        } else {
-                            options = AnimePlayerViewModel.assetOptions(for: probe.mediaURL)
+                        if probe.needsVLC {
+                            // HEVC-in-TS / AC3 / EAC3 / DTS 等 AVPlayer 不支持或无声的流交给内置 VLCKit
+                            let hdrOpts = AnimePlayerViewModel.assetOptions(for: probe.mediaURL)
+                            let hdr = hdrOpts["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
+                            await MainActor.run {
+                                self.vlcRequest = VLCPlaybackRequest(url: probe.mediaURL.absoluteString,
+                                                                      title: request.animeName + " · " + episode,
+                                                                      headers: hdr)
+                                self.isLoading = false
+                            }
+                            return
                         }
+                        options = AnimePlayerViewModel.assetOptions(for: probe.mediaURL)
                     }
                 }
                 // 直链 MP4 直接交给 AVPlayer（保留 xhscdn 的 Referer / OutOfBandMIMEType 处理），
@@ -494,7 +560,18 @@ final class AnimePlayerViewModel: ObservableObject {
                 guard let self else { return }
                 if item.status == .failed {
                     self.isLoading = false
-                    self.errorText = item.error?.localizedDescription ?? "视频加载失败"
+                    // AVPlayer 加载失败时自动回退到内置 VLCKit，尽量兼容更多格式/编码
+                    if self.vlcRequest == nil, let u = URL(string: self.resolvedURL), !self.resolvedURL.isEmpty {
+                        let opts = AnimePlayerViewModel.assetOptions(for: u)
+                        let hdr = opts["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
+                        let epName = self.request.source.episodes.indices.contains(self.currentIndex) ? self.request.source.episodes[self.currentIndex] : ""
+                        self.vlcRequest = VLCPlaybackRequest(url: self.resolvedURL,
+                                                              title: self.request.animeName + (epName.isEmpty ? "" : " · " + epName),
+                                                              headers: hdr)
+                        self.errorText = nil
+                    } else {
+                        self.errorText = item.error?.localizedDescription ?? "视频加载失败"
+                    }
                 }
             }
         }
