@@ -230,13 +230,13 @@ enum AnimeFont {
         return .system(size: size)
     }
 
-    /// 影片详情页播放按钮上方的标题：维语界面用 uy.ttf，中文界面用 ch.ttf
+    /// 影片详情页播放按钮上方的标题：按标题内容选字体，与界面语言无关
+    /// 中文标题始终用 ch.ttf；维吾尔语/其他标题始终用 uy.ttf
     static func movieTitle(_ text: String, size: CGFloat) -> Font {
-        switch LangStore.current {
-        case .zh: return ch(size: size)
-        case .ug: return uy(size: size)
-        case .en: return .system(size: size, weight: .heavy)
-        }
+        if containsChinese(text) { return ch(size: size) }
+        if containsArabicScript(text) { return uy(size: size) }
+        // 英文或其它标题在中文/英文/维语界面下也使用 uy.ttf，保证字体一致
+        return uy(size: size)
     }
 
     static func containsArabicScript(_ text: String) -> Bool {
