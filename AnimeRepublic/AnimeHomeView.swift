@@ -251,6 +251,8 @@ struct AnimeHomeView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: topBarScrolled)
+        // 维吾尔语 RTL 下保持 Logo 在左、分类与搜索在右
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     // MARK: 首页轮播（当前源前 5 部最新影片）
@@ -769,6 +771,7 @@ struct HomeCarouselSlide: View {
                     .buttonStyle(PressableButtonStyle())
                 }
                 .padding(.top, 2)
+                .environment(\.layoutDirection, .leftToRight)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 44)
