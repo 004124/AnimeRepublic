@@ -49,7 +49,7 @@ struct AnimeHomeView: View {
                         Color.clear.preference(key: HomeScrollOffsetKey.self,
                                                value: proxy.frame(in: .global).minY)
                     }
-                    .frame(height: 1)
+                    .frame(height: 0)
                     LazyVStack(spacing: 0) {
                         if !items.isEmpty { carouselSection }
                         content
@@ -58,7 +58,6 @@ struct AnimeHomeView: View {
                     }
                     .padding(.bottom, 120)
                 }
-                .ignoresSafeArea(edges: .top)
                 .refreshable { await reload() }
                 .onPreferenceChange(HomeScrollOffsetKey.self) { y in
                     let baseline = homeTopY ?? y
@@ -75,6 +74,7 @@ struct AnimeHomeView: View {
                         }
                     }
                 }
+                .ignoresSafeArea(edges: .top)
 
                 // 透明分类导航悬浮在轮播图/状态栏下方，不占用独立背景
                 topCategoryBar
@@ -175,6 +175,18 @@ struct AnimeHomeView: View {
 
     private var topCategoryBar: some View {
         HStack(spacing: 8) {
+            Image(uiImage: UIImage(named: "logo.png") ?? UIImage(named: "logo") ?? UIImage())
+                .resizable()
+                .scaledToFill()
+                .frame(width: 34, height: 34)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.8)
+                }
+                .shadow(color: Color.black.opacity(0.35), radius: 6, x: 0, y: 2)
+                .accessibilityHidden(true)
+
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 4) {
                     topCategoryButton(title: "首页", active: selectedTopCategory == "home") {
@@ -214,7 +226,7 @@ struct AnimeHomeView: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 12)
         .padding(.top, 2)
         .background(Color.clear)
     }
@@ -232,6 +244,8 @@ struct AnimeHomeView: View {
             TabView(selection: $carouselIndex) {
                 ForEach(Array(carouselItems.enumerated()), id: \.element.id) { index, item in
                     HomeCarouselSlide(item: item, height: bannerHeight, onWatch: {
+                        path.append(.detail(item))
+                    }, onDetail: {
                         path.append(.detail(item))
                     })
                     .tag(index)
@@ -601,6 +615,9 @@ struct HomeCarouselSlide: View {
     let item: AnimeItem
     let height: CGFloat
     let onWatch: () -> Void
+    let onDetail: () -> Void
+    @EnvironmentObject private var library: AnimeLibrary
+    @EnvironmentObject private var toast: AnimeToastCenter
     @State private var image: UIImage?
 
     private var meta: [String] {
@@ -629,16 +646,7 @@ struct HomeCarouselSlide: View {
             .frame(width: UIScreen.main.bounds.width, height: height)
             .clipped()
 
-            // 顶部轻微压暗，保证状态栏/搜索按钮在亮色海报上可见
-            LinearGradient(
-                colors: [Color.black.opacity(0.58), Color.black.opacity(0.12), Color.clear],
-                startPoint: .top, endPoint: .bottom
-            )
-            .frame(height: height * 0.32)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .allowsHitTesting(false)
-
-            // 底部由透明自然渐变到纯黑，与下方黑色内容区无缝衔接
+            // 底部由透明自然渐变到系统内容区背景色，与下方内容区无缝衔接
             LinearGradient(
                 stops: [
                     .init(color: Color.clear, location: 0.0),
@@ -683,22 +691,61 @@ struct HomeCarouselSlide: View {
                 }
                 .padding(.horizontal, 12)
 
-                Button(action: onWatch) {
-                    HStack(spacing: 7) {
-                        Image(systemName: "play.fill")
-                            .font(AnimeFont.s(size: 14, weight: .bold))
-                        Text("观看")
-                            .font(AnimeFont.s(size: 15, weight: .bold))
+                HStack(spacing: 18) {
+                    // 左：收藏（透明背景，白色线性加号 + 文字）
+                    Button {
+                        let wasFavorite = library.isFavorite(item.id)
+                        library.toggleFavorite(item)
+                        toast.show(wasFavorite ? "已取消收藏" : "已加入收藏")
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: library.isFavorite(item.id) ? "checkmark" : "plus")
+                                .font(AnimeFont.s(size: 15, weight: .bold))
+                            Text("收藏")
+                                .font(AnimeFont.s(size: 12, weight: .semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(minWidth: 54)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                        .shadow(color: .black.opacity(0.45), radius: 5, x: 0, y: 2)
                     }
-                    .foregroundStyle(Color.black)
-                    .frame(width: 154, height: 46)
-                    .background(Color.white, in: Capsule())
-                    .overlay {
-                        Capsule().strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
+                    .buttonStyle(PressableButtonStyle())
+
+                    // 中：播放（白色圆角胶囊）
+                    Button(action: onWatch) {
+                        HStack(spacing: 7) {
+                            Image(systemName: "play.fill")
+                                .font(AnimeFont.s(size: 14, weight: .bold))
+                            Text("观看")
+                                .font(AnimeFont.s(size: 15, weight: .bold))
+                        }
+                        .foregroundStyle(Color.black)
+                        .frame(width: 142, height: 46)
+                        .background(Color.white, in: Capsule())
+                        .overlay {
+                            Capsule().strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
+                        }
+                        .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 6)
                     }
-                    .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 6)
+                    .buttonStyle(PressableButtonStyle())
+
+                    // 右：详细（透明背景，白色线性信息图标 + 文字）
+                    Button(action: onDetail) {
+                        VStack(spacing: 3) {
+                            Image(systemName: "info.circle")
+                                .font(AnimeFont.s(size: 16, weight: .semibold))
+                            Text("详细")
+                                .font(AnimeFont.s(size: 12, weight: .semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(minWidth: 54)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                        .shadow(color: .black.opacity(0.45), radius: 5, x: 0, y: 2)
+                    }
+                    .buttonStyle(PressableButtonStyle())
                 }
-                .buttonStyle(.plain)
                 .padding(.top, 2)
             }
             .padding(.horizontal, 20)
@@ -713,6 +760,15 @@ struct HomeCarouselSlide: View {
             }
             image = await AnimeImageLoader.shared.load(item.pic, maxPixel: 1200)
         }
+    }
+}
+
+struct PressableButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1.0)
+            .opacity(configuration.isPressed ? 0.78 : 1.0)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 

@@ -198,7 +198,7 @@ struct AnimeTabBar: View {
                 Text(item.title)
                     .font(AnimeFont.s(size: 10.5, weight: isSelected ? .semibold : .medium))
             }
-            .foregroundStyle(isSelected ? AnimeColor.blue : Color.primary.opacity(0.45))
+            .foregroundStyle(isSelected ? Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0) : Color.primary.opacity(0.45))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
             .contentShape(Rectangle())
