@@ -358,21 +358,6 @@ struct AnimeSettingsView: View {
                             .buttonStyle(.plain)
                         }
 
-                        // 外观
-                        settingsCard {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Label(L("外观"), systemImage: "circle.lefthalf.filled")
-                                    .font(AnimeFont.s(size: 13, weight: .semibold))
-                                    .foregroundStyle(Color.primary.opacity(0.78))
-                                HStack(spacing: 8) {
-                                    appearanceChip(id: "light", title: "浅色", icon: "sun.max", color: AnimeColor.orange)
-                                    appearanceChip(id: "dark", title: "深色", icon: "moon", color: Color(red: 0.50, green: 0.56, blue: 1.0))
-                                    appearanceChip(id: "system", title: "跟随系统", icon: "gearshape", color: AnimeColor.blue)
-                                }
-                            }
-                            .padding(14)
-                        }
-
                         // 语言
                         settingsCard {
                             VStack(alignment: .leading, spacing: 10) {

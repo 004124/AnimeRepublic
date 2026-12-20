@@ -160,7 +160,7 @@ struct AnimeLiveView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AnimeBackground()
+                Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 12) {
                         header
@@ -284,7 +284,7 @@ struct AnimeLiveView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var groupChips: some View {
@@ -377,7 +377,7 @@ struct AnimeLiveView: View {
                                 .foregroundStyle(AnimeColor.blue.opacity(0.85))
                         }
                         .padding(10)
-                        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .overlay {
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
                                 .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)

@@ -62,20 +62,11 @@ struct AnimeRootView: View {
     @ObservedObject private var music = MusicPlayerViewModel.shared
     @ObservedObject private var dockState = MusicDockState.shared
     @ObservedObject private var chrome = AppChromeState.shared
-    @AppStorage("anime.appearance") private var appearance = "system"
     @AppStorage("anime.lang") private var langRaw = "zh"
 
     private var language: AppLanguage { AppLanguage(rawValue: langRaw) ?? .zh }
     @StateObject private var library = AnimeLibrary()
     @StateObject private var toast = AnimeToastCenter()
-
-    private var colorScheme: ColorScheme? {
-        switch appearance {
-        case "light": return .light
-        case "dark": return .dark
-        default: return nil
-        }
-    }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -150,7 +141,6 @@ struct AnimeRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(.easeOut(duration: 0.18)) { keyboardShown = false }
         }
-        .preferredColorScheme(colorScheme)
         .environment(\.layoutDirection, language.layoutDirection)
         .environment(\.font, AnimeFont.s(size: 15))
         .id(langRaw)
@@ -180,6 +170,8 @@ struct AnimeTabBar: View {
         }
         .shadow(color: Color.black.opacity(0.22), radius: 12, x: 0, y: 6)
         .padding(.bottom, 6)
+        // 维吾尔语 RTL 下仍保持 Dock 按钮位置不变（首页/发现/直播/设置）
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     @ViewBuilder

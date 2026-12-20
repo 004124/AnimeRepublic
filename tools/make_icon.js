@@ -65,23 +65,14 @@ for (let y = 0; y < sh; y++) {
 }
 const mw = maxX - minX + 1, mh = maxY - minY + 1;
 
-// 背景：Greasy 深蓝 → 品牌蓝渐变 + 左上柔光
+// 背景：固定 #090A0A（深黑），符合 Greasy TV 品牌图标背景
 const buf = Buffer.alloc(S * S * 3);
 const mix = (a, b, t) => Math.round(a + (b - a) * t);
 const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 for (let y = 0; y < S; y++) {
   for (let x = 0; x < S; x++) {
-    const t = (x * 0.45 + y * 0.55) / S;
-    let r = mix(5, 9, t), g = mix(14, 94, t), b = mix(38, 235, t);
-    const dx = x - 230, dy = y - 190, d = Math.sqrt(dx * dx + dy * dy);
-    if (d < 520) {
-      const k = Math.pow(1 - d / 520, 2) * 0.25;
-      r = Math.min(255, r + 255 * k * 0.25);
-      g = Math.min(255, g + 255 * k * 0.65);
-      b = Math.min(255, b + 255 * k);
-    }
     const i = (y * S + x) * 3;
-    buf[i] = r; buf[i + 1] = g; buf[i + 2] = b;
+    buf[i] = 0x09; buf[i + 1] = 0x0A; buf[i + 2] = 0x0A;
   }
 }
 

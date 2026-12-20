@@ -32,6 +32,7 @@ struct AnimeHomeView: View {
     @State private var initialized = false
     @State private var carouselIndex = 0
     @State private var selectedTopCategory = "home"
+    @State private var topBarScrolled = false
     @State private var path: [HomeRoute] = []
 
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
@@ -43,7 +44,7 @@ struct AnimeHomeView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ZStack(alignment: .top) {
-                Color(uiColor: .systemBackground).ignoresSafeArea()
+                Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     GeometryReader { proxy in
                         Color.clear.preference(key: HomeScrollOffsetKey.self,
@@ -65,6 +66,10 @@ struct AnimeHomeView: View {
                         DispatchQueue.main.async { homeTopY = y }
                     }
                     let offset = y - baseline
+                    let scrolled = offset < -8
+                    if scrolled != topBarScrolled {
+                        DispatchQueue.main.async { topBarScrolled = scrolled }
+                    }
                     let compact = offset < -6 || offset > 8
                     if compact != dockState.compact {
                         DispatchQueue.main.async {
@@ -177,14 +182,10 @@ struct AnimeHomeView: View {
         HStack(spacing: 8) {
             Image(uiImage: UIImage(named: "logo.png") ?? UIImage(named: "logo") ?? UIImage())
                 .resizable()
-                .scaledToFill()
-                .frame(width: 34, height: 34)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.8)
-                }
-                .shadow(color: Color.black.opacity(0.35), radius: 6, x: 0, y: 2)
+                .scaledToFit()
+                .frame(height: 29)
+                .frame(maxWidth: 88, alignment: .leading)
+                .shadow(color: Color.black.opacity(0.55), radius: 4, x: 0, y: 2)
                 .accessibilityHidden(true)
 
             ScrollView(.horizontal, showsIndicators: false) {
@@ -228,7 +229,25 @@ struct AnimeHomeView: View {
         }
         .padding(.horizontal, 12)
         .padding(.top, 2)
-        .background(Color.clear)
+        .background {
+            if topBarScrolled {
+                ZStack {
+                    Rectangle().fill(.ultraThinMaterial)
+                    Color.black.opacity(0.38)
+                }
+                .ignoresSafeArea(edges: .top)
+                .transition(.opacity)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if topBarScrolled {
+                Rectangle()
+                    .fill(Color.white.opacity(0.12))
+                    .frame(height: 0.6)
+                    .ignoresSafeArea(edges: .horizontal)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: topBarScrolled)
     }
 
     // MARK: 首页轮播（当前源前 5 部最新影片）
@@ -631,7 +650,7 @@ struct HomeCarouselSlide: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Color(uiColor: .systemBackground)
+            Color(uiColor: .systemGroupedBackground)
 
             Group {
                 if let image {
@@ -654,7 +673,7 @@ struct HomeCarouselSlide: View {
                     .init(color: Color.black.opacity(0.62), location: 0.56),
                     .init(color: Color.black.opacity(0.92), location: 0.78),
                     .init(color: Color.black.opacity(0.97), location: 0.90),
-                    .init(color: Color(uiColor: .systemBackground), location: 1.0)
+                    .init(color: Color(uiColor: .systemGroupedBackground), location: 1.0)
                 ],
                 startPoint: .top, endPoint: .bottom
             )
