@@ -63,6 +63,7 @@ struct AnimeRootView: View {
     @ObservedObject private var dockState = MusicDockState.shared
     @ObservedObject private var chrome = AppChromeState.shared
     @AppStorage("anime.lang") private var langRaw = "zh"
+    @AppStorage("anime.appearance") private var appearance = "system"
 
     private var language: AppLanguage { AppLanguage(rawValue: langRaw) ?? .zh }
     @StateObject private var library = AnimeLibrary()
@@ -96,6 +97,7 @@ struct AnimeRootView: View {
                         MusicMiniPlayerView(vm: music) {
                             showMusicPlayer = true
                         }
+                        .environment(\.layoutDirection, .leftToRight)
                         .padding(.horizontal, 12)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
@@ -113,6 +115,7 @@ struct AnimeRootView: View {
                     }
                     .environment(\.layoutDirection, .leftToRight)
                 }
+                .environment(\.layoutDirection, .leftToRight)
                 .opacity(keyboardShown ? 0 : 1)
                 .ignoresSafeArea(.keyboard, edges: .bottom)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -132,6 +135,7 @@ struct AnimeRootView: View {
             Group {
                 if music.hasSession {
                     MusicPlayerView(request: music.request, onClose: { showMusicPlayer = false })
+                        .environment(\.layoutDirection, .leftToRight)
                         .environmentObject(library)
                 }
             }
@@ -142,7 +146,7 @@ struct AnimeRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(.easeOut(duration: 0.18)) { keyboardShown = false }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(appearance == "light" ? .light : (appearance == "dark" ? .dark : nil))
         .environment(\.layoutDirection, language.layoutDirection)
         .environment(\.font, AnimeFont.s(size: 15))
         .id(langRaw)

@@ -412,6 +412,15 @@ final class AnimePlayerViewModel: ObservableObject {
         return options
     }
 
+    private func makeVLCRequest(urlString: String, episodeName: String, headers: [String: String]) -> VLCPlaybackRequest {
+        VLCPlaybackRequest(url: urlString,
+                           title: request.animeName + (episodeName.isEmpty ? "" : " · " + episodeName),
+                           headers: headers,
+                           episodes: request.isLive ? [] : request.source.episodes,
+                           currentIndex: request.isLive ? 0 : currentIndex,
+                           isLive: request.isLive)
+    }
+
     private func load(index: Int, resume: Double) {
         guard request.source.episodes.indices.contains(index) else { return }
         loadToken += 1
@@ -421,6 +430,7 @@ final class AnimePlayerViewModel: ObservableObject {
         errorText = nil
         currentTime = 0
         duration = 0
+        if vlcRequest != nil { vlcRequest = nil }
         player.pause()
         player.replaceCurrentItem(with: nil)
 
@@ -473,8 +483,8 @@ final class AnimePlayerViewModel: ObservableObject {
                     let opts = AnimePlayerViewModel.assetOptions(for: url)
                     let hdr = opts["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
                     await MainActor.run {
-                        self.vlcRequest = VLCPlaybackRequest(url: urlString,
-                                                              title: request.animeName + " · " + episode,
+                        self.vlcRequest = self.makeVLCRequest(urlString: urlString,
+                                                              episodeName: episode,
                                                               headers: hdr)
                         self.isLoading = false
                     }
@@ -501,8 +511,8 @@ final class AnimePlayerViewModel: ObservableObject {
                             let hdrOpts = AnimePlayerViewModel.assetOptions(for: probe.mediaURL)
                             let hdr = hdrOpts["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
                             await MainActor.run {
-                                self.vlcRequest = VLCPlaybackRequest(url: probe.mediaURL.absoluteString,
-                                                                      title: request.animeName + " · " + episode,
+                                self.vlcRequest = self.makeVLCRequest(urlString: probe.mediaURL.absoluteString,
+                                                                      episodeName: episode,
                                                                       headers: hdr)
                                 self.isLoading = false
                             }
@@ -565,8 +575,8 @@ final class AnimePlayerViewModel: ObservableObject {
                         let opts = AnimePlayerViewModel.assetOptions(for: u)
                         let hdr = opts["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
                         let epName = self.request.source.episodes.indices.contains(self.currentIndex) ? self.request.source.episodes[self.currentIndex] : ""
-                        self.vlcRequest = VLCPlaybackRequest(url: self.resolvedURL,
-                                                              title: self.request.animeName + (epName.isEmpty ? "" : " · " + epName),
+                        self.vlcRequest = self.makeVLCRequest(urlString: self.resolvedURL,
+                                                              episodeName: epName,
                                                               headers: hdr)
                         self.errorText = nil
                     } else {
@@ -680,7 +690,10 @@ struct AnimePlayerView: View {
                 }, onClose: {
                     vm.vlcRequest = nil
                     closePlayer()
+                }, onSelectEpisode: { idx in
+                    vm.playEpisode(at: idx)
                 })
+                .id(vreq.id)
                 .transition(.opacity)
                 .zIndex(30)
             }

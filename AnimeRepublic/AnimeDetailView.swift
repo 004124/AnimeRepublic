@@ -146,6 +146,7 @@ struct AnimeDetailView: View {
         }
         .fullScreenCover(item: $musicRequest) { req in
             MusicPlayerView(request: req, onClose: { musicRequest = nil })
+                .environment(\.layoutDirection, .leftToRight)
                 .environmentObject(library)
         }
         .task {
