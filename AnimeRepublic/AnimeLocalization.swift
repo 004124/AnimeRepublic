@@ -49,6 +49,7 @@ func L(_ zh: String) -> String {
 
 let zhEn: [String: String] = [
     "首页": "Home", "直播": "Live", "历史": "History", "设置": "Settings",
+    "发现": "Discover", "观看": "Watch", "配音": "Dubbed",
     "正在加载详情…": "Loading details…", "播放线路": "Sources", "正在探测画质…": "Detecting quality…",
     "暂无可用线路": "No sources available", "选集": "Episodes", "正在准备剧集…": "Preparing episodes…",
     "剧情简介": "Synopsis", "日漫 · 国漫 · 剧场版 · 在线高清播放": "Anime · Movies · HD streaming",
@@ -96,6 +97,7 @@ let zhEn: [String: String] = [
 
 let zhUg: [String: String] = [
     "首页": "باشبەت", "直播": "بىۋاسىتە", "历史": "تارىخ", "设置": "تەڭشەك",
+    "发现": "بايقاش", "观看": "كۆرۈش", "配音": "ئاۋازلىق",
     "正在加载详情…": "تەپسىلات يۈكلىنىۋاتىدۇ…", "播放线路": "قويۇش لىنىيەسى",
     "正在探测画质…": "سۈپەت ئېنىقلىنىۋاتىدۇ…", "暂无可用线路": "ئىشلەيدىغان لىنىيە يوق",
     "选集": "بۆلۈم تاللاش", "正在准备剧集…": "بۆلۈملەر تەييارلىنىۋاتىدۇ…",

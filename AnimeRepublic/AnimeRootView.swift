@@ -30,8 +30,8 @@ final class AppChromeState: ObservableObject {
 
 enum AnimeTab: String, CaseIterable, Identifiable {
     case home
-    case live
     case more
+    case live
     case settings
 
     var id: String { rawValue }
@@ -39,8 +39,8 @@ enum AnimeTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .home: return L("首页")
+        case .more: return L("发现")
         case .live: return L("直播")
-        case .more: return L("更多")
         case .settings: return L("设置")
         }
     }

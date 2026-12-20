@@ -28,7 +28,7 @@ struct AnimeMoreView: View {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 12) {
                         HStack(alignment: .center) {
-                            Text(L("更多"))
+                            Text(L("发现"))
                                 .font(AnimeFont.s(size: 26, weight: .heavy))
                                 .foregroundStyle(Color.primary)
                             Spacer()

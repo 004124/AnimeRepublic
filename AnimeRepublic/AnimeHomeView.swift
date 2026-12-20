@@ -41,23 +41,23 @@ struct AnimeHomeView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ZStack {
-                AnimeBackground()
+            ZStack(alignment: .topTrailing) {
+                Color.black.ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     GeometryReader { proxy in
                         Color.clear.preference(key: HomeScrollOffsetKey.self,
                                                value: proxy.frame(in: .global).minY)
                     }
                     .frame(height: 1)
-                    LazyVStack(spacing: 12) {
-                        header
+                    LazyVStack(spacing: 0) {
                         if !items.isEmpty { carouselSection }
                         content
+                            .padding(.horizontal, 16)
+                            .padding(.top, 16)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
                     .padding(.bottom, 120)
                 }
+                .ignoresSafeArea(edges: .top)
                 .refreshable { await reload() }
                 .onPreferenceChange(HomeScrollOffsetKey.self) { y in
                     let baseline = homeTopY ?? y
@@ -74,7 +74,25 @@ struct AnimeHomeView: View {
                         }
                     }
                 }
+
+                // 悬浮搜索入口，保持 Banner 从屏幕顶部完整延伸
+                Button {
+                    path.append(.search)
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(AnimeFont.s(size: 16, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .background(Color.black.opacity(0.38), in: Circle())
+                        .overlay {
+                            Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8)
+                        }
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 8)
+                .padding(.trailing, 16)
             }
+            .environment(\.colorScheme, .dark)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
@@ -129,19 +147,23 @@ struct AnimeHomeView: View {
 
     private var carouselItems: [AnimeItem] { Array(items.prefix(5)) }
 
+    private var bannerHeight: CGFloat {
+        max(520, UIScreen.main.bounds.height * 0.64)
+    }
+
     private var carouselSection: some View {
-        VStack(spacing: 8) {
+        ZStack(alignment: .bottom) {
             TabView(selection: $carouselIndex) {
                 ForEach(Array(carouselItems.enumerated()), id: \.element.id) { index, item in
-                    HomeCarouselSlide(item: item)
-                        .contentShape(Rectangle())
-                        .onTapGesture { path.append(.detail(item)) }
-                        .tag(index)
+                    HomeCarouselSlide(item: item, height: bannerHeight, onWatch: {
+                        path.append(.detail(item))
+                    })
+                    .tag(index)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: 330)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .frame(width: UIScreen.main.bounds.width, height: bannerHeight)
+            .clipped()
             .task(id: carouselItems.map(\.id).joined(separator: "|")) {
                 guard carouselItems.count > 1 else { return }
                 while !Task.isCancelled {
@@ -158,12 +180,14 @@ struct AnimeHomeView: View {
             HStack(spacing: 6) {
                 ForEach(0..<carouselItems.count, id: \.self) { i in
                     Capsule()
-                        .fill(i == carouselIndex ? AnimeColor.blue : Color.primary.opacity(0.18))
-                        .frame(width: i == carouselIndex ? 18 : 6, height: 6)
+                        .fill(i == carouselIndex ? Color.white : Color.white.opacity(0.32))
+                        .frame(width: i == carouselIndex ? 20 : 6, height: 6)
                         .animation(.easeInOut(duration: 0.2), value: carouselIndex)
                 }
             }
+            .padding(.bottom, 14)
         }
+        .frame(width: UIScreen.main.bounds.width, height: bannerHeight)
     }
 
     private var sourceBar: some View {
@@ -460,13 +484,21 @@ struct AnimeHomeView: View {
 
 // MARK: - 首页轮播卡片
 
+// MARK: - 首页全屏轮播 Banner
+
 struct HomeCarouselSlide: View {
     let item: AnimeItem
+    let height: CGFloat
+    let onWatch: () -> Void
     @State private var image: UIImage?
+
+    private var meta: [String] {
+        [item.year, item.area, item.remark].filter { !$0.isEmpty }
+    }
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Color(uiColor: .secondarySystemBackground)
+            Color.black
 
             Group {
                 if let image {
@@ -474,71 +506,95 @@ struct HomeCarouselSlide: View {
                         .resizable()
                         .scaledToFill()
                 } else {
-                    LinearGradient(colors: [AnimeColor.blue.opacity(0.45), Color(red: 0.05, green: 0.12, blue: 0.30)],
+                    LinearGradient(colors: [AnimeColor.blue.opacity(0.55), Color(red: 0.04, green: 0.08, blue: 0.20)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
                 }
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 330)
+            .frame(width: UIScreen.main.bounds.width, height: height)
             .clipped()
 
-            // 与详情页一致的模糊延伸 + 底部取色渐变效果
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 330)
-                    .clipped()
-                    .blur(radius: 26)
-                    .opacity(0.42)
-                    .allowsHitTesting(false)
-            }
+            // 顶部轻微压暗，保证状态栏/搜索按钮在亮色海报上可见
+            LinearGradient(
+                colors: [Color.black.opacity(0.42), Color.black.opacity(0.08), Color.clear],
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: height * 0.32)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .allowsHitTesting(false)
 
+            // 底部由透明自然渐变到纯黑，与下方黑色内容区无缝衔接
             LinearGradient(
                 stops: [
-                    .init(color: Color.clear, location: 0.22),
-                    .init(color: Color.black.opacity(0.28), location: 0.5),
-                    .init(color: Color.black.opacity(0.72), location: 0.78),
-                    .init(color: Color.black.opacity(0.92), location: 1.0)
+                    .init(color: Color.clear, location: 0.0),
+                    .init(color: Color.black.opacity(0.22), location: 0.30),
+                    .init(color: Color.black.opacity(0.62), location: 0.56),
+                    .init(color: Color.black.opacity(0.90), location: 0.78),
+                    .init(color: Color.black, location: 1.0)
                 ],
                 startPoint: .top, endPoint: .bottom
             )
+            .frame(height: height * 0.78)
+            .frame(maxHeight: .infinity, alignment: .bottom)
             .allowsHitTesting(false)
 
-            VStack(spacing: 7) {
+            VStack(spacing: 11) {
                 Text(item.name)
-                    .font(AnimeFont.movieTitle(item.name, size: 21))
+                    .font(AnimeFont.movieTitle(item.name, size: 26))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
-                    .minimumScaleFactor(0.78)
-                    .shadow(color: .black.opacity(0.5), radius: 8, x: 0, y: 3)
+                    .minimumScaleFactor(0.75)
+                    .shadow(color: .black.opacity(0.55), radius: 10, x: 0, y: 3)
+                    .padding(.horizontal, 4)
 
-                let meta = [item.year, item.area, item.remark].filter { !$0.isEmpty }
-                if !meta.isEmpty {
-                    Text(meta.joined(separator: " · "))
-                        .font(AnimeFont.s(size: 11.5, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .lineLimit(1)
+                HStack(spacing: 8) {
+                    if !meta.isEmpty {
+                        Text(meta.joined(separator: " · "))
+                            .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.88))
+                            .lineLimit(1)
+                    }
+                    Text("配音")
+                        .font(AnimeFont.s(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.white.opacity(0.18), in: Capsule())
+                        .overlay {
+                            Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.7)
+                        }
                 }
+                .padding(.horizontal, 12)
+
+                Button(action: onWatch) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "play.fill")
+                            .font(AnimeFont.s(size: 14, weight: .bold))
+                        Text("观看")
+                            .font(AnimeFont.s(size: 15, weight: .bold))
+                    }
+                    .foregroundStyle(Color.black)
+                    .frame(width: 154, height: 46)
+                    .background(Color.white, in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
+                    }
+                    .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 6)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 2)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 18)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 44)
         }
-        .frame(height: 330)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
-        }
-        .shadow(color: Color.black.opacity(0.28), radius: 16, x: 0, y: 8)
+        .frame(width: UIScreen.main.bounds.width, height: height)
+        .clipped()
         .task(id: item.pic) {
             if let cached = AnimeImageLoader.shared.cached(item.pic) {
                 image = cached
                 return
             }
-            image = await AnimeImageLoader.shared.load(item.pic, maxPixel: 900)
+            image = await AnimeImageLoader.shared.load(item.pic, maxPixel: 1200)
         }
     }
 }
