@@ -261,12 +261,6 @@ struct AnimeMoreView: View {
                 ForEach(items) { item in
                     NavigationLink(value: HomeRoute.detail(item)) {
                         AnimeGridCard(item: item)
-                            .padding(8)
-                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
-                            }
                     }
                     .buttonStyle(.plain)
                     .onAppear {

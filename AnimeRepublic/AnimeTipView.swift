@@ -151,16 +151,16 @@ struct AnimeTipSheet: View {
 
     private var header: some View {
         VStack(spacing: 8) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(LinearGradient(colors: [AnimeColor.blue, AnimeColor.purple],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                Image(systemName: "play.fill")
-                    .font(AnimeFont.s(size: 26, weight: .bold))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: 62, height: 62)
-            .shadow(color: AnimeColor.blue.opacity(0.35), radius: 12, x: 0, y: 6)
+            Image("AppLogo")
+                .resizable()
+                .scaledToFill()
+                .frame(width: 62, height: 62)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                }
+                .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 6)
 
             Text(L("赞赏 Greasy TV"))
                 .font(AnimeFont.s(size: 18, weight: .heavy))

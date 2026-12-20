@@ -180,15 +180,11 @@ struct AnimeHomeView: View {
 
     private var topCategoryBar: some View {
         HStack(spacing: 8) {
-            Image(uiImage: {
-                if let p = Bundle.main.path(forResource: "logo", ofType: "jpg"), let img = UIImage(contentsOfFile: p) { return img }
-                if let img = UIImage(named: "logo.jpg") { return img }
-                return UIImage(named: "logo.png") ?? UIImage()
-            }())
+            Image(uiImage: UIImage(named: "logo.png") ?? UIImage(contentsOfFile: Bundle.main.path(forResource: "logo", ofType: "png") ?? "") ?? UIImage())
                 .resizable()
                 .scaledToFit()
-                .frame(width: 34, height: 34)
-                .shadow(color: Color.black.opacity(0.35), radius: 4, x: 0, y: 2)
+                .frame(width: 24, height: 24)
+                .shadow(color: Color.black.opacity(0.30), radius: 3, x: 0, y: 2)
                 .accessibilityHidden(true)
 
             ScrollView(.horizontal, showsIndicators: false) {
