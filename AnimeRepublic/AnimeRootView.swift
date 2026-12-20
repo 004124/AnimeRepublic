@@ -141,6 +141,7 @@ struct AnimeRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(.easeOut(duration: 0.18)) { keyboardShown = false }
         }
+        .preferredColorScheme(.dark)
         .environment(\.layoutDirection, language.layoutDirection)
         .environment(\.font, AnimeFont.s(size: 15))
         .id(langRaw)

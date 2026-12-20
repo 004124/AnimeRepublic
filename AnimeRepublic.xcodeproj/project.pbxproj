@@ -46,7 +46,7 @@
 		000000000000000000000044 /* Uyfonts11.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000043 /* Uyfonts11.ttf */; };
 		000000000000000000000046 /* ch.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000045 /* ch.ttf */; };
 		000000000000000000000048 /* drpy_all.js in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000047 /* drpy_all.js */; };
-		00000000000000000000004A /* logo.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000049 /* logo.png */; };
+		00000000000000000000004A /* logo.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000049 /* logo.jpg */; };
 		00000000000000000000004C /* uy.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004B /* uy.ttf */; };
 /* End PBXBuildFile section */
 
@@ -88,7 +88,7 @@
 		000000000000000000000043 /* Uyfonts11.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/Uyfonts11.ttf; sourceTree = "<group>"; };
 		000000000000000000000045 /* ch.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/ch.ttf; sourceTree = "<group>"; };
 		000000000000000000000047 /* drpy_all.js */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/drpy_all.js; sourceTree = "<group>"; };
-		000000000000000000000049 /* logo.png */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/logo.png; sourceTree = "<group>"; };
+		000000000000000000000049 /* logo.jpg */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/logo.jpg; sourceTree = "<group>"; };
 		00000000000000000000004B /* uy.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/uy.ttf; sourceTree = "<group>"; };
 		00000000000000000000004D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		00000000000000000000004F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -171,7 +171,7 @@
 				000000000000000000000043 /* Uyfonts11.ttf */,
 				000000000000000000000045 /* ch.ttf */,
 				000000000000000000000047 /* drpy_all.js */,
-				000000000000000000000049 /* logo.png */,
+				000000000000000000000049 /* logo.jpg */,
 				00000000000000000000004B /* uy.ttf */,
 			);
 			path = AnimeRepublic;
@@ -249,7 +249,7 @@
 				000000000000000000000044 /* Uyfonts11.ttf in Resources */,
 				000000000000000000000046 /* ch.ttf in Resources */,
 				000000000000000000000048 /* drpy_all.js in Resources */,
-				00000000000000000000004A /* logo.png in Resources */,
+				00000000000000000000004A /* logo.jpg in Resources */,
 				00000000000000000000004C /* uy.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -357,7 +357,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 72;
+				CURRENT_PROJECT_VERSION = 73;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AnimeRepublic/Info.plist;
@@ -374,7 +374,7 @@
 					"-lxml2",
 					"-liconv",
 				);
-				MARKETING_VERSION = 1.8.3;
+				MARKETING_VERSION = 1.8.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -390,7 +390,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 72;
+				CURRENT_PROJECT_VERSION = 73;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AnimeRepublic/Info.plist;
@@ -407,7 +407,7 @@
 					"-lxml2",
 					"-liconv",
 				);
-				MARKETING_VERSION = 1.8.3;
+				MARKETING_VERSION = 1.8.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

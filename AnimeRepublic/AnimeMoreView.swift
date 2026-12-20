@@ -24,7 +24,7 @@ struct AnimeMoreView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ZStack {
-                AnimeBackground()
+                Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 12) {
                         HStack(alignment: .center) {
@@ -142,7 +142,7 @@ struct AnimeMoreView: View {
                             .foregroundStyle(active ? .white : Color.primary.opacity(0.72))
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
-                            .background(active ? AnimeColor.blue : Color.primary.opacity(0.06), in: Capsule())
+                            .background(active ? AnimeColor.blue : Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -214,7 +214,7 @@ struct AnimeMoreView: View {
         .foregroundStyle(active ? AnimeColor.blue : Color.primary.opacity(0.6))
         .padding(.horizontal, 11)
         .padding(.vertical, 7)
-        .background(active ? AnimeColor.blue.opacity(0.12) : Color.primary.opacity(0.055), in: Capsule())
+        .background(active ? AnimeColor.blue.opacity(0.12) : Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
     }
 
     @ViewBuilder
@@ -261,6 +261,12 @@ struct AnimeMoreView: View {
                 ForEach(items) { item in
                     NavigationLink(value: HomeRoute.detail(item)) {
                         AnimeGridCard(item: item)
+                            .padding(8)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+                            }
                     }
                     .buttonStyle(.plain)
                     .onAppear {

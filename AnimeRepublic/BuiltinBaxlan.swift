@@ -164,7 +164,7 @@ enum BuiltinBaxlan {
         let typeLabel = str(d["type_str"]).isEmpty ? (typeNames[str(d["type"])] ?? "") : str(d["type_str"])
         let regionLabel = str(d["region_str"]).isEmpty ? (regionNames[str(d["region"])] ?? "") : str(d["region_str"])
         let score = scoreText(d["score"])
-        let tur = [typeLabel, regionLabel, score.isEmpty ? "" : "⭐\(score)"]
+        let tur = [typeLabel, regionLabel, score.isEmpty ? "" : "评分 \(score)"]
             .filter { !$0.isEmpty }.joined(separator: " · ")
         let intro = str(d["intro"]).trimmingCharacters(in: .whitespacesAndNewlines)
         return AnimeDetail(id: id,

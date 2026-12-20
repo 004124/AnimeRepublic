@@ -180,12 +180,15 @@ struct AnimeHomeView: View {
 
     private var topCategoryBar: some View {
         HStack(spacing: 8) {
-            Image(uiImage: UIImage(named: "logo.png") ?? UIImage(named: "logo") ?? UIImage())
+            Image(uiImage: {
+                if let p = Bundle.main.path(forResource: "logo", ofType: "jpg"), let img = UIImage(contentsOfFile: p) { return img }
+                if let img = UIImage(named: "logo.jpg") { return img }
+                return UIImage(named: "logo.png") ?? UIImage()
+            }())
                 .resizable()
                 .scaledToFit()
-                .frame(height: 29)
-                .frame(maxWidth: 88, alignment: .leading)
-                .shadow(color: Color.black.opacity(0.55), radius: 4, x: 0, y: 2)
+                .frame(width: 34, height: 34)
+                .shadow(color: Color.black.opacity(0.35), radius: 4, x: 0, y: 2)
                 .accessibilityHidden(true)
 
             ScrollView(.horizontal, showsIndicators: false) {
@@ -644,7 +647,7 @@ struct HomeCarouselSlide: View {
         if !item.year.isEmpty { parts.append(item.year) }
         if !item.area.isEmpty { parts.append(item.area) }
         if !item.remark.isEmpty { parts.append(item.remark) }
-        if !item.score.isEmpty { parts.append("⭐\(item.score)") }
+        if !item.score.isEmpty { parts.append("评分 \(item.score)") }
         return parts
     }
 
