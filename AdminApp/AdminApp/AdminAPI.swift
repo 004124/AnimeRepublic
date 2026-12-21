@@ -202,6 +202,19 @@ final class AdminStore: ObservableObject {
         return await perform("add_source", extra: extra)
     }
 
+    func saveBuiltinOverride(key: String, doAction: String, mode: String, name: String, api: String, ext: String, type: Int, searchable: Bool) async -> Bool {
+        return await perform("save_builtin_override", extra: [
+            "key": key,
+            "do": doAction,
+            "mode": mode,
+            "name": name,
+            "api": api,
+            "ext": ext,
+            "type": type,
+            "searchable": searchable
+        ])
+    }
+
     func deleteSource(id: String) async -> Bool {
         return await perform("delete_source", extra: ["id": id])
     }

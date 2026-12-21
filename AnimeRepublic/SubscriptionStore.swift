@@ -158,6 +158,15 @@ struct LiveSubscription: Codable, Identifiable, Hashable {
     var updatedAt: Double
 }
 
+struct RemoteBuiltinOverride: Codable, Equatable {
+    var mode: String
+    var name: String
+    var api: String
+    var ext: String
+    var type: Int
+    var searchable: Bool
+}
+
 struct RemoteNotice: Codable, Equatable, Identifiable {
     var id: String
     var title: String
@@ -193,6 +202,7 @@ final class SubscriptionStore: ObservableObject {
     private static let remoteCacheKey = "anime.remoteDisabledBuiltin"
     private static let remoteNamesCacheKey = "anime.remoteBuiltinNames"
     private static let remoteCustomCacheKey = "anime.remoteCustomSources"
+    private static let remoteOverridesCacheKey = "anime.remoteBuiltinOverrides"
     private static let remoteBlockedCacheKey = "anime.remoteBlocked"
     private static let remoteNoticesCacheKey = "anime.remoteNotices"
     private static let lastReadNoticeKey = "anime.lastReadNoticeId"
@@ -210,6 +220,7 @@ final class SubscriptionStore: ObservableObject {
     @Published private(set) var remoteDisabledBuiltinKeys: Set<String> = []
     @Published private(set) var remoteBuiltinNames: [String: String] = [:]
     @Published private(set) var remoteCustomSources: [RemoteCustomSource] = []
+    @Published private(set) var remoteBuiltinOverrides: [String: RemoteBuiltinOverride] = [:]
     @Published private(set) var remoteNotices: [RemoteNotice] = []
     @Published private(set) var lastReadNoticeId: String = UserDefaults.standard.string(forKey: lastReadNoticeKey) ?? ""
     @Published private(set) var dismissedNoticeIds: Set<String> = Set(UserDefaults.standard.stringArray(forKey: dismissedNoticesKey) ?? [])
@@ -227,6 +238,10 @@ final class SubscriptionStore: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: Self.remoteCustomCacheKey),
            let list = try? JSONDecoder().decode([RemoteCustomSource].self, from: data) {
             remoteCustomSources = list
+        }
+        if let data = UserDefaults.standard.data(forKey: Self.remoteOverridesCacheKey),
+           let map = try? JSONDecoder().decode([String: RemoteBuiltinOverride].self, from: data) {
+            remoteBuiltinOverrides = map
         }
         if let data = UserDefaults.standard.data(forKey: Self.remoteNoticesCacheKey),
            let list = try? JSONDecoder().decode([RemoteNotice].self, from: data) {
@@ -249,8 +264,29 @@ final class SubscriptionStore: ObservableObject {
         var sites: [TVBoxSite] = []
         for site in builtin.sites where !remoteDisabledBuiltinKeys.contains(site.key) {
             let customName = remoteBuiltinNames[site.key]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let name = customName.isEmpty ? site.name : customName
-            sites.append(TVBoxSite(key: site.key, name: name, type: site.type, api: site.api, ext: site.ext, searchable: site.searchable))
+            var effectiveName = customName.isEmpty ? site.name : customName
+            var effectiveType = site.type
+            var effectiveApi = site.api
+            var effectiveExt = site.ext
+            var effectiveSearchable = site.searchable
+            if let ov = remoteBuiltinOverrides[site.key] {
+                let ovName = ov.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !ovName.isEmpty { effectiveName = ovName }
+                let ovApi = ov.api.trimmingCharacters(in: .whitespacesAndNewlines)
+                let ovExt = ov.ext.trimmingCharacters(in: .whitespacesAndNewlines)
+                if ov.mode == "drpy", !ov.ext.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    effectiveType = 2
+                    effectiveApi = ovApi.isEmpty ? "https://drpy.local/rule.js" : ovApi
+                    effectiveExt = ov.ext
+                    effectiveSearchable = ov.searchable
+                } else if ov.mode == "cms", !ovApi.isEmpty {
+                    effectiveType = ov.type
+                    effectiveApi = ovApi
+                    effectiveExt = ov.ext
+                    effectiveSearchable = ov.searchable
+                }
+            }
+            sites.append(TVBoxSite(key: site.key, name: effectiveName, type: effectiveType, api: effectiveApi, ext: effectiveExt, searchable: effectiveSearchable))
         }
         var seen = builtinKeys
         for cs in remoteCustomSources where cs.enabled {
@@ -352,6 +388,21 @@ final class SubscriptionStore: ObservableObject {
                                                           type: type, searchable: searchable, enabled: enabled))
                     }
                 }
+                var overrides: [String: RemoteBuiltinOverride] = [:]
+                if let rawOverrides = obj["builtinOverrides"] as? [String: [String: Any]] {
+                    for (key, raw) in rawOverrides {
+                        let mode = (raw["mode"] as? String) ?? "default"
+                        guard mode == "cms" || mode == "drpy" else { continue }
+                        let name = raw["name"] as? String ?? ""
+                        let api = raw["api"] as? String ?? ""
+                        let ext = raw["ext"] as? String ?? ""
+                        var type = 1
+                        if let n = raw["type"] as? NSNumber { type = n.intValue }
+                        else if let str = raw["type"] as? String, let n = Int(str) { type = n }
+                        let searchable = (raw["searchable"] as? Bool) ?? ((raw["searchable"] as? NSNumber)?.boolValue ?? true)
+                        overrides[key] = RemoteBuiltinOverride(mode: mode, name: name, api: api, ext: ext, type: type, searchable: searchable)
+                    }
+                }
                 var notices: [RemoteNotice] = []
                 if let rawNotices = obj["notices"] as? [[String: Any]] {
                     for raw in rawNotices {
@@ -364,7 +415,7 @@ final class SubscriptionStore: ObservableObject {
                 }
                 let blocked = (obj["blocked"] as? Bool) ?? ((obj["blocked"] as? NSNumber)?.boolValue ?? false)
                 await MainActor.run {
-                    self.applyRemoteConfig(disabled: disabled, names: names, customs: customs, notices: notices, blocked: blocked)
+                    self.applyRemoteConfig(disabled: disabled, names: names, customs: customs, overrides: overrides, notices: notices, blocked: blocked)
                 }
             } catch {
                 // 网络失败时保留本地缓存配置
@@ -372,15 +423,19 @@ final class SubscriptionStore: ObservableObject {
         }
     }
 
-    private func applyRemoteConfig(disabled: Set<String>, names: [String: String], customs: [RemoteCustomSource], notices: [RemoteNotice], blocked: Bool) {
-        let changed = disabled != remoteDisabledBuiltinKeys || names != remoteBuiltinNames || customs != remoteCustomSources || blocked != isDeviceBlocked
+    private func applyRemoteConfig(disabled: Set<String>, names: [String: String], customs: [RemoteCustomSource], overrides: [String: RemoteBuiltinOverride], notices: [RemoteNotice], blocked: Bool) {
+        let changed = disabled != remoteDisabledBuiltinKeys || names != remoteBuiltinNames || customs != remoteCustomSources || overrides != remoteBuiltinOverrides || blocked != isDeviceBlocked
         remoteDisabledBuiltinKeys = disabled
         remoteBuiltinNames = names
         remoteCustomSources = customs
+        remoteBuiltinOverrides = overrides
         remoteNotices = notices
         isDeviceBlocked = blocked
         if let data = try? JSONEncoder().encode(notices) {
             UserDefaults.standard.set(data, forKey: Self.remoteNoticesCacheKey)
+        }
+        if let data = try? JSONEncoder().encode(overrides) {
+            UserDefaults.standard.set(data, forKey: Self.remoteOverridesCacheKey)
         }
         UserDefaults.standard.set(blocked, forKey: Self.remoteBlockedCacheKey)
         UserDefaults.standard.set(Array(disabled).sorted(), forKey: Self.remoteCacheKey)

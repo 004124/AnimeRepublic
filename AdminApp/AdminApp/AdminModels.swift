@@ -39,7 +39,16 @@ struct BuiltinSource: Codable, Identifiable, Hashable {
     let key: String
     var name: String
     var enabled: Bool
+    var overrideMode: String?
+    var overrideName: String?
+    var overrideApi: String?
+    var overrideExt: String?
+    var overrideType: Int?
+    var overrideSearchable: Bool?
+    var hasOverridePrev: Bool?
     var id: String { key }
+
+    var mode: String { overrideMode ?? "default" }
 }
 
 struct CustomSource: Codable, Identifiable, Hashable {

@@ -5,6 +5,7 @@ struct AdminBuiltinPage: View {
     @EnvironmentObject private var store: AdminStore
     @State private var items: [BuiltinSource] = []
     @State private var saving = false
+    @State private var editingSource: BuiltinSource?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -28,6 +29,13 @@ struct AdminBuiltinPage: View {
                             HStack(spacing: 6) {
                                 Text(item.name).font(.system(size: 14, weight: .bold)).foregroundStyle(AdminTheme.text)
                                 AdminBadge(text: item.enabled ? "启用" : "已关闭", style: item.enabled ? .normal : .off)
+                                if item.mode == "drpy" {
+                                    AdminBadge(text: "自定义 JS 规则", style: .warn)
+                                } else if item.mode == "cms" {
+                                    AdminBadge(text: "自定义 API", style: .warn)
+                                } else {
+                                    AdminBadge(text: "默认内置", style: .off)
+                                }
                                 Spacer(minLength: 0)
                                 Toggle("", isOn: $item.enabled)
                                     .labelsHidden()
@@ -35,6 +43,15 @@ struct AdminBuiltinPage: View {
                             }
                             Text(item.key).font(.system(size: 11)).foregroundStyle(AdminTheme.muted)
                             TextField("显示名称", text: $item.name).adminField()
+                            Button {
+                                editingSource = item
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "chevron.left.forwardslash.chevron.right")
+                                    Text("编辑源代码")
+                                }
+                            }
+                            .buttonStyle(AdminSmallButtonStyle())
                         }
                         .padding(13)
                         .background(Color.white.opacity(0.028), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -61,6 +78,10 @@ struct AdminBuiltinPage: View {
         }
         .onAppear { syncFromState() }
         .onChange(of: store.state?.updatedAt) { _ in syncFromState() }
+        .sheet(item: $editingSource) { source in
+            AdminBuiltinEditor(source: source)
+                .environmentObject(store)
+        }
     }
 
     private func syncFromState() {
@@ -377,6 +398,201 @@ struct AdminCustomSourceEditor: View {
                 saving = false
                 if ok { dismiss() }
             }
+        }
+    }
+}
+
+
+struct AdminBuiltinEditor: View {
+    @EnvironmentObject private var store: AdminStore
+    @Environment(\.dismiss) private var dismiss
+    let source: BuiltinSource
+
+    @State private var mode: String
+    @State private var name: String
+    @State private var api: String
+    @State private var ext: String
+    @State private var type: Int
+    @State private var searchable: Bool
+    @State private var saving = false
+    @State private var localError = ""
+
+    init(source: BuiltinSource) {
+        self.source = source
+        _mode = State(initialValue: source.mode)
+        _name = State(initialValue: source.overrideName ?? "")
+        _api = State(initialValue: source.overrideApi ?? "")
+        _ext = State(initialValue: source.overrideExt ?? "")
+        _type = State(initialValue: source.overrideType ?? 1)
+        _searchable = State(initialValue: source.overrideSearchable ?? true)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AdminTheme.background
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(spacing: 8) {
+                            Text(source.key).font(.system(size: 12, design: .monospaced)).foregroundStyle(AdminTheme.muted)
+                            Spacer()
+                            Button {
+                                resetToDefault()
+                            } label: {
+                                Text("恢复默认内置")
+                            }
+                            .buttonStyle(AdminSmallButtonStyle())
+                            if source.hasOverridePrev == true {
+                                Button {
+                                    restorePrev()
+                                } label: {
+                                    Text("恢复上一版本")
+                                }
+                                .buttonStyle(AdminSmallButtonStyle())
+                            }
+                        }
+
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("源模式").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                            Picker("源模式", selection: $mode) {
+                                Text("默认内置（不覆盖）").tag("default")
+                                Text("CMS API 源").tag("cms")
+                                Text("drpy JS 规则代码").tag("drpy")
+                            }
+                            .pickerStyle(.segmented)
+                        }
+
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("显示名称（可选）").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                            TextField("留空使用默认名称", text: $name).adminField()
+                        }
+
+                        if mode == "cms" {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("API 接口地址").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                                TextField("https://example.com/api.php/provide/vod/", text: $api)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .adminField()
+                                Picker("CMS 接口类型", selection: $type) {
+                                    Text("1 · 苹果CMS JSON").tag(1)
+                                    Text("0 · 苹果CMS XML").tag(0)
+                                }
+                                .pickerStyle(.segmented)
+                            }
+                        }
+
+                        if mode == "drpy" || mode == "cms" {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(mode == "drpy" ? "JS 规则代码 / 规则地址" : "扩展 ext（可选）")
+                                    .font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                                VStack(spacing: 0) {
+                                    HStack(spacing: 6) {
+                                        Circle().fill(Color(red: 1, green: 95 / 255, blue: 87 / 255)).frame(width: 9, height: 9)
+                                        Circle().fill(Color(red: 254 / 255, green: 188 / 255, blue: 46 / 255)).frame(width: 9, height: 9)
+                                        Circle().fill(Color(red: 40 / 255, green: 200 / 255, blue: 64 / 255)).frame(width: 9, height: 9)
+                                        Text(mode == "drpy" ? source.key + ".rule.js" : source.key + ".api.json")
+                                            .font(.system(size: 10.5, design: .monospaced))
+                                            .foregroundStyle(AdminTheme.muted)
+                                        Spacer()
+                                    }
+                                    .padding(.horizontal, 10)
+                                    .frame(height: 28)
+                                    .background(Color.white.opacity(0.06))
+                                    TextEditor(text: $ext)
+                                        .font(.system(size: 12.5, design: .monospaced))
+                                        .foregroundStyle(Color(red: 232 / 255, green: 236 / 255, blue: 245 / 255))
+                                        .scrollContentBackground(.hidden)
+                                        .padding(8)
+                                        .frame(minHeight: 200)
+                                        .background(Color(red: 17 / 255, green: 18 / 255, blue: 22 / 255))
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+                            }
+                        }
+
+                        if mode != "default" {
+                            Toggle("可搜索", isOn: $searchable)
+                                .tint(AdminTheme.accent)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(AdminTheme.text)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+
+                        let errText = !localError.isEmpty ? localError : (store.errorText ?? "")
+                        if !errText.isEmpty {
+                            Text(errText).font(.system(size: 12)).foregroundStyle(AdminTheme.danger)
+                        }
+
+                        Button {
+                            save()
+                        } label: {
+                            HStack {
+                                if saving { ProgressView().tint(.white) }
+                                Text("保存并生效")
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(AdminPrimaryButtonStyle())
+                        .disabled(saving)
+
+                        Text("保存后 App 启动或回到前台自动拉取新的源代码并替换该内置源；如果新代码出错，可点「恢复默认内置」或「恢复上一版本」一键还原。")
+                            .font(.system(size: 11))
+                            .foregroundStyle(AdminTheme.muted)
+                            .lineSpacing(3)
+                    }
+                    .padding(16)
+                    .padding(.bottom, 30)
+                }
+            }
+            .navigationTitle("编辑源代码")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                        .foregroundStyle(AdminTheme.accent2)
+                }
+            }
+        }
+    }
+
+    private func save() {
+        localError = ""
+        if mode == "cms" && !(api.hasPrefix("http://") || api.hasPrefix("https://")) {
+            localError = "CMS 模式的接口地址必须以 http:// 或 https:// 开头"
+            return
+        }
+        if mode == "drpy" && ext.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            localError = "请填写 drpy JS 规则代码或规则地址"
+            return
+        }
+        saving = true
+        Task {
+            let ok = await store.saveBuiltinOverride(key: source.key, doAction: "save", mode: mode,
+                                                      name: name, api: api, ext: ext, type: type, searchable: searchable)
+            await MainActor.run {
+                saving = false
+                if ok { dismiss() }
+            }
+        }
+    }
+
+    private func resetToDefault() {
+        Task {
+            let ok = await store.saveBuiltinOverride(key: source.key, doAction: "reset", mode: "default",
+                                                      name: "", api: "", ext: "", type: 1, searchable: true)
+            await MainActor.run { if ok { dismiss() } }
+        }
+    }
+
+    private func restorePrev() {
+        Task {
+            let ok = await store.saveBuiltinOverride(key: source.key, doAction: "restore", mode: mode,
+                                                      name: name, api: api, ext: ext, type: type, searchable: searchable)
+            await MainActor.run { if ok { dismiss() } }
         }
     }
 }
