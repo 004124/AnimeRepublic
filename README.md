@@ -63,6 +63,12 @@
 - 清除封面缓存
 - 免责声明
 
+### 内置源
+
+- 内置 8 个源：Greasy TV 动漫 / Baxlan / Zoklan / Basbas / 酷我音乐 / 旺旺影视 / Koznak / **Sinzar 维语影视**
+- Sinzar 源为 `sinzar.php` 的原生 Swift 移植：动态筛选、搜索（含演员关联影片展开）、详情 / 合集、播放签名 `getUrlV2`
+- 播放时默认自动选择最高画质线路（不高于所选档的最高档，默认最高档）
+
 ### 管理端（AdminApp）
 
 - 内置源开关 / 显示名称 / drpy JS 规则代码 / CMS API 覆盖

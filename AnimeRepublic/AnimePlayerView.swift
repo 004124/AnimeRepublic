@@ -452,6 +452,13 @@ final class AnimePlayerViewModel: ObservableObject {
                                                                     flag: request.source.play,
                                                                     id: epId)
                 } else if request.source.directURLs.indices.contains(index),
+                          request.source.directURLs[index].hasPrefix("sinzar://") {
+                    let raw = String(request.source.directURLs[index].dropFirst("sinzar://".count))
+                    let parts = raw.split(separator: "/").map(String.init)
+                    let movieID = parts.first ?? vid
+                    let setIndex = parts.count > 1 ? (Int(parts[1]) ?? index + 1) : index + 1
+                    urlString = try await BuiltinSinzar.resolvePlayURL(movieID: movieID, setIndex: setIndex)
+                } else if request.source.directURLs.indices.contains(index),
                           request.source.directURLs[index].hasPrefix("koznak://") {
                     let raw = request.source.directURLs[index]
                     let rest = String(raw.dropFirst("koznak://".count))

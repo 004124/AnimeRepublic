@@ -75,6 +75,8 @@ struct TVBoxSite: Codable, Hashable, Identifiable {
 
     var isKoznak: Bool { api == "builtin://koznak" }
 
+    var isSinzar: Bool { api == "builtin://sinzar" }
+
     /// 是否能按通用 CMS JSON 接口直接请求
     var isGenericPlayable: Bool {
         if isBuiltin { return false }
@@ -143,7 +145,9 @@ struct TVBoxSubscription: Codable, Identifiable, Hashable {
                                   TVBoxSite(key: "wangwang", name: "旺旺影视", type: nil,
                                             api: "builtin://wangwang", ext: "", searchable: true),
                                   TVBoxSite(key: "koznak", name: "Koznak", type: nil,
-                                            api: "builtin://koznak", ext: "", searchable: true)],
+                                            api: "builtin://koznak", ext: "", searchable: true),
+                                  TVBoxSite(key: "sinzar", name: "Sinzar 影视", type: nil,
+                                            api: "builtin://sinzar", ext: "", searchable: true)],
                           lives: [],
                           parses: [])
     }

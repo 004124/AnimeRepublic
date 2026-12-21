@@ -441,6 +441,7 @@ enum ContentService {
         if site?.isBasbas == true { return BuiltinBasbas.categories() }
         if site?.isWangwang == true { return BuiltinWangwang.categories() }
         if site?.isKoznak == true { return BuiltinKoznak.categories() }
+        if site?.isSinzar == true { return try await BuiltinSinzar.categories() }
         if site?.isHanxiaoquan == true { return BuiltinHanxiaoquan.categoriesList() }
         if site?.isZoklan == true { return BuiltinZoklan.categories() }
         if site?.isBaxlan == true { return BuiltinBaxlan.categories() }
@@ -470,6 +471,9 @@ enum ContentService {
         }
         if site?.isKoznak == true {
             return try await BuiltinKoznak.videos(channel: channel, page: page, filters: filters)
+        }
+        if site?.isSinzar == true {
+            return try await BuiltinSinzar.videos(channel: channel, page: page, filters: filters)
         }
         if site?.isHanxiaoquan == true {
             return try await BuiltinHanxiaoquan.videos(channel: channel, page: page)
@@ -507,6 +511,9 @@ enum ContentService {
         if site?.isKoznak == true {
             return try await BuiltinKoznak.search(key: key, page: page)
         }
+        if site?.isSinzar == true {
+            return try await BuiltinSinzar.search(key: key, page: page)
+        }
         if site?.isHanxiaoquan == true {
             return try await BuiltinHanxiaoquan.search(key: key, page: page)
         }
@@ -542,6 +549,9 @@ enum ContentService {
         }
         if site?.isKoznak == true {
             return try await BuiltinKoznak.detail(id: id)
+        }
+        if site?.isSinzar == true {
+            return try await BuiltinSinzar.detail(id: id)
         }
         if site?.isHanxiaoquan == true {
             return try await BuiltinHanxiaoquan.detail(id: id)

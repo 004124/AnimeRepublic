@@ -588,7 +588,8 @@ struct AnimeDetailView: View {
                    let idx = built.firstIndex(where: { $0.play == rec.play && $0.quality == rec.quality }) {
                     sourceIndex = idx
                 } else {
-                    sourceIndex = 0
+                    // 默认选择最高画质线路
+                    sourceIndex = bestSourceIndex(in: built)
                 }
             }
             if autoResume, !didAutoResume, let rec = library.record(for: item.id) {
@@ -604,6 +605,25 @@ struct AnimeDetailView: View {
                 errorText = error.localizedDescription
             }
         }
+    }
+
+    /// 按画质排序取最高分线路；无画质信息时保持第一条
+    private func bestSourceIndex(in list: [AnimeSource]) -> Int {
+        guard !list.isEmpty else { return 0 }
+        var best = 0
+        var bestRank = AnimeAPI.qualityRank(list[0].quality)
+        if bestRank == 0, !list[0].name.isEmpty {
+            bestRank = AnimeAPI.qualityRank(list[0].name)
+        }
+        for i in 1..<list.count {
+            var rank = AnimeAPI.qualityRank(list[i].quality)
+            if rank == 0, !list[i].name.isEmpty { rank = AnimeAPI.qualityRank(list[i].name) }
+            if rank > bestRank {
+                best = i
+                bestRank = rank
+            }
+        }
+        return best
     }
 
     private func startPlay(sourceIndex idx: Int, episode: Int) {
