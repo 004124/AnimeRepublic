@@ -126,6 +126,15 @@ struct TVBoxSubscription: Codable, Identifiable, Hashable {
     static let builtinID = "builtin-comic-city"
     static let builtinSiteKey = "comiccity"
 
+    /// 内置 Sinzar drpy JS 规则源码（Resources/sinzar.js）
+    static let sinzarRuleSource: String = {
+        if let path = Bundle.main.path(forResource: "sinzar", ofType: "js"),
+           let src = try? String(contentsOfFile: path, encoding: .utf8) {
+            return src
+        }
+        return ""
+    }()
+
     static var builtin: TVBoxSubscription {
         TVBoxSubscription(id: builtinID,
                           name: "Greasy TV 内置源",
@@ -146,8 +155,8 @@ struct TVBoxSubscription: Codable, Identifiable, Hashable {
                                             api: "builtin://wangwang", ext: "", searchable: true),
                                   TVBoxSite(key: "koznak", name: "Koznak", type: nil,
                                             api: "builtin://koznak", ext: "", searchable: true),
-                                  TVBoxSite(key: "sinzar", name: "Sinzar 影视", type: nil,
-                                            api: "builtin://sinzar", ext: "", searchable: true)],
+                                  TVBoxSite(key: "sinzar", name: "Sinzar 影视", type: 2,
+                                            api: "builtin://sinzar", ext: sinzarRuleSource, searchable: true)],
                           lives: [],
                           parses: [])
     }

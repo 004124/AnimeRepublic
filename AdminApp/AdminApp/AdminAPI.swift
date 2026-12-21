@@ -184,17 +184,34 @@ final class AdminStore: ObservableObject {
     private let localSinzarEnabledKey = "admin.localBuiltin.sinzar.enabled"
     private let localSinzarNameKey = "admin.localBuiltin.sinzar.name"
 
+    /// 本地内置 Sinzar 的默认 JS 规则源码（Resources/sinzar.js），供后台查看与编辑覆盖
+    static let localSinzarDefaultCode: String = {
+        if let path = Bundle.main.path(forResource: "sinzar", ofType: "js"),
+           let src = try? String(contentsOfFile: path, encoding: .utf8) {
+            return src
+        }
+        return ""
+    }()
+
     /// 本地内置源 Sinzar（后台尚未配置该 key 时由管理端直接展示与保存）
     func localSinzarSource() -> BuiltinSource {
         let defaults = UserDefaults.standard
         let enabled = defaults.object(forKey: localSinzarEnabledKey) == nil ? true : defaults.bool(forKey: localSinzarEnabledKey)
         let savedName = (defaults.string(forKey: localSinzarNameKey) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return BuiltinSource(key: "sinzar", name: savedName.isEmpty ? "Sinzar 影视" : savedName, enabled: enabled)
+        return BuiltinSource(key: "sinzar",
+                             name: savedName.isEmpty ? "Sinzar 影视" : savedName,
+                             enabled: enabled,
+                             defaultCode: AdminStore.localSinzarDefaultCode)
     }
 
     var mergedBuiltinSources: [BuiltinSource] {
         var list = state?.builtin ?? []
-        if !list.contains(where: { $0.key == "sinzar" }) {
+        if let idx = list.firstIndex(where: { $0.key == "sinzar" }) {
+            let cur = list[idx].defaultCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if cur.isEmpty {
+                list[idx].defaultCode = AdminStore.localSinzarDefaultCode
+            }
+        } else {
             list.append(localSinzarSource())
         }
         return list

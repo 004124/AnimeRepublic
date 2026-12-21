@@ -154,6 +154,9 @@ final class DrpyEngine {
     private var context: JSContext?
     private var loadedExt = ""
     private var host: DrpyHost?
+    private let filterMapLock = NSLock()
+    /// site.key|tid -> [f1/f2/f3: [显示名: 实际值]]
+    private var drpyFilterMaps: [String: [String: [String: String]]] = [:]
 
     private static let shimJS = DrpyShim.js
 
@@ -356,24 +359,71 @@ final class DrpyEngine {
 
     // MARK: 对外接口
 
+    private static func parseFilterOptions(_ groups: [[String: Any]], key: String) -> ([String], [String: String]) {
+        var labels: [String] = []
+        var map: [String: String] = [:]
+        for g in groups where Self.str(g["key"]) == key {
+            let vals = g["value"] as? [[String: Any]] ?? []
+            for v in vals {
+                let label = Self.str(v["n"]).trimmingCharacters(in: .whitespacesAndNewlines)
+                let value = Self.str(v["v"]).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !label.isEmpty, !value.isEmpty else { continue }
+                if map[label] == nil {
+                    labels.append(label)
+                    map[label] = value
+                }
+            }
+            break
+        }
+        return (labels, map)
+    }
+
     func categories(site: TVBoxSite) async throws -> [AnimeChannel] {
         let ext = site.ext
+        let siteKey = site.key
         return try await runOnQueue {
             let obj = try self.callJSON(ext: ext, fn: "home", args: [true])
             let arr = obj["class"] as? [[String: Any]] ?? []
-            return arr.compactMap { row -> AnimeChannel? in
-                let id = Self.str(row["type_id"])
+            let filtersRoot = obj["filters"] as? [String: Any] ?? [:]
+            var maps: [String: [String: [String: String]]] = [:]
+            let channels: [AnimeChannel] = arr.compactMap { row -> AnimeChannel? in
+                let rawID = Self.str(row["type_id"])
                 let name = Self.str(row["type_name"])
-                guard !id.isEmpty || !name.isEmpty else { return nil }
-                return AnimeChannel(id: id.isEmpty ? name : id, name: name.isEmpty ? id : name, types: [], areas: [], years: [])
+                guard !rawID.isEmpty || !name.isEmpty else { return nil }
+                let id = rawID.isEmpty ? name : rawID
+                let groups = filtersRoot[id] as? [[String: Any]] ?? filtersRoot[rawID] as? [[String: Any]] ?? []
+                let (areas, areaMap) = Self.parseFilterOptions(groups, key: "f1")
+                let (types, typeMap) = Self.parseFilterOptions(groups, key: "f2")
+                let (years, yearMap) = Self.parseFilterOptions(groups, key: "f3")
+                if !areaMap.isEmpty || !typeMap.isEmpty || !yearMap.isEmpty {
+                    maps["\(siteKey)|\(id)"] = ["f1": areaMap, "f2": typeMap, "f3": yearMap]
+                }
+                return AnimeChannel(id: id, name: name.isEmpty ? id : name, types: types, areas: areas, years: years)
             }
+            self.filterMapLock.lock()
+            for (k, v) in maps { self.drpyFilterMaps[k] = v }
+            self.filterMapLock.unlock()
+            return channels
         }
     }
 
-    func videos(site: TVBoxSite, tid: String, page: Int) async throws -> (items: [AnimeItem], total: Int) {
+    private func buildExtend(siteKey: String, tid: String, filters: AnimeFilters) -> [String: Any] {
+        var extend: [String: Any] = [:]
+        filterMapLock.lock()
+        let maps = drpyFilterMaps["\(siteKey)|\(tid)"]
+        filterMapLock.unlock()
+        guard let maps else { return extend }
+        if let v = maps["f1"]?[filters.area], !v.isEmpty { extend["f1"] = v }
+        if let v = maps["f2"]?[filters.type], !v.isEmpty { extend["f2"] = v }
+        if let v = maps["f3"]?[filters.year], !v.isEmpty { extend["f3"] = v }
+        return extend
+    }
+
+    func videos(site: TVBoxSite, tid: String, page: Int, filters: AnimeFilters = AnimeFilters()) async throws -> (items: [AnimeItem], total: Int) {
         let ext = site.ext
+        let extend = buildExtend(siteKey: site.key, tid: tid, filters: filters)
         return try await runOnQueue {
-            let obj = try self.callJSON(ext: ext, fn: "category", args: [tid, page, false, [String: Any]()])
+            let obj = try self.callJSON(ext: ext, fn: "category", args: [tid, page, false, extend])
             let list = obj["list"] as? [[String: Any]] ?? []
             let items = list.compactMap { self.item($0, cid: tid) }
             let total = max(Self.int(obj["total"]), items.count)

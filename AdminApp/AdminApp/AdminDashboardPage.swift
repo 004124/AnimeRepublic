@@ -80,6 +80,8 @@ struct AdminDashboardPage: View {
 
     var body: some View {
         let stats = store.state?.stats
+        let builtinEnabled = store.mergedBuiltinSources.filter { $0.enabled }.count
+        let builtinTotal = store.mergedBuiltinSources.count
         VStack(alignment: .leading, spacing: 14) {
             AdminPageHeader(title: "概览", subtitle: "系统概况", icon: "chart.bar.fill")
 
@@ -87,7 +89,7 @@ struct AdminDashboardPage: View {
                 AdminMetricCard(value: "\(stats?.totalUsers ?? 0)", label: "注册设备总数", hint: "按安装设备 ID 统计")
                 AdminMetricCard(value: "\(stats?.blockedUsers ?? 0)", label: "已拉黑设备", hint: "被拉黑后无法使用任何源", color: AdminTheme.danger, tint: AdminTheme.danger)
                 AdminMetricCard(value: "\(stats?.active24h ?? 0)", label: "24 小时内活跃", hint: "最近一次请求配置的设备", color: AdminTheme.accent2)
-                AdminMetricCard(value: "\((stats?.builtinEnabled ?? 0) + (stats?.customEnabled ?? 0))", label: "当前可用源", hint: "内置 \(stats?.builtinEnabled ?? 0) · 自定义 \(stats?.customEnabled ?? 0)")
+                AdminMetricCard(value: "\(builtinEnabled + (stats?.customEnabled ?? 0))", label: "当前可用源", hint: "内置 \(builtinEnabled)/\(builtinTotal) · 自定义 \(stats?.customEnabled ?? 0)")
             }
 
             VStack(spacing: 10) {

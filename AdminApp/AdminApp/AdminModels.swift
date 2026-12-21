@@ -52,6 +52,22 @@ struct BuiltinSource: Codable, Identifiable, Hashable {
     var mode: String { overrideMode ?? "default" }
 }
 
+extension BuiltinSource {
+    init(key: String, name: String, enabled: Bool, defaultCode: String?) {
+        self.key = key
+        self.name = name
+        self.enabled = enabled
+        self.overrideMode = nil
+        self.overrideName = nil
+        self.overrideApi = nil
+        self.overrideExt = nil
+        self.overrideType = nil
+        self.overrideSearchable = nil
+        self.hasOverridePrev = nil
+        self.defaultCode = defaultCode
+    }
+}
+
 struct CustomSource: Codable, Identifiable, Hashable {
     let id: String
     var key: String

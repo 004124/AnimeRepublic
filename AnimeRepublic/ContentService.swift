@@ -422,7 +422,12 @@ enum ContentService {
 
     /// drpy2 JS 规则源（api 是 .js 引擎、ext 是规则 js）
     static func isDrpySite(_ site: TVBoxSite?) -> Bool {
-        guard let site, !site.isBuiltin else { return false }
+        guard let site else { return false }
+        if site.isSinzar {
+            // 内置 Sinzar 直接执行打包的 sinzar.js 规则；后台若下发 drpy 覆盖则走普通 drpy 路径
+            return !site.ext.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !site.ext.hasSuffix(".jar")
+        }
+        guard !site.isBuiltin else { return false }
         return (site.kindLabel == "JS" || site.type == 2) && !site.ext.isEmpty && !site.ext.hasSuffix(".jar")
     }
 
@@ -441,7 +446,7 @@ enum ContentService {
         if site?.isBasbas == true { return BuiltinBasbas.categories() }
         if site?.isWangwang == true { return BuiltinWangwang.categories() }
         if site?.isKoznak == true { return BuiltinKoznak.categories() }
-        if site?.isSinzar == true { return try await BuiltinSinzar.categories() }
+        if site?.isSinzar == true, !isDrpySite(site) { return try await BuiltinSinzar.categories() }
         if site?.isHanxiaoquan == true { return BuiltinHanxiaoquan.categoriesList() }
         if site?.isZoklan == true { return BuiltinZoklan.categories() }
         if site?.isBaxlan == true { return BuiltinBaxlan.categories() }
@@ -472,7 +477,7 @@ enum ContentService {
         if site?.isKoznak == true {
             return try await BuiltinKoznak.videos(channel: channel, page: page, filters: filters)
         }
-        if site?.isSinzar == true {
+        if site?.isSinzar == true, !isDrpySite(site) {
             return try await BuiltinSinzar.videos(channel: channel, page: page, filters: filters)
         }
         if site?.isHanxiaoquan == true {
@@ -485,7 +490,7 @@ enum ContentService {
             return try await BuiltinBaxlan.videos(channel: channel, page: page)
         }
         if isDrpySite(site), let site {
-            return try await DrpyEngine.shared.videos(site: site, tid: channel, page: page)
+            return try await DrpyEngine.shared.videos(site: site, tid: channel, page: page, filters: filters)
         }
         guard let site, !site.isBuiltin else {
             return try await AnimeAPI.videos(channel: channel, page: page, filters: filters)
@@ -511,7 +516,7 @@ enum ContentService {
         if site?.isKoznak == true {
             return try await BuiltinKoznak.search(key: key, page: page)
         }
-        if site?.isSinzar == true {
+        if site?.isSinzar == true, !isDrpySite(site) {
             return try await BuiltinSinzar.search(key: key, page: page)
         }
         if site?.isHanxiaoquan == true {
@@ -550,7 +555,7 @@ enum ContentService {
         if site?.isKoznak == true {
             return try await BuiltinKoznak.detail(id: id)
         }
-        if site?.isSinzar == true {
+        if site?.isSinzar == true, !isDrpySite(site) {
             return try await BuiltinSinzar.detail(id: id)
         }
         if site?.isHanxiaoquan == true {

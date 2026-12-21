@@ -571,6 +571,13 @@ struct AdminBuiltinEditor: View {
                             Text(source.key).font(.system(size: 12, design: .monospaced)).foregroundStyle(AdminTheme.muted)
                             Spacer()
                             Button {
+                                UIPasteboard.general.string = ext
+                                store.showToast("已复制规则源码")
+                            } label: {
+                                Text("复制源码")
+                            }
+                            .buttonStyle(AdminSmallButtonStyle())
+                            Button {
                                 resetToDefault()
                             } label: {
                                 Text("恢复默认内置")
