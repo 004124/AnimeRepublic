@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - 首页路由
 
@@ -31,6 +32,7 @@ struct AnimeHomeView: View {
     @State private var errorText: String?
     @State private var initialized = false
     @State private var carouselIndex = 0
+    @State private var carouselDrag: CGFloat = 0
     @State private var selectedTopCategory = "home"
     @State private var topBarScrolled = false
     @State private var path: [HomeRoute] = []
@@ -41,10 +43,16 @@ struct AnimeHomeView: View {
         channels.first { $0.id == selectedChannelID }
     }
 
+    private var topSafeAreaInset: CGFloat {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let window = scenes.flatMap { $0.windows }.first(where: { $0.isKeyWindow }) ?? scenes.first?.windows.first
+        return window?.safeAreaInsets.top ?? 0
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             GeometryReader { geo in
-                let topInset = geo.safeAreaInsets.top
+                let topInset = topSafeAreaInset
                 let barHeight = topBarContentHeight + topInset
                 ZStack(alignment: .top) {
                     Color(uiColor: .systemGroupedBackground).ignoresSafeArea(edges: .bottom)
@@ -84,12 +92,14 @@ struct AnimeHomeView: View {
                     }
                     .ignoresSafeArea(edges: .top)
 
-                    // 固定高度吸顶栏：Logo + 分类菜单 + 搜索，毛玻璃背景始终存在，不随滚动跳动
+                    // 固定高度吸顶栏：Logo + 分类菜单 + 搜索，滚动后显示毛玻璃背景
                     topCategoryBar(topInset: topInset)
                         .zIndex(10)
                 }
-                .ignoresSafeArea(edges: .top)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+                .clipped()
             }
+            .ignoresSafeArea(edges: .top)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
@@ -275,44 +285,75 @@ struct AnimeHomeView: View {
     }
 
     private var carouselSection: some View {
-        ZStack(alignment: .bottom) {
-            TabView(selection: $carouselIndex) {
-                ForEach(Array(carouselItems.enumerated()), id: \.element.id) { index, item in
-                    HomeCarouselSlide(item: item, height: bannerHeight, onWatch: {
-                        path.append(.detail(item))
-                    }, onDetail: {
-                        path.append(.detail(item))
-                    })
-                    .tag(index)
+        GeometryReader { geo in
+            let w = max(geo.size.width, 1)
+            ZStack(alignment: .bottom) {
+                HStack(spacing: 0) {
+                    ForEach(Array(carouselItems.enumerated()), id: \.element.id) { _, item in
+                        HomeCarouselSlide(item: item, height: bannerHeight, onWatch: {
+                            path.append(.detail(item))
+                        }, onDetail: {
+                            path.append(.detail(item))
+                        })
+                        .frame(width: w, height: bannerHeight)
+                    }
                 }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(width: UIScreen.main.bounds.width, height: bannerHeight)
-            .clipped()
-            .task(id: carouselItems.map(\.id).joined(separator: "|")) {
-                guard carouselItems.count > 1 else { return }
-                while !Task.isCancelled {
-                    try? await Task.sleep(nanoseconds: 4_000_000_000)
-                    if Task.isCancelled { break }
-                    await MainActor.run {
-                        withAnimation(.easeInOut(duration: 0.45)) {
-                            carouselIndex = (carouselIndex + 1) % max(1, carouselItems.count)
+                .frame(width: w * CGFloat(max(carouselItems.count, 1)), height: bannerHeight, alignment: .leading)
+                .offset(x: -CGFloat(carouselIndex) * w + carouselDrag)
+                .animation(.easeInOut(duration: 0.35), value: carouselIndex)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 12)
+                        .onChanged { value in
+                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                            var t = value.translation.width
+                            if (carouselIndex == 0 && t > 0) || (carouselIndex >= carouselItems.count - 1 && t < 0) {
+                                t *= 0.25
+                            }
+                            carouselDrag = t
                         }
+                        .onEnded { value in
+                            guard abs(value.translation.width) > abs(value.translation.height) else {
+                                withAnimation(.easeOut(duration: 0.2)) { carouselDrag = 0 }
+                                return
+                            }
+                            let threshold = w * 0.18
+                            var newIndex = carouselIndex
+                            if value.translation.width < -threshold { newIndex += 1 }
+                            else if value.translation.width > threshold { newIndex -= 1 }
+                            newIndex = min(max(newIndex, 0), max(carouselItems.count - 1, 0))
+                            withAnimation(.easeInOut(duration: 0.3)) {
+                                carouselIndex = newIndex
+                                carouselDrag = 0
+                            }
+                        }
+                )
+
+                HStack(spacing: 6) {
+                    ForEach(0..<carouselItems.count, id: \.self) { i in
+                        Capsule()
+                            .fill(i == carouselIndex ? Color.white : Color.white.opacity(0.32))
+                            .frame(width: i == carouselIndex ? 20 : 6, height: 6)
+                            .animation(.easeInOut(duration: 0.2), value: carouselIndex)
+                    }
+                }
+                .padding(.bottom, 14)
+            }
+            .frame(width: w, height: bannerHeight, alignment: .top)
+            .clipped()
+        }
+        .frame(height: bannerHeight)
+        .task(id: carouselItems.map(\.id).joined(separator: "|")) {
+            guard carouselItems.count > 1 else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                if Task.isCancelled { break }
+                await MainActor.run {
+                    withAnimation(.easeInOut(duration: 0.45)) {
+                        carouselIndex = (carouselIndex + 1) % max(1, carouselItems.count)
                     }
                 }
             }
-
-            HStack(spacing: 6) {
-                ForEach(0..<carouselItems.count, id: \.self) { i in
-                    Capsule()
-                        .fill(i == carouselIndex ? Color.white : Color.white.opacity(0.32))
-                        .frame(width: i == carouselIndex ? 20 : 6, height: 6)
-                        .animation(.easeInOut(duration: 0.2), value: carouselIndex)
-                }
-            }
-            .padding(.bottom, 14)
         }
-        .frame(width: UIScreen.main.bounds.width, height: bannerHeight)
     }
 
     private var sourceBar: some View {
