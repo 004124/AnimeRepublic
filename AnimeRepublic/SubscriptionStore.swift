@@ -158,6 +158,13 @@ struct LiveSubscription: Codable, Identifiable, Hashable {
     var updatedAt: Double
 }
 
+struct RemoteNotice: Codable, Equatable, Identifiable {
+    var id: String
+    var title: String
+    var content: String
+    var createdAt: String?
+}
+
 struct RemoteCustomSource: Codable, Equatable {
     var id: String
     var key: String
@@ -187,6 +194,8 @@ final class SubscriptionStore: ObservableObject {
     private static let remoteNamesCacheKey = "anime.remoteBuiltinNames"
     private static let remoteCustomCacheKey = "anime.remoteCustomSources"
     private static let remoteBlockedCacheKey = "anime.remoteBlocked"
+    private static let remoteNoticesCacheKey = "anime.remoteNotices"
+    private static let lastReadNoticeKey = "anime.lastReadNoticeId"
     private static let deviceIdKey = "anime.deviceId"
     private static let remoteConfigURL = "https://ab.tizkornews.top/remote-config/config.php"
 
@@ -200,6 +209,8 @@ final class SubscriptionStore: ObservableObject {
     @Published private(set) var remoteDisabledBuiltinKeys: Set<String> = []
     @Published private(set) var remoteBuiltinNames: [String: String] = [:]
     @Published private(set) var remoteCustomSources: [RemoteCustomSource] = []
+    @Published private(set) var remoteNotices: [RemoteNotice] = []
+    @Published private(set) var lastReadNoticeId: String = UserDefaults.standard.string(forKey: lastReadNoticeKey) ?? ""
     @Published private(set) var isDeviceBlocked = false
     private var lastRemoteFetch = Date.distantPast
 
@@ -214,6 +225,10 @@ final class SubscriptionStore: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: Self.remoteCustomCacheKey),
            let list = try? JSONDecoder().decode([RemoteCustomSource].self, from: data) {
             remoteCustomSources = list
+        }
+        if let data = UserDefaults.standard.data(forKey: Self.remoteNoticesCacheKey),
+           let list = try? JSONDecoder().decode([RemoteNotice].self, from: data) {
+            remoteNotices = list
         }
         isDeviceBlocked = UserDefaults.standard.bool(forKey: Self.remoteBlockedCacheKey)
         let savedActive = UserDefaults.standard.string(forKey: Self.activeKey)
@@ -335,9 +350,19 @@ final class SubscriptionStore: ObservableObject {
                                                           type: type, searchable: searchable, enabled: enabled))
                     }
                 }
+                var notices: [RemoteNotice] = []
+                if let rawNotices = obj["notices"] as? [[String: Any]] {
+                    for raw in rawNotices {
+                        let id = raw["id"] as? String ?? ""
+                        let title = raw["title"] as? String ?? ""
+                        let content = raw["content"] as? String ?? ""
+                        if id.isEmpty && title.isEmpty && content.isEmpty { continue }
+                        notices.append(RemoteNotice(id: id, title: title, content: content, createdAt: raw["createdAt"] as? String))
+                    }
+                }
                 let blocked = (obj["blocked"] as? Bool) ?? ((obj["blocked"] as? NSNumber)?.boolValue ?? false)
                 await MainActor.run {
-                    self.applyRemoteConfig(disabled: disabled, names: names, customs: customs, blocked: blocked)
+                    self.applyRemoteConfig(disabled: disabled, names: names, customs: customs, notices: notices, blocked: blocked)
                 }
             } catch {
                 // 网络失败时保留本地缓存配置
@@ -345,12 +370,16 @@ final class SubscriptionStore: ObservableObject {
         }
     }
 
-    private func applyRemoteConfig(disabled: Set<String>, names: [String: String], customs: [RemoteCustomSource], blocked: Bool) {
+    private func applyRemoteConfig(disabled: Set<String>, names: [String: String], customs: [RemoteCustomSource], notices: [RemoteNotice], blocked: Bool) {
         let changed = disabled != remoteDisabledBuiltinKeys || names != remoteBuiltinNames || customs != remoteCustomSources || blocked != isDeviceBlocked
         remoteDisabledBuiltinKeys = disabled
         remoteBuiltinNames = names
         remoteCustomSources = customs
+        remoteNotices = notices
         isDeviceBlocked = blocked
+        if let data = try? JSONEncoder().encode(notices) {
+            UserDefaults.standard.set(data, forKey: Self.remoteNoticesCacheKey)
+        }
         UserDefaults.standard.set(blocked, forKey: Self.remoteBlockedCacheKey)
         UserDefaults.standard.set(Array(disabled).sorted(), forKey: Self.remoteCacheKey)
         if let data = try? JSONEncoder().encode(names) {
@@ -363,6 +392,19 @@ final class SubscriptionStore: ObservableObject {
             load()
         } else {
             validateActiveSite()
+        }
+    }
+
+    var hasUnreadNotice: Bool {
+        guard let first = remoteNotices.first else { return false }
+        return first.id != lastReadNoticeId
+    }
+
+    func markNoticesRead() {
+        guard let first = remoteNotices.first else { return }
+        if lastReadNoticeId != first.id {
+            lastReadNoticeId = first.id
+            UserDefaults.standard.set(first.id, forKey: Self.lastReadNoticeKey)
         }
     }
 

@@ -303,6 +303,7 @@ struct AnimeSettingsView: View {
     @State private var showLiveSubscriptions = false
     @State private var pendingLang: AppLanguage?
     @State private var showLangConfirm = false
+    @State private var showNotices = false
 
     private var version: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
@@ -438,6 +439,9 @@ struct AnimeSettingsView: View {
             AnimeTipSheet()
                 .environmentObject(toast)
         }
+        .sheet(isPresented: $showNotices) {
+            AnimeNoticesSheet(notices: store.remoteNotices)
+        }
         .fullScreenCover(isPresented: $showSubscriptions) {
             NavigationStack {
                 SubscriptionManagementView()
@@ -481,13 +485,23 @@ struct AnimeSettingsView: View {
     private var settingsTopBar: some View {
         HStack {
             Button {
-                toast.show("暂无新消息")
+                store.markNoticesRead()
+                showNotices = true
             } label: {
                 Image(systemName: "bell")
                     .font(AnimeFont.s(size: 17, weight: .medium))
                     .foregroundStyle(Color.primary.opacity(0.85))
                     .frame(width: 38, height: 38)
                     .background(Color.primary.opacity(0.06), in: Circle())
+                    .overlay(alignment: .topTrailing) {
+                        if store.hasUnreadNotice {
+                            Circle()
+                                .fill(Color.red)
+                                .frame(width: 9, height: 9)
+                                .overlay(Circle().strokeBorder(Color(uiColor: .systemGroupedBackground), lineWidth: 1.2))
+                                .offset(x: -2, y: 2)
+                        }
+                    }
             }
             .buttonStyle(.plain)
 
@@ -684,5 +698,90 @@ struct AnimeSettingsView: View {
                 }
             }
         }
+    }
+}
+
+
+// MARK: - 通知列表（后台远程发送）
+
+struct AnimeNoticesSheet: View {
+    let notices: [RemoteNotice]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack {
+            AnimeBackground()
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("通知")
+                            .font(AnimeFont.s(size: 18, weight: .bold))
+                            .foregroundStyle(Color.primary)
+                        Text("共 \(notices.count) 条")
+                            .font(AnimeFont.s(size: 12))
+                            .foregroundStyle(Color.primary.opacity(0.5))
+                    }
+                    Spacer()
+                    Button("关闭") { dismiss() }
+                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .foregroundStyle(AnimeColor.blue)
+                        .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 16)
+
+                if notices.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "bell.slash")
+                            .font(.system(size: 32, weight: .light))
+                            .foregroundStyle(Color.primary.opacity(0.3))
+                        Text("暂无通知")
+                            .font(AnimeFont.s(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.primary.opacity(0.6))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView(showsIndicators: false) {
+                        LazyVStack(spacing: 10) {
+                            ForEach(notices) { notice in
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack(alignment: .top, spacing: 8) {
+                                        Text(notice.title.isEmpty ? "通知" : notice.title)
+                                            .font(AnimeFont.s(size: 15, weight: .bold))
+                                            .foregroundStyle(Color.primary)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                        if let created = notice.createdAt, !created.isEmpty {
+                                            Text(Self.formatTime(created))
+                                                .font(AnimeFont.s(size: 10.5))
+                                                .foregroundStyle(Color.primary.opacity(0.42))
+                                        }
+                                    }
+                                    if !notice.content.isEmpty {
+                                        Text(notice.content)
+                                            .font(AnimeFont.s(size: 13))
+                                            .foregroundStyle(Color.primary.opacity(0.78))
+                                            .lineSpacing(4)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                }
+                                .padding(14)
+                                .animeCard(padding: 0, corner: 16)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 24)
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private static func formatTime(_ raw: String) -> String {
+        var text = raw.replacingOccurrences(of: "T", with: " ").replacingOccurrences(of: "Z", with: "")
+        if text.count >= 16 { text = String(text.prefix(16)) }
+        return text
     }
 }

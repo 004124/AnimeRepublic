@@ -42,7 +42,7 @@ enum AnimeTab: String, CaseIterable, Identifiable {
         case .home: return L("首页")
         case .more: return L("发现")
         case .live: return L("直播")
-        case .settings: return L("设置")
+        case .settings: return L("我的")
         }
     }
 
@@ -51,7 +51,7 @@ enum AnimeTab: String, CaseIterable, Identifiable {
         case .home: return "house.fill"
         case .live: return "tv.fill"
         case .more: return "square.grid.2x2.fill"
-        case .settings: return "gearshape.fill"
+        case .settings: return "person.crop.circle.fill"
         }
     }
 }
