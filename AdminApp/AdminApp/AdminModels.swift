@@ -13,6 +13,9 @@ struct AdminPermissions: Codable, Hashable {
 struct AdminUser: Codable, Identifiable, Hashable {
     let id: String
     var name: String
+    var nickname: String?
+    var bio: String?
+    var avatarUrl: String?
     var firstSeen: String?
     var lastSeen: String?
     var version: String
@@ -21,7 +24,11 @@ struct AdminUser: Codable, Identifiable, Hashable {
     var blocked: Bool
     var relLast: String?
 
-    var displayName: String { name.isEmpty ? "未命名设备" : name }
+    var displayName: String {
+        if let nick = nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !nick.isEmpty { return nick }
+        return name.isEmpty ? "未命名设备" : name
+    }
+    var bioText: String { bio?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
     var initial: String {
         let s = displayName
         return String(s.prefix(1)).uppercased()

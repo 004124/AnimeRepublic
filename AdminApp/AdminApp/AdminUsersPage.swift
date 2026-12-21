@@ -134,14 +134,7 @@ struct AdminUsersPage: View {
     private func userCard(_ user: AdminUser) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 11) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .fill(user.blocked ? AdminTheme.danger.opacity(0.15) : AdminTheme.accent.opacity(0.18))
-                    Text(user.initial)
-                        .font(.system(size: 17, weight: .heavy))
-                        .foregroundStyle(user.blocked ? Color(red: 1.0, green: 160 / 255, blue: 156 / 255) : AdminTheme.accent2)
-                }
-                .frame(width: 42, height: 42)
+                AdminUserAvatar(user: user, size: 42)
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
@@ -175,6 +168,13 @@ struct AdminUsersPage: View {
                 Spacer(minLength: 0)
             }
 
+            if !user.bioText.isEmpty {
+                Text(user.bioText)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color(red: 180 / 255, green: 204 / 255, blue: 192 / 255))
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: 14) {
                 Label("最近：\(user.relLast ?? user.lastSeen ?? "从未")", systemImage: "clock")
                 Label("首次：\(user.firstSeen ?? "未知")", systemImage: "calendar")
@@ -241,6 +241,8 @@ struct AdminUserEditView: View {
     let user: AdminUser
 
     @State private var name: String
+    @State private var nickname: String
+    @State private var bio: String
     @State private var blocked: Bool
     @State private var permissions: AdminPermissions
     @State private var disabled: Set<String>
@@ -250,6 +252,8 @@ struct AdminUserEditView: View {
     init(user: AdminUser) {
         self.user = user
         _name = State(initialValue: user.name)
+        _nickname = State(initialValue: user.nickname ?? "")
+        _bio = State(initialValue: user.bio ?? "")
         _blocked = State(initialValue: user.blocked)
         _permissions = State(initialValue: user.permissions)
         _disabled = State(initialValue: Set(user.disabledSources))
@@ -263,13 +267,7 @@ struct AdminUserEditView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 11) {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                        .fill(blocked ? AdminTheme.danger.opacity(0.15) : AdminTheme.accent.opacity(0.18))
-                                    Text(user.initial).font(.system(size: 17, weight: .heavy))
-                                        .foregroundStyle(blocked ? Color(red: 1.0, green: 160 / 255, blue: 156 / 255) : AdminTheme.accent2)
-                                }
-                                .frame(width: 42, height: 42)
+                                AdminUserAvatar(user: user, size: 42, forceBlocked: blocked)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(user.displayName).font(.system(size: 15, weight: .bold)).foregroundStyle(AdminTheme.text)
                                     Text(user.id).font(.system(size: 11)).foregroundStyle(AdminTheme.muted).lineLimit(2)
@@ -286,7 +284,11 @@ struct AdminUserEditView: View {
                         .adminCard(padding: 14, corner: 16)
 
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("备注名称").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                            Text("用户昵称（App 我的页面显示）").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                            TextField("用户自定义昵称", text: $nickname).adminField()
+                            Text("用户简介（App 我的页面显示）").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                            TextField("用户自定义简介", text: $bio).adminField()
+                            Text("后台备注名称").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
                             TextField("例如：测试机 / 张三", text: $name).adminField()
                         }
 
@@ -413,11 +415,50 @@ struct AdminUserEditView: View {
         let payloadDisabled = Array(disabled).sorted()
         Task {
             let ok = await store.saveUser(id: user.id, name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                                          nickname: nickname.trimmingCharacters(in: .whitespacesAndNewlines),
+                                          bio: bio.trimmingCharacters(in: .whitespacesAndNewlines),
                                           permissions: permissions, disabledSources: payloadDisabled, blocked: blocked)
             await MainActor.run {
                 saving = false
                 if ok { dismiss() }
             }
+        }
+    }
+}
+
+
+struct AdminUserAvatar: View {
+    let user: AdminUser
+    let size: CGFloat
+    var forceBlocked: Bool? = nil
+
+    var body: some View {
+        let blocked = forceBlocked ?? user.blocked
+        Group {
+            if let urlStr = user.avatarUrl, !urlStr.isEmpty, let url = URL(string: urlStr) {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        fallback(blocked)
+                    }
+                }
+            } else {
+                fallback(blocked)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+    }
+
+    private func fallback(_ blocked: Bool) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(blocked ? AdminTheme.danger.opacity(0.15) : AdminTheme.accent.opacity(0.18))
+            Text(user.initial)
+                .font(.system(size: size * 0.4, weight: .heavy))
+                .foregroundStyle(blocked ? Color(red: 1.0, green: 160 / 255, blue: 156 / 255) : AdminTheme.accent2)
         }
     }
 }

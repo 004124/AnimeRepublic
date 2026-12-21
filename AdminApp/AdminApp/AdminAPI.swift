@@ -85,6 +85,8 @@ final class AdminStore: ObservableObject {
     @Published var errorText: String?
     @Published var toast: String?
     private var clearToastTask: Task<Void, Never>?
+    private let savedUserKey = "admin.savedUser"
+    private let savedPassKey = "admin.savedPass"
 
     func showToast(_ text: String) {
         toast = text
@@ -97,26 +99,41 @@ final class AdminStore: ObservableObject {
 
     func bootstrap() async {
         if bootstrapped { return }
-        bootstrapped = true
         do {
             let resp = try await AdminAPI.shared.call(action: "state")
             if resp.ok, let st = resp.state {
                 state = st
                 isLoggedIn = true
-            } else {
-                isLoggedIn = false
+                bootstrapped = true
+                return
             }
-        } catch {
-            isLoggedIn = false
+        } catch {}
+        // 尝试使用已保存的账号密码自动登录
+        let savedUser = UserDefaults.standard.string(forKey: savedUserKey) ?? ""
+        let savedPass = UserDefaults.standard.string(forKey: savedPassKey) ?? ""
+        if !savedUser.isEmpty && !savedPass.isEmpty {
+            if await login(username: savedUser, password: savedPass, remember: true) {
+                bootstrapped = true
+                return
+            }
         }
+        isLoggedIn = false
+        bootstrapped = true
     }
 
-    func login(username: String, password: String) async -> Bool {
+    func login(username: String, password: String, remember: Bool = true) async -> Bool {
         isLoading = true
         errorText = nil
         do {
             let resp = try await AdminAPI.shared.call(action: "login", extra: ["username": username, "password": password])
             if resp.ok {
+                if remember {
+                    UserDefaults.standard.set(username, forKey: savedUserKey)
+                    UserDefaults.standard.set(password, forKey: savedPassKey)
+                } else {
+                    UserDefaults.standard.removeObject(forKey: savedUserKey)
+                    UserDefaults.standard.removeObject(forKey: savedPassKey)
+                }
                 let st = try await AdminAPI.shared.call(action: "state")
                 if st.ok, let s = st.state {
                     state = s
@@ -140,6 +157,8 @@ final class AdminStore: ObservableObject {
         state = nil
         isLoggedIn = false
         errorText = nil
+        UserDefaults.standard.removeObject(forKey: savedUserKey)
+        UserDefaults.standard.removeObject(forKey: savedPassKey)
     }
 
     private func perform(_ action: String, extra: [String: Any] = [:]) async -> Bool {
@@ -187,10 +206,12 @@ final class AdminStore: ObservableObject {
         return await perform("delete_source", extra: ["id": id])
     }
 
-    func saveUser(id: String, name: String, permissions: AdminPermissions, disabledSources: [String], blocked: Bool) async -> Bool {
+    func saveUser(id: String, name: String, nickname: String, bio: String, permissions: AdminPermissions, disabledSources: [String], blocked: Bool) async -> Bool {
         return await perform("save_user", extra: [
             "id": id,
             "name": name,
+            "nickname": nickname,
+            "bio": bio,
             "permissions": [
                 "toggleSources": permissions.toggleSources,
                 "addSources": permissions.addSources,

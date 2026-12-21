@@ -103,7 +103,7 @@ struct AnimeRootView: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     ZStack(alignment: .bottomTrailing) {
-                        AnimeTabBar(selection: $tab)
+                        AnimeTabBar(selection: $tab, hasUnreadNotices: remoteStore.hasUnreadNotice)
                             .padding(.horizontal, 12)
                         if music.hasSession && dockState.compact {
                             MusicMiniPlayerCircle(vm: music) {
@@ -154,9 +154,13 @@ struct AnimeRootView: View {
             withAnimation(.easeOut(duration: 0.18)) { keyboardShown = false }
         }
         .preferredColorScheme(.dark)
-        .onAppear { SubscriptionStore.shared.refreshRemoteConfig() }
+        .onAppear {
+            SubscriptionStore.shared.refreshRemoteConfig()
+            Task { await UserProfileStore.shared.refresh() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             SubscriptionStore.shared.refreshRemoteConfig(force: true)
+            Task { await UserProfileStore.shared.refresh() }
         }
         .environment(\.layoutDirection, language.layoutDirection)
         .environment(\.font, AnimeFont.s(size: 15))
@@ -198,6 +202,7 @@ extension AnimeRootView {
 
 struct AnimeTabBar: View {
     @Binding var selection: AnimeTab
+    var hasUnreadNotices: Bool = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -229,9 +234,18 @@ struct AnimeTabBar: View {
             }
         } label: {
             VStack(spacing: 3) {
-                Image(systemName: isSelected ? item.icon : item.icon.replacingOccurrences(of: ".fill", with: ""))
-                    .font(AnimeFont.s(size: 17, weight: .semibold))
-                    .frame(height: 20)
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: isSelected ? item.icon : item.icon.replacingOccurrences(of: ".fill", with: ""))
+                        .font(AnimeFont.s(size: 17, weight: .semibold))
+                        .frame(width: 24, height: 20)
+                    if item == .settings && hasUnreadNotices {
+                        Circle()
+                            .fill(Color.red)
+                            .frame(width: 8, height: 8)
+                            .overlay(Circle().strokeBorder(Color(uiColor: .systemGroupedBackground), lineWidth: 1))
+                            .offset(x: 2, y: -2)
+                    }
+                }
                 Text(item.title)
                     .font(AnimeFont.s(size: 10.5, weight: isSelected ? .semibold : .medium))
             }

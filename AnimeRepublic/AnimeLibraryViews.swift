@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import PhotosUI
 
 // MARK: - 收藏
 
@@ -295,6 +297,7 @@ struct AnimeSettingsView: View {
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
     @EnvironmentObject private var store: SubscriptionStore
+    @ObservedObject private var profile = UserProfileStore.shared
     @AppStorage("anime.lang") private var langRaw = "zh"
 
     @State private var confirmClear = false
@@ -304,6 +307,8 @@ struct AnimeSettingsView: View {
     @State private var pendingLang: AppLanguage?
     @State private var showLangConfirm = false
     @State private var showNotices = false
+    @State private var showEditProfile = false
+    @State private var pickerItem: PhotosPickerItem?
 
     private var version: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
@@ -441,6 +446,27 @@ struct AnimeSettingsView: View {
         }
         .sheet(isPresented: $showNotices) {
             AnimeNoticesSheet(notices: store.remoteNotices)
+        }
+        .sheet(isPresented: $showEditProfile) {
+            UserProfileEditSheet()
+                .environmentObject(toast)
+        }
+        .onChange(of: pickerItem) { item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    let ok = await profile.uploadAvatar(data, mime: "image/jpeg")
+                    await MainActor.run {
+                        if ok { toast.show("头像已更新") } else { toast.show(profile.errorText ?? "头像上传失败") }
+                        pickerItem = nil
+                    }
+                } else {
+                    await MainActor.run { pickerItem = nil }
+                }
+            }
+        }
+        .onAppear {
+            Task { await profile.refresh() }
         }
         .fullScreenCover(isPresented: $showSubscriptions) {
             NavigationStack {
@@ -590,35 +616,83 @@ struct AnimeSettingsView: View {
         }
     }
 
-    // 顶部：App 图标（同桌面图标）+ 名称版本 + 软件功能介绍
+    // 顶部：用户自定义头像 + 昵称 + 简介
     private var profileHeader: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                Image("AppLogo")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 62, height: 62)
-                    .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+            HStack(spacing: 13) {
+                PhotosPicker(selection: $pickerItem, matching: .images, photoLibrary: .shared()) {
+                    ZStack(alignment: .bottomTrailing) {
+                        userAvatarImage
+                            .frame(width: 64, height: 64)
+                            .clipShape(Circle())
+                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.10), lineWidth: 1))
+                        Image(systemName: "camera.fill")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
+                            .background(AnimeColor.blue, in: Circle())
+                            .overlay(Circle().strokeBorder(Color(uiColor: .systemGroupedBackground), lineWidth: 1.5))
+                            .offset(x: 1, y: 1)
                     }
+                }
+                .buttonStyle(.plain)
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Greasy TV")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(profile.displayNickname)
                         .font(AnimeFont.s(size: 18, weight: .bold))
                         .foregroundStyle(Color.primary)
-                    Text("版本 \(version)")
+                        .lineLimit(1)
+                    Text(profile.displayBio)
                         .font(AnimeFont.s(size: 12))
-                        .foregroundStyle(Color.primary.opacity(0.5))
+                        .foregroundStyle(Color.primary.opacity(0.55))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
                 }
-                Spacer()
+                Spacer(minLength: 4)
+                Button {
+                    showEditProfile = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text("编辑")
+                            .font(AnimeFont.s(size: 12, weight: .semibold))
+                    }
+                    .foregroundStyle(AnimeColor.blue)
+                    .padding(.horizontal, 10)
+                    .frame(height: 30)
+                    .background(AnimeColor.blue.opacity(0.12), in: Capsule())
+                }
+                .buttonStyle(.plain)
             }
-
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animeCard(padding: 14, corner: 20)
         .padding(.top, 4)
+    }
+
+    @ViewBuilder
+    private var userAvatarImage: some View {
+        if let url = URL(string: profile.avatarUrl), !profile.avatarUrl.isEmpty {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFill()
+                } else {
+                    defaultAvatarPlaceholder
+                }
+            }
+        } else {
+            defaultAvatarPlaceholder
+        }
+    }
+
+    private var defaultAvatarPlaceholder: some View {
+        ZStack {
+            LinearGradient(colors: [AnimeColor.purple, AnimeColor.blue], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Image(systemName: "person.fill")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.92))
+        }
     }
 
     private func languageChip(_ lang: AppLanguage) -> some View {
@@ -783,5 +857,103 @@ struct AnimeNoticesSheet: View {
         var text = raw.replacingOccurrences(of: "T", with: " ").replacingOccurrences(of: "Z", with: "")
         if text.count >= 16 { text = String(text.prefix(16)) }
         return text
+    }
+}
+
+
+// MARK: - 用户资料编辑（昵称 / 简介）
+
+struct UserProfileEditSheet: View {
+    @EnvironmentObject private var toast: AnimeToastCenter
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var profile = UserProfileStore.shared
+    @State private var nickname = ""
+    @State private var bio = ""
+    @State private var saving = false
+
+    var body: some View {
+        ZStack {
+            AnimeBackground()
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("编辑个人资料")
+                            .font(AnimeFont.s(size: 18, weight: .bold))
+                            .foregroundStyle(Color.primary)
+                        Text("头像、昵称、简介会同步到管理端")
+                            .font(AnimeFont.s(size: 12))
+                            .foregroundStyle(Color.primary.opacity(0.5))
+                    }
+                    Spacer()
+                    Button("关闭") { dismiss() }
+                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .foregroundStyle(AnimeColor.blue)
+                        .buttonStyle(.plain)
+                }
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("用户昵称")
+                        .font(AnimeFont.s(size: 12))
+                        .foregroundStyle(Color.primary.opacity(0.55))
+                    TextField("请输入昵称（最多 30 字）", text: $nickname)
+                        .font(AnimeFont.s(size: 14))
+                        .foregroundStyle(Color.primary)
+                        .padding(12)
+                        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("用户简介")
+                        .font(AnimeFont.s(size: 12))
+                        .foregroundStyle(Color.primary.opacity(0.55))
+                    TextEditor(text: $bio)
+                        .font(AnimeFont.s(size: 14))
+                        .foregroundStyle(Color.primary)
+                        .scrollContentBackground(.hidden)
+                        .padding(8)
+                        .frame(height: 110)
+                        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+
+                Button {
+                    save()
+                } label: {
+                    HStack {
+                        if saving { ProgressView().tint(.white) }
+                        Text("保存资料")
+                            .font(AnimeFont.s(size: 15, weight: .bold))
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 48)
+                    .background(AnimeColor.blue, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(saving)
+            }
+            .padding(18)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .onAppear {
+            nickname = profile.nickname
+            bio = profile.bio
+        }
+    }
+
+    private func save() {
+        saving = true
+        Task {
+            let ok = await profile.save(nickname: nickname, bio: bio)
+            await MainActor.run {
+                saving = false
+                if ok {
+                    toast.show("资料已保存")
+                    dismiss()
+                } else {
+                    toast.show(profile.errorText ?? "保存失败")
+                }
+            }
+        }
     }
 }
