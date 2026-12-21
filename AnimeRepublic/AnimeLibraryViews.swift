@@ -796,8 +796,30 @@ enum AnimeNoticeTime {
     }
 }
 
+struct OfficialNoticeBadge: View {
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 10, weight: .bold))
+            Text("官方")
+                .font(AnimeFont.s(size: 10, weight: .bold))
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(
+            LinearGradient(colors: [Color(red: 1.0, green: 0.48, blue: 0.22),
+                                    Color(red: 1.0, green: 0.25, blue: 0.20)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: Capsule()
+        )
+    }
+}
+
 struct AnimeNoticesPageView: View {
     @EnvironmentObject private var store: SubscriptionStore
+    @State private var selectedNotice: RemoteNotice?
+    @State private var chromeToken = UUID().uuidString
 
     var body: some View {
         ZStack {
@@ -819,8 +841,8 @@ struct AnimeNoticesPageView: View {
             } else {
                 List {
                     ForEach(notices) { notice in
-                        NavigationLink {
-                            AnimeNoticeDetailView(notice: notice)
+                        Button {
+                            selectedNotice = notice
                         } label: {
                             AnimeNoticeRow(notice: notice)
                         }
@@ -844,10 +866,29 @@ struct AnimeNoticesPageView: View {
                 .padding(.top, 4)
             }
         }
+        .background(
+            NavigationLink(isActive: Binding(
+                get: { selectedNotice != nil },
+                set: { if !$0 { selectedNotice = nil } }
+            )) {
+                if let notice = selectedNotice {
+                    AnimeNoticeDetailView(notice: notice)
+                }
+            } label: {
+                EmptyView()
+            }
+            .hidden()
+        )
         .navigationTitle("通知消息")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .onAppear { store.markNoticesRead() }
+        .onAppear {
+            store.markNoticesRead()
+            AppChromeState.shared.hideDock(chromeToken)
+        }
+        .onDisappear {
+            AppChromeState.shared.showDock(chromeToken)
+        }
     }
 }
 
@@ -856,7 +897,8 @@ struct AnimeNoticeRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: 7) {
+                OfficialNoticeBadge()
                 Text(notice.title.isEmpty ? "通知" : notice.title)
                     .font(AnimeFont.s(size: 15, weight: .bold))
                     .foregroundStyle(Color.primary)
@@ -897,12 +939,20 @@ struct AnimeNoticeRow: View {
 
 struct AnimeNoticeDetailView: View {
     let notice: RemoteNotice
+    @State private var chromeToken = UUID().uuidString
 
     var body: some View {
         ZStack {
             AnimeBackground()
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 7) {
+                        OfficialNoticeBadge()
+                        Text("来自官方通知")
+                            .font(AnimeFont.s(size: 12, weight: .semibold))
+                            .foregroundStyle(Color(red: 1.0, green: 0.45, blue: 0.24))
+                        Spacer(minLength: 0)
+                    }
                     Text(notice.title.isEmpty ? "通知" : notice.title)
                         .font(AnimeFont.s(size: 20, weight: .bold))
                         .foregroundStyle(Color.primary)
@@ -937,6 +987,8 @@ struct AnimeNoticeDetailView: View {
         .navigationTitle("通知详情")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
+        .onAppear { AppChromeState.shared.hideDock(chromeToken) }
+        .onDisappear { AppChromeState.shared.showDock(chromeToken) }
     }
 }
 
