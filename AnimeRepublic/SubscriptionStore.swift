@@ -196,6 +196,7 @@ final class SubscriptionStore: ObservableObject {
     private static let remoteBlockedCacheKey = "anime.remoteBlocked"
     private static let remoteNoticesCacheKey = "anime.remoteNotices"
     private static let lastReadNoticeKey = "anime.lastReadNoticeId"
+    private static let dismissedNoticesKey = "anime.dismissedNoticeIds"
     private static let deviceIdKey = "anime.deviceId"
     private static let remoteConfigURL = "https://ab.tizkornews.top/remote-config/config.php"
 
@@ -211,6 +212,7 @@ final class SubscriptionStore: ObservableObject {
     @Published private(set) var remoteCustomSources: [RemoteCustomSource] = []
     @Published private(set) var remoteNotices: [RemoteNotice] = []
     @Published private(set) var lastReadNoticeId: String = UserDefaults.standard.string(forKey: lastReadNoticeKey) ?? ""
+    @Published private(set) var dismissedNoticeIds: Set<String> = Set(UserDefaults.standard.stringArray(forKey: dismissedNoticesKey) ?? [])
     @Published private(set) var isDeviceBlocked = false
     private var lastRemoteFetch = Date.distantPast
 
@@ -395,16 +397,30 @@ final class SubscriptionStore: ObservableObject {
         }
     }
 
+    var visibleNotices: [RemoteNotice] {
+        remoteNotices.filter { !dismissedNoticeIds.contains($0.id) }
+    }
+
     var hasUnreadNotice: Bool {
-        guard let first = remoteNotices.first else { return false }
+        guard let first = visibleNotices.first else { return false }
         return first.id != lastReadNoticeId
     }
 
     func markNoticesRead() {
-        guard let first = remoteNotices.first else { return }
+        guard let first = visibleNotices.first else { return }
         if lastReadNoticeId != first.id {
             lastReadNoticeId = first.id
             UserDefaults.standard.set(first.id, forKey: Self.lastReadNoticeKey)
+        }
+    }
+
+    func dismissNotice(_ notice: RemoteNotice) {
+        dismissedNoticeIds.insert(notice.id)
+        UserDefaults.standard.set(Array(dismissedNoticeIds), forKey: Self.dismissedNoticesKey)
+        if lastReadNoticeId == notice.id || !visibleNotices.contains(where: { $0.id == lastReadNoticeId }) {
+            let next = visibleNotices.first?.id ?? ""
+            lastReadNoticeId = next
+            UserDefaults.standard.set(next, forKey: Self.lastReadNoticeKey)
         }
     }
 

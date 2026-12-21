@@ -306,7 +306,6 @@ struct AnimeSettingsView: View {
     @State private var showLiveSubscriptions = false
     @State private var pendingLang: AppLanguage?
     @State private var showLangConfirm = false
-    @State private var showNotices = false
     @State private var showEditProfile = false
     @State private var pickerItem: PhotosPickerItem?
 
@@ -444,9 +443,6 @@ struct AnimeSettingsView: View {
             AnimeTipSheet()
                 .environmentObject(toast)
         }
-        .sheet(isPresented: $showNotices) {
-            AnimeNoticesSheet(notices: store.remoteNotices)
-        }
         .sheet(isPresented: $showEditProfile) {
             UserProfileEditSheet()
                 .environmentObject(toast)
@@ -510,9 +506,8 @@ struct AnimeSettingsView: View {
 
     private var settingsTopBar: some View {
         HStack {
-            Button {
-                store.markNoticesRead()
-                showNotices = true
+            NavigationLink {
+                AnimeNoticesPageView()
             } label: {
                 Image(systemName: "bell")
                     .font(AnimeFont.s(size: 17, weight: .medium))
@@ -530,6 +525,7 @@ struct AnimeSettingsView: View {
                     }
             }
             .buttonStyle(.plain)
+            .simultaneousGesture(TapGesture().onEnded { store.markNoticesRead() })
 
             Spacer()
 
@@ -776,87 +772,171 @@ struct AnimeSettingsView: View {
 }
 
 
-// MARK: - 通知列表（后台远程发送）
+// MARK: - 通知列表（后台远程发送，独立页面 + 详情 + 右滑删除）
 
-struct AnimeNoticesSheet: View {
-    let notices: [RemoteNotice]
-    @Environment(\.dismiss) private var dismiss
+enum AnimeNoticeTime {
+    static func format(_ raw: String?) -> String {
+        guard let raw, !raw.isEmpty else { return "" }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var date = iso.date(from: raw)
+        if date == nil {
+            iso.formatOptions = [.withInternetDateTime]
+            date = iso.date(from: raw)
+        }
+        if let date {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "zh_CN")
+            f.dateFormat = "yyyy-MM-dd HH:mm"
+            return f.string(from: date)
+        }
+        var text = raw.replacingOccurrences(of: "T", with: " ").replacingOccurrences(of: "Z", with: "")
+        if text.count >= 16 { text = String(text.prefix(16)) }
+        return text
+    }
+}
+
+struct AnimeNoticesPageView: View {
+    @EnvironmentObject private var store: SubscriptionStore
 
     var body: some View {
         ZStack {
             AnimeBackground()
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("通知")
-                            .font(AnimeFont.s(size: 18, weight: .bold))
-                            .foregroundStyle(Color.primary)
-                        Text("共 \(notices.count) 条")
-                            .font(AnimeFont.s(size: 12))
-                            .foregroundStyle(Color.primary.opacity(0.5))
-                    }
-                    Spacer()
-                    Button("关闭") { dismiss() }
-                        .font(AnimeFont.s(size: 14, weight: .semibold))
-                        .foregroundStyle(AnimeColor.blue)
-                        .buttonStyle(.plain)
+            let notices = store.visibleNotices
+            if notices.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "bell.slash")
+                        .font(.system(size: 34, weight: .light))
+                        .foregroundStyle(Color.primary.opacity(0.3))
+                    Text("暂无通知")
+                        .font(AnimeFont.s(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.primary.opacity(0.6))
+                    Text("右滑通知可删除")
+                        .font(AnimeFont.s(size: 12))
+                        .foregroundStyle(Color.primary.opacity(0.4))
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 16)
-
-                if notices.isEmpty {
-                    VStack(spacing: 10) {
-                        Image(systemName: "bell.slash")
-                            .font(.system(size: 32, weight: .light))
-                            .foregroundStyle(Color.primary.opacity(0.3))
-                        Text("暂无通知")
-                            .font(AnimeFont.s(size: 14, weight: .semibold))
-                            .foregroundStyle(Color.primary.opacity(0.6))
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    ScrollView(showsIndicators: false) {
-                        LazyVStack(spacing: 10) {
-                            ForEach(notices) { notice in
-                                VStack(alignment: .leading, spacing: 8) {
-                                    HStack(alignment: .top, spacing: 8) {
-                                        Text(notice.title.isEmpty ? "通知" : notice.title)
-                                            .font(AnimeFont.s(size: 15, weight: .bold))
-                                            .foregroundStyle(Color.primary)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                        if let created = notice.createdAt, !created.isEmpty {
-                                            Text(Self.formatTime(created))
-                                                .font(AnimeFont.s(size: 10.5))
-                                                .foregroundStyle(Color.primary.opacity(0.42))
-                                        }
-                                    }
-                                    if !notice.content.isEmpty {
-                                        Text(notice.content)
-                                            .font(AnimeFont.s(size: 13))
-                                            .foregroundStyle(Color.primary.opacity(0.78))
-                                            .lineSpacing(4)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List {
+                    ForEach(notices) { notice in
+                        NavigationLink {
+                            AnimeNoticeDetailView(notice: notice)
+                        } label: {
+                            AnimeNoticeRow(notice: notice)
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                            Button(role: .destructive) {
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    store.dismissNotice(notice)
                                 }
-                                .padding(14)
-                                .animeCard(padding: 0, corner: 16)
+                            } label: {
+                                Label("删除", systemImage: "trash")
                             }
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 24)
                     }
                 }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .padding(.top, 4)
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .navigationTitle("通知消息")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .onAppear { store.markNoticesRead() }
     }
+}
 
-    private static func formatTime(_ raw: String) -> String {
-        var text = raw.replacingOccurrences(of: "T", with: " ").replacingOccurrences(of: "Z", with: "")
-        if text.count >= 16 { text = String(text.prefix(16)) }
-        return text
+struct AnimeNoticeRow: View {
+    let notice: RemoteNotice
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .top, spacing: 8) {
+                Text(notice.title.isEmpty ? "通知" : notice.title)
+                    .font(AnimeFont.s(size: 15, weight: .bold))
+                    .foregroundStyle(Color.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.primary.opacity(0.3))
+                    .padding(.top, 3)
+            }
+            if !notice.content.isEmpty {
+                Text(notice.content)
+                    .font(AnimeFont.s(size: 13))
+                    .foregroundStyle(Color.primary.opacity(0.72))
+                    .lineSpacing(3)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            let timeText = AnimeNoticeTime.format(notice.createdAt)
+            if !timeText.isEmpty {
+                HStack(spacing: 5) {
+                    Image(systemName: "clock")
+                        .font(.system(size: 10.5, weight: .medium))
+                    Text(timeText)
+                        .font(AnimeFont.s(size: 11))
+                }
+                .foregroundStyle(Color.primary.opacity(0.42))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(14)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+        }
+    }
+}
+
+struct AnimeNoticeDetailView: View {
+    let notice: RemoteNotice
+
+    var body: some View {
+        ZStack {
+            AnimeBackground()
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(notice.title.isEmpty ? "通知" : notice.title)
+                        .font(AnimeFont.s(size: 20, weight: .bold))
+                        .foregroundStyle(Color.primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if !notice.content.isEmpty {
+                        Text(notice.content)
+                            .font(AnimeFont.s(size: 14))
+                            .foregroundStyle(Color.primary.opacity(0.82))
+                            .lineSpacing(5)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    let timeText = AnimeNoticeTime.format(notice.createdAt)
+                    if !timeText.isEmpty {
+                        HStack(spacing: 5) {
+                            Image(systemName: "clock")
+                                .font(.system(size: 11, weight: .medium))
+                            Text(timeText)
+                                .font(AnimeFont.s(size: 12))
+                        }
+                        .foregroundStyle(Color.primary.opacity(0.45))
+                        .padding(.top, 4)
+                    }
+                }
+                .padding(16)
+                .animeCard(padding: 0, corner: 18)
+                .padding(.horizontal, 16)
+                .padding(.top, 14)
+                .padding(.bottom, 30)
+            }
+        }
+        .navigationTitle("通知详情")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
     }
 }
 
