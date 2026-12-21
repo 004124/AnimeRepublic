@@ -186,6 +186,7 @@ final class SubscriptionStore: ObservableObject {
     private static let remoteCacheKey = "anime.remoteDisabledBuiltin"
     private static let remoteNamesCacheKey = "anime.remoteBuiltinNames"
     private static let remoteCustomCacheKey = "anime.remoteCustomSources"
+    private static let remoteBlockedCacheKey = "anime.remoteBlocked"
     private static let deviceIdKey = "anime.deviceId"
     private static let remoteConfigURL = "https://ab.tizkornews.top/remote-config/config.php"
 
@@ -199,6 +200,7 @@ final class SubscriptionStore: ObservableObject {
     @Published private(set) var remoteDisabledBuiltinKeys: Set<String> = []
     @Published private(set) var remoteBuiltinNames: [String: String] = [:]
     @Published private(set) var remoteCustomSources: [RemoteCustomSource] = []
+    @Published private(set) var isDeviceBlocked = false
     private var lastRemoteFetch = Date.distantPast
 
     init() {
@@ -213,6 +215,7 @@ final class SubscriptionStore: ObservableObject {
            let list = try? JSONDecoder().decode([RemoteCustomSource].self, from: data) {
             remoteCustomSources = list
         }
+        isDeviceBlocked = UserDefaults.standard.bool(forKey: Self.remoteBlockedCacheKey)
         let savedActive = UserDefaults.standard.string(forKey: Self.activeKey)
         activeSiteKey = savedActive ?? "\(TVBoxSubscription.builtinID)|\(TVBoxSubscription.builtinSiteKey)"
         load()
@@ -221,6 +224,10 @@ final class SubscriptionStore: ObservableObject {
 
     private func makeBuiltinSubscription() -> TVBoxSubscription {
         var builtin = TVBoxSubscription.builtin
+        if isDeviceBlocked {
+            builtin.sites = []
+            return builtin
+        }
         let builtinKeys = Set(builtin.sites.map { $0.key })
         var sites: [TVBoxSite] = []
         for site in builtin.sites where !remoteDisabledBuiltinKeys.contains(site.key) {
@@ -328,8 +335,9 @@ final class SubscriptionStore: ObservableObject {
                                                           type: type, searchable: searchable, enabled: enabled))
                     }
                 }
+                let blocked = (obj["blocked"] as? Bool) ?? ((obj["blocked"] as? NSNumber)?.boolValue ?? false)
                 await MainActor.run {
-                    self.applyRemoteConfig(disabled: disabled, names: names, customs: customs)
+                    self.applyRemoteConfig(disabled: disabled, names: names, customs: customs, blocked: blocked)
                 }
             } catch {
                 // 网络失败时保留本地缓存配置
@@ -337,11 +345,13 @@ final class SubscriptionStore: ObservableObject {
         }
     }
 
-    private func applyRemoteConfig(disabled: Set<String>, names: [String: String], customs: [RemoteCustomSource]) {
-        let changed = disabled != remoteDisabledBuiltinKeys || names != remoteBuiltinNames || customs != remoteCustomSources
+    private func applyRemoteConfig(disabled: Set<String>, names: [String: String], customs: [RemoteCustomSource], blocked: Bool) {
+        let changed = disabled != remoteDisabledBuiltinKeys || names != remoteBuiltinNames || customs != remoteCustomSources || blocked != isDeviceBlocked
         remoteDisabledBuiltinKeys = disabled
         remoteBuiltinNames = names
         remoteCustomSources = customs
+        isDeviceBlocked = blocked
+        UserDefaults.standard.set(blocked, forKey: Self.remoteBlockedCacheKey)
         UserDefaults.standard.set(Array(disabled).sorted(), forKey: Self.remoteCacheKey)
         if let data = try? JSONEncoder().encode(names) {
             UserDefaults.standard.set(data, forKey: Self.remoteNamesCacheKey)

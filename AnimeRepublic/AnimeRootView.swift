@@ -63,6 +63,7 @@ struct AnimeRootView: View {
     @ObservedObject private var music = MusicPlayerViewModel.shared
     @ObservedObject private var dockState = MusicDockState.shared
     @ObservedObject private var chrome = AppChromeState.shared
+    @ObservedObject private var remoteStore = SubscriptionStore.shared
     @AppStorage("anime.lang") private var langRaw = "zh"
 
     private var language: AppLanguage { AppLanguage(rawValue: langRaw) ?? .zh }
@@ -123,7 +124,13 @@ struct AnimeRootView: View {
                 .animation(.spring(response: 0.30, dampingFraction: 0.86), value: dockState.compact)
             }
         }
+        .overlay {
+            if remoteStore.isDeviceBlocked {
+                blockedDeviceView
+            }
+        }
         .animation(.easeInOut(duration: 0.2), value: chrome.dockHidden)
+        .animation(.easeInOut(duration: 0.2), value: remoteStore.isDeviceBlocked)
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .onChange(of: tab) { _ in
             if dockState.compact { dockState.compact = false }
@@ -158,6 +165,34 @@ struct AnimeRootView: View {
         .environmentObject(library)
         .environmentObject(toast)
         .environmentObject(SubscriptionStore.shared)
+    }
+}
+
+extension AnimeRootView {
+    private var blockedDeviceView: some View {
+        ZStack {
+            Color(red: 0.03, green: 0.04, blue: 0.04).ignoresSafeArea()
+            VStack(spacing: 14) {
+                Image(systemName: "hand.raised.fill")
+                    .font(.system(size: 42, weight: .semibold))
+                    .foregroundStyle(Color(red: 239.0 / 255.0, green: 83.0 / 255.0, blue: 80.0 / 255.0))
+                Text("设备已被限制使用")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(.white)
+                Text("当前设备已被管理员拉黑，暂时无法使用本应用。\n请联系管理员解除限制。")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color.white.opacity(0.62))
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(4)
+                Text("设备 ID：\(SubscriptionStore.deviceId)")
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Color.white.opacity(0.38))
+                    .padding(.top, 4)
+            }
+            .padding(.horizontal, 28)
+        }
+        .transition(.opacity)
+        .zIndex(999)
     }
 }
 
