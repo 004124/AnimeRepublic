@@ -260,6 +260,33 @@ final class AdminStore: ObservableObject {
         return await perform("reset_avatar")
     }
 
+    func changePassword(currentPassword: String, newPassword: String) async -> Bool {
+        isLoading = true
+        errorText = nil
+        do {
+            let resp = try await AdminAPI.shared.call(action: "change_password", extra: [
+                "currentPassword": currentPassword,
+                "newPassword": newPassword
+            ])
+            if resp.ok {
+                if let st = resp.state { state = st }
+                let savedUser = UserDefaults.standard.string(forKey: savedUserKey) ?? ""
+                if !savedUser.isEmpty {
+                    UserDefaults.standard.set(newPassword, forKey: savedPassKey)
+                }
+                if let msg = resp.msg, !msg.isEmpty { showToast(msg) }
+                isLoading = false
+                return true
+            } else {
+                errorText = resp.error?.isEmpty == false ? resp.error : (resp.msg ?? "修改失败")
+            }
+        } catch {
+            errorText = error.localizedDescription
+        }
+        isLoading = false
+        return false
+    }
+
     func addNotice(title: String, content: String) async -> Bool {
         return await perform("add_notice", extra: ["title": title, "content": content])
     }

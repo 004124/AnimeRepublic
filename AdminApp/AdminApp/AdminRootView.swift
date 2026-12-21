@@ -49,6 +49,7 @@ struct AdminRootView: View {
     @State private var showAccount = false
     @State private var pickerItem: PhotosPickerItem?
     @AppStorage("admin.rtl") private var rtl = false
+    @State private var showChangePassword = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -79,6 +80,10 @@ struct AdminRootView: View {
             }
         }
         .environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
+        .sheet(isPresented: $showChangePassword) {
+            AdminChangePasswordView()
+                .environmentObject(store)
+        }
         .task { await store.bootstrap() }
         .onChange(of: pickerItem) { item in
             guard let item else { return }
@@ -235,6 +240,22 @@ struct AdminRootView: View {
                     .buttonStyle(.plain)
                 }
             }
+            Button {
+                showChangePassword = true
+                showAccount = false
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "key.fill")
+                    Text("修改密码")
+                }
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(AdminTheme.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            .buttonStyle(.plain)
             Button {
                 rtl.toggle()
             } label: {
@@ -617,5 +638,86 @@ struct AdminLoginBackground: View {
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .ignoresSafeArea()
+    }
+}
+
+
+struct AdminChangePasswordView: View {
+    @EnvironmentObject private var store: AdminStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var current = ""
+    @State private var newPass = ""
+    @State private var confirm = ""
+    @State private var saving = false
+    @State private var localError = ""
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AdminTheme.background
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("当前密码").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                            SecureField("输入当前密码", text: $current).adminField()
+                        }
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("新密码（至少 6 位）").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                            SecureField("输入新密码", text: $newPass).adminField()
+                        }
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("确认新密码").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                            SecureField("再次输入新密码", text: $confirm).adminField()
+                        }
+                        let errText = !localError.isEmpty ? localError : (store.errorText ?? "")
+                        if !errText.isEmpty {
+                            Text(errText).font(.system(size: 12)).foregroundStyle(AdminTheme.danger)
+                        }
+                        Button {
+                            submit()
+                        } label: {
+                            HStack {
+                                if saving { ProgressView().tint(.white) }
+                                Text("保存新密码")
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(AdminPrimaryButtonStyle())
+                        .disabled(saving || current.isEmpty || newPass.isEmpty || confirm.isEmpty)
+                    }
+                    .padding(16)
+                }
+            }
+            .navigationTitle("修改管理员密码")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                        .foregroundStyle(AdminTheme.accent2)
+                }
+            }
+        }
+    }
+
+    private func submit() {
+        localError = ""
+        if newPass.count < 6 {
+            localError = "新密码至少需要 6 位"
+            return
+        }
+        if newPass != confirm {
+            localError = "两次输入的新密码不一致"
+            return
+        }
+        saving = true
+        let cur = current
+        let np = newPass
+        Task {
+            let ok = await store.changePassword(currentPassword: cur, newPassword: np)
+            await MainActor.run {
+                saving = false
+                if ok { dismiss() }
+            }
+        }
     }
 }

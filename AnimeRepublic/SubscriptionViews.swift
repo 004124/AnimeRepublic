@@ -64,8 +64,8 @@ struct SubscriptionManagementView: View {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .frame(height: 48)
-            .background(AnimeColor.blue, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .shadow(color: AnimeColor.blue.opacity(0.3), radius: 10, x: 0, y: 5)
+            .background(Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .shadow(color: Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0).opacity(0.3), radius: 10, x: 0, y: 5)
         }
         .buttonStyle(.plain)
         .padding(.top, 4)
@@ -247,10 +247,10 @@ struct SubscriptionManagementView: View {
             } label: {
                 Text(active ? "当前" : "使用")
                     .font(AnimeFont.s(size: 12, weight: .semibold))
-                    .foregroundStyle(active ? AnimeColor.blue : .white)
+                    .foregroundStyle(active ? Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0) : .white)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(active ? AnimeColor.blue.opacity(0.14) : AnimeColor.blue, in: Capsule())
+                    .background(active ? Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0).opacity(0.14) : Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0), in: Capsule())
             }
             .buttonStyle(.plain)
         }

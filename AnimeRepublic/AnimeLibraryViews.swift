@@ -630,7 +630,7 @@ struct AnimeSettingsView: View {
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(width: 22, height: 22)
-                            .background(AnimeColor.blue, in: Circle())
+                            .background(Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0), in: Circle())
                             .overlay(Circle().strokeBorder(Color(uiColor: .systemGroupedBackground), lineWidth: 1.5))
                             .offset(x: 1, y: 1)
                     }
