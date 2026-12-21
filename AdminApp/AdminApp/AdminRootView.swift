@@ -7,6 +7,7 @@ enum AdminPage: String, CaseIterable, Identifiable {
     case users
     case builtin
     case custom
+    case notices
 
     var id: String { rawValue }
 
@@ -16,6 +17,7 @@ enum AdminPage: String, CaseIterable, Identifiable {
         case .users: return "用户管理"
         case .builtin: return "内置源管理"
         case .custom: return "自定义源管理"
+        case .notices: return "通知管理"
         }
     }
 
@@ -25,6 +27,7 @@ enum AdminPage: String, CaseIterable, Identifiable {
         case .users: return "设备列表与权限"
         case .builtin: return "开关与显示名称"
         case .custom: return "新增 / 编辑 / 删除 / 有效期"
+        case .notices: return "远程发送通知到前端 App"
         }
     }
 
@@ -34,6 +37,7 @@ enum AdminPage: String, CaseIterable, Identifiable {
         case .users: return "person.2.fill"
         case .builtin: return "square.stack.3d.up.fill"
         case .custom: return "link"
+        case .notices: return "bell.fill"
         }
     }
 }
@@ -102,6 +106,8 @@ struct AdminRootView: View {
                             AdminBuiltinPage()
                         case .custom:
                             AdminCustomPage()
+                        case .notices:
+                            AdminNoticesPage()
                         }
                     }
                     .padding(.horizontal, 16)
@@ -265,6 +271,7 @@ struct AdminRootView: View {
                 drawerItem(.users)
                 drawerItem(.builtin)
                 drawerItem(.custom)
+                drawerItem(.notices)
             }
             .padding(.horizontal, 10)
             .padding(.top, 12)

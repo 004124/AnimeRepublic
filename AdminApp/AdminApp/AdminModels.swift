@@ -56,6 +56,14 @@ struct AdminSourceOption: Codable, Identifiable, Hashable {
     var id: String { key }
 }
 
+struct AdminNotice: Codable, Identifiable, Hashable {
+    let id: String
+    var title: String
+    var content: String
+    var createdAt: String?
+    var active: Bool
+}
+
 struct AdminStats: Codable, Hashable {
     let totalUsers: Int
     let blockedUsers: Int
@@ -73,6 +81,7 @@ struct AdminState: Codable, Hashable {
     var builtin: [BuiltinSource]
     var customSources: [CustomSource]
     var users: [AdminUser]
+    var notices: [AdminNotice]
     var allSources: [AdminSourceOption]
     var stats: AdminStats
 }

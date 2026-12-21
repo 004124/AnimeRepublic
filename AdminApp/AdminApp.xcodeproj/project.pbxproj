@@ -11,31 +11,33 @@
 		000000000000000000000004 /* AdminApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000003 /* AdminApp.swift */; };
 		000000000000000000000006 /* AdminDashboardPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000005 /* AdminDashboardPage.swift */; };
 		000000000000000000000008 /* AdminModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000007 /* AdminModels.swift */; };
-		00000000000000000000000A /* AdminRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000009 /* AdminRootView.swift */; };
-		00000000000000000000000C /* AdminSourcePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000B /* AdminSourcePages.swift */; };
-		00000000000000000000000E /* AdminTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000D /* AdminTheme.swift */; };
-		000000000000000000000010 /* AdminUsersPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000F /* AdminUsersPage.swift */; };
-		000000000000000000000012 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000011 /* Assets.xcassets */; };
+		00000000000000000000000A /* AdminNoticesPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000009 /* AdminNoticesPage.swift */; };
+		00000000000000000000000C /* AdminRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000B /* AdminRootView.swift */; };
+		00000000000000000000000E /* AdminSourcePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000D /* AdminSourcePages.swift */; };
+		000000000000000000000010 /* AdminTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000F /* AdminTheme.swift */; };
+		000000000000000000000012 /* AdminUsersPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000011 /* AdminUsersPage.swift */; };
+		000000000000000000000014 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000013 /* Assets.xcassets */; };
 
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		000000000000000000000014 /* GreasyAdmin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GreasyAdmin.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000016 /* GreasyAdmin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GreasyAdmin.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000001 /* AdminAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminAPI.swift; sourceTree = "<group>"; };
 		000000000000000000000003 /* AdminApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminApp.swift; sourceTree = "<group>"; };
 		000000000000000000000005 /* AdminDashboardPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminDashboardPage.swift; sourceTree = "<group>"; };
 		000000000000000000000007 /* AdminModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminModels.swift; sourceTree = "<group>"; };
-		000000000000000000000009 /* AdminRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminRootView.swift; sourceTree = "<group>"; };
-		00000000000000000000000B /* AdminSourcePages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminSourcePages.swift; sourceTree = "<group>"; };
-		00000000000000000000000D /* AdminTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminTheme.swift; sourceTree = "<group>"; };
-		00000000000000000000000F /* AdminUsersPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminUsersPage.swift; sourceTree = "<group>"; };
+		000000000000000000000009 /* AdminNoticesPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminNoticesPage.swift; sourceTree = "<group>"; };
+		00000000000000000000000B /* AdminRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminRootView.swift; sourceTree = "<group>"; };
+		00000000000000000000000D /* AdminSourcePages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminSourcePages.swift; sourceTree = "<group>"; };
+		00000000000000000000000F /* AdminTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminTheme.swift; sourceTree = "<group>"; };
+		000000000000000000000011 /* AdminUsersPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminUsersPage.swift; sourceTree = "<group>"; };
 
-		000000000000000000000011 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		000000000000000000000013 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		000000000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		000000000000000000000015 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		000000000000000000000020 /* Embed Frameworks */ = {
+		000000000000000000000022 /* Embed Frameworks */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
@@ -48,7 +50,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		00000000000000000000001E /* Frameworks */ = {
+		000000000000000000000020 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -58,36 +60,37 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		000000000000000000000018 = {
+		00000000000000000000001A = {
 			isa = PBXGroup;
 			children = (
-				000000000000000000000019 /* GreasyAdmin */,
-				00000000000000000000001A /* Products */,
+				00000000000000000000001B /* GreasyAdmin */,
+				00000000000000000000001C /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		000000000000000000000019 /* GreasyAdmin */ = {
+		00000000000000000000001B /* GreasyAdmin */ = {
 			isa = PBXGroup;
 			children = (
 				000000000000000000000001 /* AdminAPI.swift */,
 				000000000000000000000003 /* AdminApp.swift */,
 				000000000000000000000005 /* AdminDashboardPage.swift */,
 				000000000000000000000007 /* AdminModels.swift */,
-				000000000000000000000009 /* AdminRootView.swift */,
-				00000000000000000000000B /* AdminSourcePages.swift */,
-				00000000000000000000000D /* AdminTheme.swift */,
-				00000000000000000000000F /* AdminUsersPage.swift */,
-				000000000000000000000011 /* Assets.xcassets */,
-				000000000000000000000013 /* Info.plist */,
+				000000000000000000000009 /* AdminNoticesPage.swift */,
+				00000000000000000000000B /* AdminRootView.swift */,
+				00000000000000000000000D /* AdminSourcePages.swift */,
+				00000000000000000000000F /* AdminTheme.swift */,
+				000000000000000000000011 /* AdminUsersPage.swift */,
+				000000000000000000000013 /* Assets.xcassets */,
+				000000000000000000000015 /* Info.plist */,
 
 			);
 			path = AdminApp;
 			sourceTree = "<group>";
 		};
-		00000000000000000000001A /* Products */ = {
+		00000000000000000000001C /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				000000000000000000000014 /* GreasyAdmin.app */,
+				000000000000000000000016 /* GreasyAdmin.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -95,14 +98,14 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		00000000000000000000001B /* GreasyAdmin */ = {
+		00000000000000000000001D /* GreasyAdmin */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 000000000000000000000022 /* Build configuration list for PBXNativeTarget "GreasyAdmin" */;
+			buildConfigurationList = 000000000000000000000024 /* Build configuration list for PBXNativeTarget "GreasyAdmin" */;
 			buildPhases = (
-				00000000000000000000001D /* Sources */,
-				00000000000000000000001E /* Frameworks */,
-				000000000000000000000020 /* Embed Frameworks */,
-				00000000000000000000001F /* Resources */,
+				00000000000000000000001F /* Sources */,
+				000000000000000000000020 /* Frameworks */,
+				000000000000000000000022 /* Embed Frameworks */,
+				000000000000000000000021 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -110,25 +113,25 @@
 			);
 			name = GreasyAdmin;
 			productName = GreasyAdmin;
-			productReference = 000000000000000000000014 /* GreasyAdmin.app */;
+			productReference = 000000000000000000000016 /* GreasyAdmin.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		00000000000000000000001C /* Project object */ = {
+		00000000000000000000001E /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 1500;
 				LastUpgradeCheck = 1500;
 				TargetAttributes = {
-					00000000000000000000001B = {
+					00000000000000000000001D = {
 						CreatedOnToolsVersion = 15.0;
 					};
 				};
 			};
-			buildConfigurationList = 000000000000000000000021 /* Build configuration list for PBXProject "AdminApp" */;
+			buildConfigurationList = 000000000000000000000023 /* Build configuration list for PBXProject "AdminApp" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -137,22 +140,22 @@
 				Base,
 				"zh-Hans",
 			);
-			mainGroup = 000000000000000000000018;
-			productRefGroup = 00000000000000000000001A /* Products */;
+			mainGroup = 00000000000000000000001A;
+			productRefGroup = 00000000000000000000001C /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				00000000000000000000001B /* GreasyAdmin */,
+				00000000000000000000001D /* GreasyAdmin */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		00000000000000000000001F /* Resources */ = {
+		000000000000000000000021 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				000000000000000000000012 /* Assets.xcassets in Resources */,
+				000000000000000000000014 /* Assets.xcassets in Resources */,
 
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -160,7 +163,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		00000000000000000000001D /* Sources */ = {
+		00000000000000000000001F /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -168,17 +171,18 @@
 				000000000000000000000004 /* AdminApp.swift in Sources */,
 				000000000000000000000006 /* AdminDashboardPage.swift in Sources */,
 				000000000000000000000008 /* AdminModels.swift in Sources */,
-				00000000000000000000000A /* AdminRootView.swift in Sources */,
-				00000000000000000000000C /* AdminSourcePages.swift in Sources */,
-				00000000000000000000000E /* AdminTheme.swift in Sources */,
-				000000000000000000000010 /* AdminUsersPage.swift in Sources */,
+				00000000000000000000000A /* AdminNoticesPage.swift in Sources */,
+				00000000000000000000000C /* AdminRootView.swift in Sources */,
+				00000000000000000000000E /* AdminSourcePages.swift in Sources */,
+				000000000000000000000010 /* AdminTheme.swift in Sources */,
+				000000000000000000000012 /* AdminUsersPage.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		000000000000000000000023 /* Debug */ = {
+		000000000000000000000025 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -206,7 +210,7 @@
 			};
 			name = Debug;
 		};
-		000000000000000000000024 /* Release */ = {
+		000000000000000000000026 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -229,13 +233,13 @@
 			};
 			name = Release;
 		};
-		000000000000000000000025 /* Debug */ = {
+		000000000000000000000027 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AdminApp/Info.plist;
@@ -252,7 +256,7 @@
 					"-lxml2",
 					"-liconv",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dsh.animeadmin;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -262,13 +266,13 @@
 			};
 			name = Debug;
 		};
-		000000000000000000000026 /* Release */ = {
+		000000000000000000000028 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AdminApp/Info.plist;
@@ -285,7 +289,7 @@
 					"-lxml2",
 					"-liconv",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dsh.animeadmin;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -298,16 +302,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		000000000000000000000021 /* Build configuration list for PBXProject "AdminApp" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				000000000000000000000023 /* Debug */,
-				000000000000000000000024 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		000000000000000000000022 /* Build configuration list for PBXNativeTarget "GreasyAdmin" */ = {
+		000000000000000000000023 /* Build configuration list for PBXProject "AdminApp" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				000000000000000000000025 /* Debug */,
@@ -316,7 +311,16 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		000000000000000000000024 /* Build configuration list for PBXNativeTarget "GreasyAdmin" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000027 /* Debug */,
+				000000000000000000000028 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 	};
-	rootObject = 00000000000000000000001C /* Project object */;
+	rootObject = 00000000000000000000001E /* Project object */;
 }

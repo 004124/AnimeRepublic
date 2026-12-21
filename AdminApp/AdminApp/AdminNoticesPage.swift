@@ -1,0 +1,180 @@
+import SwiftUI
+
+struct AdminNoticesPage: View {
+    @EnvironmentObject private var store: AdminStore
+    @State private var title = ""
+    @State private var content = ""
+    @State private var sending = false
+    @State private var deleteTarget: AdminNotice?
+
+    var body: some View {
+        let notices = store.state?.notices ?? []
+        let activeCount = notices.filter { $0.active }.count
+        VStack(alignment: .leading, spacing: 14) {
+            AdminPageHeader(title: "通知管理", subtitle: "远程发送通知到前端 App", icon: "bell.fill")
+
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("发送新通知").font(.system(size: 15, weight: .bold)).foregroundStyle(AdminTheme.text)
+                    Spacer()
+                    Text("发布后前端 App 自动拉取")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(AdminTheme.muted)
+                }
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("通知标题").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                    TextField("例如：版本更新通知", text: $title)
+                        .adminField()
+                }
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("通知内容").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                    ZStack(alignment: .topLeading) {
+                        if content.isEmpty {
+                            Text("输入要发送给用户的详细通知内容…")
+                                .font(.system(size: 14))
+                                .foregroundStyle(AdminTheme.muted.opacity(0.7))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 12)
+                        }
+                        TextEditor(text: $content)
+                            .font(.system(size: 14))
+                            .foregroundStyle(.white)
+                            .scrollContentBackground(.hidden)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 5)
+                            .frame(minHeight: 120)
+                    }
+                    .background(AdminTheme.field, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.13), lineWidth: 1)
+                    )
+                }
+
+                Button {
+                    send()
+                } label: {
+                    HStack(spacing: 6) {
+                        if sending { ProgressView().tint(.white) }
+                        Text("发送通知")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(AdminPrimaryButtonStyle())
+                .disabled(sending || (title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+
+                if let err = store.errorText, !err.isEmpty {
+                    Text(err).font(.system(size: 12)).foregroundStyle(AdminTheme.danger)
+                }
+            }
+            .adminCard()
+
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("已发送通知").font(.system(size: 15, weight: .bold)).foregroundStyle(AdminTheme.text)
+                    Spacer()
+                    Text("生效 \(activeCount) / 共 \(notices.count) 条")
+                        .font(.system(size: 12))
+                        .foregroundStyle(AdminTheme.muted)
+                }
+
+                if notices.isEmpty {
+                    Text("还没有发送过通知。")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(AdminTheme.muted)
+                        .frame(maxWidth: .infinity)
+                        .padding(18)
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(AdminTheme.line, style: StrokeStyle(lineWidth: 1, dash: [4])))
+                } else {
+                    LazyVStack(spacing: 10) {
+                        ForEach(notices) { notice in
+                            noticeCard(notice)
+                        }
+                    }
+                }
+            }
+            .adminCard()
+        }
+        .alert(item: $deleteTarget) { notice in
+            Alert(title: Text("删除通知？"),
+                  message: Text("确定删除「\(notice.title)」吗？"),
+                  primaryButton: .destructive(Text("删除")) {
+                      Task { _ = await store.deleteNotice(id: notice.id) }
+                  },
+                  secondaryButton: .cancel(Text("取消")))
+        }
+    }
+
+    private func noticeCard(_ notice: AdminNotice) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                Text(notice.title)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(AdminTheme.text)
+                    .lineLimit(2)
+                AdminBadge(text: notice.active ? "生效中" : "已停用", style: notice.active ? .normal : .off)
+                Spacer(minLength: 0)
+            }
+            if let created = notice.createdAt, !created.isEmpty {
+                Text(formatTime(created))
+                    .font(.system(size: 11))
+                    .foregroundStyle(AdminTheme.muted.opacity(0.8))
+            }
+            if !notice.content.isEmpty {
+                Text(notice.content)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Color(red: 195 / 255, green: 214 / 255, blue: 204 / 255))
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack(spacing: 8) {
+                Button {
+                    Task { _ = await store.toggleNotice(id: notice.id) }
+                } label: {
+                    Text(notice.active ? "停用" : "启用")
+                }
+                .buttonStyle(AdminSmallButtonStyle(
+                    color: notice.active ? Color.white.opacity(0.1) : AdminTheme.accent.opacity(0.18),
+                    textColor: notice.active ? AdminTheme.text : AdminTheme.accent2
+                ))
+
+                Button {
+                    deleteTarget = notice
+                } label: {
+                    Text("删除")
+                }
+                .buttonStyle(AdminSmallButtonStyle(color: AdminTheme.danger, textColor: .white))
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(14)
+        .background(Color.white.opacity(0.028), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
+    }
+
+    private func formatTime(_ raw: String) -> String {
+        var text = raw.replacingOccurrences(of: "T", with: " ").replacingOccurrences(of: "Z", with: "")
+        if text.count >= 16 { text = String(text.prefix(16)) }
+        return text
+    }
+
+    private func send() {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let c = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty || !c.isEmpty else { return }
+        sending = true
+        Task {
+            let ok = await store.addNotice(title: t.isEmpty ? "通知" : t, content: c)
+            await MainActor.run {
+                sending = false
+                if ok {
+                    title = ""
+                    content = ""
+                }
+            }
+        }
+    }
+}

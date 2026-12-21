@@ -238,4 +238,16 @@ final class AdminStore: ObservableObject {
     func resetAvatar() async -> Bool {
         return await perform("reset_avatar")
     }
+
+    func addNotice(title: String, content: String) async -> Bool {
+        return await perform("add_notice", extra: ["title": title, "content": content])
+    }
+
+    func deleteNotice(id: String) async -> Bool {
+        return await perform("delete_notice", extra: ["id": id])
+    }
+
+    func toggleNotice(id: String) async -> Bool {
+        return await perform("toggle_notice", extra: ["id": id])
+    }
 }
