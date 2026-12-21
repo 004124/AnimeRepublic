@@ -245,16 +245,21 @@ struct AnimeHomeView: View {
         .frame(maxWidth: .infinity)
         .background {
             ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                Color.black.opacity(topBarScrolled ? 0.40 : 0.16)
+                if topBarScrolled {
+                    Rectangle().fill(.ultraThinMaterial)
+                    Color.black.opacity(0.40)
+                }
             }
             .ignoresSafeArea(edges: .top)
         }
         .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(Color.white.opacity(topBarScrolled ? 0.14 : 0.06))
-                .frame(height: 0.6)
-                .ignoresSafeArea(edges: .horizontal)
+            if topBarScrolled {
+                Rectangle()
+                    .fill(Color.white.opacity(0.14))
+                    .frame(height: 0.6)
+                    .ignoresSafeArea(edges: .horizontal)
+                    .transition(.opacity)
+            }
         }
         .animation(.easeInOut(duration: 0.2), value: topBarScrolled)
         // 维吾尔语 RTL 下保持 Logo 在左、分类与搜索在右
