@@ -158,6 +158,17 @@ struct LiveSubscription: Codable, Identifiable, Hashable {
     var updatedAt: Double
 }
 
+struct RemoteCustomSource: Codable, Equatable {
+    var id: String
+    var key: String
+    var name: String
+    var api: String
+    var ext: String
+    var type: Int
+    var searchable: Bool
+    var enabled: Bool
+}
+
 // MARK: - 订阅管理（持久化 + TVBox 解析）
 
 final class SubscriptionStore: ObservableObject {
@@ -173,14 +184,26 @@ final class SubscriptionStore: ObservableObject {
     private static let liveListKey = "anime.liveSubscriptions.v1"
     private static let activeKey = "anime.activeSite"
     private static let remoteCacheKey = "anime.remoteDisabledBuiltin"
+    private static let remoteNamesCacheKey = "anime.remoteBuiltinNames"
+    private static let remoteCustomCacheKey = "anime.remoteCustomSources"
     private static let remoteConfigURL = "https://ab.tizkornews.top/remote-config/config.php"
 
     @Published private(set) var remoteDisabledBuiltinKeys: Set<String> = []
+    @Published private(set) var remoteBuiltinNames: [String: String] = [:]
+    @Published private(set) var remoteCustomSources: [RemoteCustomSource] = []
     private var lastRemoteFetch = Date.distantPast
 
     init() {
         if let cached = UserDefaults.standard.stringArray(forKey: Self.remoteCacheKey) {
             remoteDisabledBuiltinKeys = Set(cached)
+        }
+        if let data = UserDefaults.standard.data(forKey: Self.remoteNamesCacheKey),
+           let map = try? JSONDecoder().decode([String: String].self, from: data) {
+            remoteBuiltinNames = map
+        }
+        if let data = UserDefaults.standard.data(forKey: Self.remoteCustomCacheKey),
+           let list = try? JSONDecoder().decode([RemoteCustomSource].self, from: data) {
+            remoteCustomSources = list
         }
         let savedActive = UserDefaults.standard.string(forKey: Self.activeKey)
         activeSiteKey = savedActive ?? "\(TVBoxSubscription.builtinID)|\(TVBoxSubscription.builtinSiteKey)"
@@ -190,7 +213,27 @@ final class SubscriptionStore: ObservableObject {
 
     private func makeBuiltinSubscription() -> TVBoxSubscription {
         var builtin = TVBoxSubscription.builtin
-        builtin.sites = builtin.sites.filter { !remoteDisabledBuiltinKeys.contains($0.key) }
+        let builtinKeys = Set(builtin.sites.map { $0.key })
+        var sites: [TVBoxSite] = []
+        for site in builtin.sites where !remoteDisabledBuiltinKeys.contains(site.key) {
+            let customName = remoteBuiltinNames[site.key]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let name = customName.isEmpty ? site.name : customName
+            sites.append(TVBoxSite(key: site.key, name: name, type: site.type, api: site.api, ext: site.ext, searchable: site.searchable))
+        }
+        var seen = builtinKeys
+        for cs in remoteCustomSources where cs.enabled {
+            let key = cs.key.trimmingCharacters(in: .whitespacesAndNewlines)
+            let api = cs.api.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !key.isEmpty, !api.isEmpty, !seen.contains(key) else { continue }
+            seen.insert(key)
+            sites.append(TVBoxSite(key: key,
+                                   name: cs.name.isEmpty ? key : cs.name,
+                                   type: cs.type,
+                                   api: api,
+                                   ext: cs.ext,
+                                   searchable: cs.searchable))
+        }
+        builtin.sites = sites
         return builtin
     }
 
@@ -248,8 +291,30 @@ final class SubscriptionStore: ObservableObject {
                 } else if let arr = obj["disabledBuiltinSources"] as? [String] {
                     disabled = Set(arr)
                 }
+                var names: [String: String] = [:]
+                if let map = obj["builtinNames"] as? [String: String] {
+                    names = map
+                }
+                var customs: [RemoteCustomSource] = []
+                if let rawList = obj["customSources"] as? [[String: Any]] {
+                    for raw in rawList {
+                        let key = (raw["key"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                        let api = (raw["api"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                        guard !key.isEmpty, !api.isEmpty else { continue }
+                        let ext = raw["ext"] as? String ?? ""
+                        let name = (raw["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? key
+                        let id = raw["id"] as? String ?? key
+                        var type = 1
+                        if let n = raw["type"] as? NSNumber { type = n.intValue }
+                        else if let str = raw["type"] as? String, let n = Int(str) { type = n }
+                        let searchable = (raw["searchable"] as? Bool) ?? ((raw["searchable"] as? NSNumber)?.boolValue ?? true)
+                        let enabled = (raw["enabled"] as? Bool) ?? ((raw["enabled"] as? NSNumber)?.boolValue ?? true)
+                        customs.append(RemoteCustomSource(id: id, key: key, name: name, api: api, ext: ext,
+                                                          type: type, searchable: searchable, enabled: enabled))
+                    }
+                }
                 await MainActor.run {
-                    self.applyRemoteDisabled(disabled)
+                    self.applyRemoteConfig(disabled: disabled, names: names, customs: customs)
                 }
             } catch {
                 // 网络失败时保留本地缓存配置
@@ -257,10 +322,18 @@ final class SubscriptionStore: ObservableObject {
         }
     }
 
-    private func applyRemoteDisabled(_ disabled: Set<String>) {
-        let changed = disabled != remoteDisabledBuiltinKeys
+    private func applyRemoteConfig(disabled: Set<String>, names: [String: String], customs: [RemoteCustomSource]) {
+        let changed = disabled != remoteDisabledBuiltinKeys || names != remoteBuiltinNames || customs != remoteCustomSources
         remoteDisabledBuiltinKeys = disabled
+        remoteBuiltinNames = names
+        remoteCustomSources = customs
         UserDefaults.standard.set(Array(disabled).sorted(), forKey: Self.remoteCacheKey)
+        if let data = try? JSONEncoder().encode(names) {
+            UserDefaults.standard.set(data, forKey: Self.remoteNamesCacheKey)
+        }
+        if let data = try? JSONEncoder().encode(customs) {
+            UserDefaults.standard.set(data, forKey: Self.remoteCustomCacheKey)
+        }
         if changed {
             load()
         } else {

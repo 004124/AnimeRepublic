@@ -423,7 +423,7 @@ enum ContentService {
     /// drpy2 JS 规则源（api 是 .js 引擎、ext 是规则 js）
     static func isDrpySite(_ site: TVBoxSite?) -> Bool {
         guard let site, !site.isBuiltin else { return false }
-        return site.kindLabel == "JS" && !site.ext.isEmpty && !site.ext.hasSuffix(".jar")
+        return (site.kindLabel == "JS" || site.type == 2) && !site.ext.isEmpty && !site.ext.hasSuffix(".jar")
     }
 
     static func canSearch(_ site: TVBoxSite) -> Bool {
