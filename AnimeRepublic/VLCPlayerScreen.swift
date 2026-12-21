@@ -239,6 +239,17 @@ struct VLCPlayerScreen: View {
                 .animation(.easeInOut(duration: 0.2), value: showControls)
                 .allowsHitTesting(showControls)
         }
+        .overlay(alignment: .topTrailing) {
+            Image("GreasyTVLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(height: 52)
+                .opacity(0.98)
+                .shadow(color: Color.black.opacity(0.55), radius: 4, x: 0, y: 1.5)
+                .padding(.top, 10)
+                .padding(.trailing, 14)
+                .allowsHitTesting(false)
+        }
         .statusBarHidden(true)
         .onReceive(hideTimer) { _ in autoHideTick() }
         .onChange(of: controller.currentTime) { t in
@@ -286,23 +297,23 @@ struct VLCPlayerScreen: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(request.title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(AnimeFont.s(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 if hasEpisodes {
                     Text(episodeTitle + " · " + "\(request.currentIndex + 1)/\(request.episodes.count)")
-                        .font(.system(size: 11))
+                        .font(AnimeFont.s(size: 11))
                         .foregroundStyle(.white.opacity(0.72))
                         .lineLimit(1)
                 }
             }
-            Spacer(minLength: 0)
             Text("VLC 解码")
-                .font(.system(size: 10, weight: .semibold))
+                .font(AnimeFont.s(size: 10, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.75))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(Color.white.opacity(0.14), in: Capsule())
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)

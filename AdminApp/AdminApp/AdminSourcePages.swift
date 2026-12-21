@@ -422,7 +422,8 @@ struct AdminBuiltinEditor: View {
         _mode = State(initialValue: source.mode)
         _name = State(initialValue: source.overrideName ?? "")
         _api = State(initialValue: source.overrideApi ?? "")
-        _ext = State(initialValue: source.overrideExt ?? "")
+        let ovExt = source.overrideExt ?? ""
+        _ext = State(initialValue: ovExt.isEmpty ? (source.defaultCode ?? "") : ovExt)
         _type = State(initialValue: source.overrideType ?? 1)
         _searchable = State(initialValue: source.overrideSearchable ?? true)
     }
@@ -482,10 +483,9 @@ struct AdminBuiltinEditor: View {
                             }
                         }
 
-                        if mode == "drpy" || mode == "cms" {
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text(mode == "drpy" ? "JS 规则代码 / 规则地址" : "扩展 ext（可选）")
-                                    .font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(mode == "default" ? "内置默认 JS 规则代码（完整内容，只读参考，切换到 drpy 模式可编辑）" : (mode == "drpy" ? "JS 规则代码 / 规则地址" : "扩展 ext（可选）"))
+                                .font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
                                 VStack(spacing: 0) {
                                     HStack(spacing: 6) {
                                         Circle().fill(Color(red: 1, green: 95 / 255, blue: 87 / 255)).frame(width: 9, height: 9)
@@ -504,12 +504,13 @@ struct AdminBuiltinEditor: View {
                                         .foregroundStyle(Color(red: 232 / 255, green: 236 / 255, blue: 245 / 255))
                                         .scrollContentBackground(.hidden)
                                         .padding(8)
-                                        .frame(minHeight: 200)
+                                        .frame(minHeight: 320)
                                         .background(Color(red: 17 / 255, green: 18 / 255, blue: 22 / 255))
+                                        .disabled(mode == "default")
+                                        .opacity(mode == "default" ? 0.88 : 1)
                                 }
                                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-                            }
                         }
 
                         if mode != "default" {

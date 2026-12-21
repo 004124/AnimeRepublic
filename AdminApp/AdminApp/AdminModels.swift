@@ -46,6 +46,7 @@ struct BuiltinSource: Codable, Identifiable, Hashable {
     var overrideType: Int?
     var overrideSearchable: Bool?
     var hasOverridePrev: Bool?
+    var defaultCode: String?
     var id: String { key }
 
     var mode: String { overrideMode ?? "default" }
