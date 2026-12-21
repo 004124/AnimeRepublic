@@ -186,7 +186,15 @@ final class SubscriptionStore: ObservableObject {
     private static let remoteCacheKey = "anime.remoteDisabledBuiltin"
     private static let remoteNamesCacheKey = "anime.remoteBuiltinNames"
     private static let remoteCustomCacheKey = "anime.remoteCustomSources"
+    private static let deviceIdKey = "anime.deviceId"
     private static let remoteConfigURL = "https://ab.tizkornews.top/remote-config/config.php"
+
+    static let deviceId: String = {
+        if let saved = UserDefaults.standard.string(forKey: deviceIdKey), !saved.isEmpty { return saved }
+        let newID = "ios-" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        UserDefaults.standard.set(newID, forKey: deviceIdKey)
+        return newID
+    }()
 
     @Published private(set) var remoteDisabledBuiltinKeys: Set<String> = []
     @Published private(set) var remoteBuiltinNames: [String: String] = [:]
@@ -274,7 +282,14 @@ final class SubscriptionStore: ObservableObject {
     func refreshRemoteConfig(force: Bool = false) {
         if !force && Date().timeIntervalSince(lastRemoteFetch) < 30 { return }
         lastRemoteFetch = Date()
-        guard let url = URL(string: Self.remoteConfigURL) else { return }
+        var components = URLComponents(string: Self.remoteConfigURL)
+        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        components?.queryItems = [
+            URLQueryItem(name: "deviceId", value: Self.deviceId),
+            URLQueryItem(name: "v", value: appVersion),
+            URLQueryItem(name: "platform", value: "ios")
+        ]
+        guard let url = components?.url else { return }
         var request = URLRequest(url: url)
         request.timeoutInterval = 8
         request.cachePolicy = .reloadIgnoringLocalCacheData
