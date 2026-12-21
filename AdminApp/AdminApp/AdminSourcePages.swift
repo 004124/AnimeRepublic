@@ -172,16 +172,33 @@ struct AdminCustomPage: View {
             HStack(spacing: 5) {
                 Text(cs.name).font(.system(size: 14, weight: .bold)).foregroundStyle(AdminTheme.text).lineLimit(1)
                 AdminBadge(text: cs.enabled ? "启用" : "停用", style: cs.enabled ? .normal : .off)
+                AdminBadge(text: sourceTypeLabel(cs.type), style: cs.type == 2 ? .warn : .off)
                 if cs.expired == true { AdminBadge(text: "已过期", style: .danger) }
                 Spacer(minLength: 0)
             }
             Text("key：\(cs.key)")
                 .font(.system(size: 11))
                 .foregroundStyle(AdminTheme.muted)
-            Text(cs.api)
-                .font(.system(size: 11))
-                .foregroundStyle(AdminTheme.muted)
-                .lineLimit(2)
+            if isInlineCode(cs) {
+                Text("JS 规则代码 · \(cs.ext.trimmingCharacters(in: .whitespacesAndNewlines).count) 字符")
+                    .font(.system(size: 11))
+                    .foregroundStyle(AdminTheme.warn)
+                Text(codePreview(cs.ext))
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(AdminTheme.muted)
+                    .lineLimit(2)
+            } else {
+                Text(cs.api)
+                    .font(.system(size: 11))
+                    .foregroundStyle(AdminTheme.muted)
+                    .lineLimit(2)
+                if cs.type == 2, !cs.ext.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("规则：\(cs.ext)")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(AdminTheme.muted)
+                        .lineLimit(2)
+                }
+            }
             Text(cs.expiryLabel ?? (cs.expiresAt == nil ? "永久有效" : (cs.expiresAt ?? "")))
                 .font(.system(size: 11))
                 .foregroundStyle(cs.expired == true ? AdminTheme.danger : AdminTheme.muted)
@@ -207,6 +224,26 @@ struct AdminCustomPage: View {
         .background(Color.white.opacity(0.028), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
     }
+
+    private func sourceTypeLabel(_ type: Int) -> String {
+        switch type {
+        case 2: return "drpy JS"
+        case 0: return "CMS XML"
+        default: return "CMS JSON"
+        }
+    }
+
+    private func isInlineCode(_ cs: CustomSource) -> Bool {
+        let value = cs.ext.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard cs.type == 2, !value.isEmpty else { return false }
+        return !(value.lowercased().hasPrefix("http") && !value.contains("\n"))
+    }
+
+    private func codePreview(_ code: String) -> String {
+        let lines = code.split(whereSeparator: \.isNewline).map { String($0).trimmingCharacters(in: .whitespaces) }
+        let picked = lines.first(where: { $0.contains("title") || $0.contains("host") || $0.contains("var rule") || $0.contains("rule =") })
+        return picked.map { String($0.prefix(88)) } ?? String(code.prefix(88))
+    }
 }
 
 struct AdminCustomSourceEditor: View {
@@ -223,19 +260,24 @@ struct AdminCustomSourceEditor: View {
     @State private var enabled: Bool
     @State private var duration: String
     @State private var renew: String
+    @State private var ruleMode: String
     @State private var saving = false
 
     init(source: CustomSource?) {
         self.source = source
+        let initialExt = source?.ext ?? ""
+        let trimmedExt = initialExt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let looksLikeURL = trimmedExt.lowercased().hasPrefix("http") && !trimmedExt.contains("\n")
         _name = State(initialValue: source?.name ?? "")
         _key = State(initialValue: source?.key ?? "")
         _api = State(initialValue: source?.api ?? "")
-        _ext = State(initialValue: source?.ext ?? "")
+        _ext = State(initialValue: initialExt)
         _type = State(initialValue: source?.type ?? 1)
         _searchable = State(initialValue: source?.searchable ?? true)
         _enabled = State(initialValue: source?.enabled ?? true)
         _duration = State(initialValue: "month")
         _renew = State(initialValue: "keep")
+        _ruleMode = State(initialValue: trimmedExt.isEmpty ? "code" : (looksLikeURL ? "link" : "code"))
     }
 
     var body: some View {
@@ -254,11 +296,6 @@ struct AdminCustomSourceEditor: View {
                                 .adminField()
                         }
 
-                        field("接口地址 API（苹果CMS JSON / XML 接口，或 drpy JS 引擎地址）",
-                              placeholder: "https://example.com/api.php/provide/vod/", text: $api, keyboard: .URL)
-
-                        field("扩展 ext（可选，drpy 规则地址等）", placeholder: "可留空", text: $ext, keyboard: .URL)
-
                         VStack(alignment: .leading, spacing: 5) {
                             fieldLabel("接口类型")
                             Picker("接口类型", selection: $type) {
@@ -273,6 +310,36 @@ struct AdminCustomSourceEditor: View {
                             .frame(height: 44)
                             .background(AdminTheme.field, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.13), lineWidth: 1))
+                        }
+
+                        if type == 2 {
+                            VStack(alignment: .leading, spacing: 5) {
+                                fieldLabel("drpy 规则来源")
+                                Picker("drpy 规则来源", selection: $ruleMode) {
+                                    Text("完整 JS 规则代码").tag("code")
+                                    Text("规则链接").tag("link")
+                                }
+                                .pickerStyle(.segmented)
+                            }
+
+                            if ruleMode == "code" {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    fieldLabel("JS 规则代码（完整粘贴，支持 var rule = { ... } 规则）")
+                                    codeEditor
+                                    Text("API 会自动使用内置 drpy 引擎地址，保存后 App 拉取远程配置即可直接执行这段规则。")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(AdminTheme.muted)
+                                        .lineSpacing(3)
+                                }
+                            } else {
+                                field("接口地址 API（drpy JS 引擎地址，可留空自动填充）",
+                                      placeholder: "可留空，默认 https://drpy.local/rule.js", text: $api, keyboard: .URL)
+                                field("规则链接 ext（.js 规则地址）", placeholder: "https://example.com/rule.js", text: $ext, keyboard: .URL)
+                            }
+                        } else {
+                            field("接口地址 API（苹果CMS JSON / XML 接口）",
+                                  placeholder: "https://example.com/api.php/provide/vod/", text: $api, keyboard: .URL)
+                            field("扩展 ext（可选）", placeholder: "可留空", text: $ext, keyboard: .URL)
                         }
 
                         if source == nil {
@@ -373,18 +440,83 @@ struct AdminCustomSourceEditor: View {
         }
     }
 
+    private var codeEditor: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Circle().fill(Color(red: 1, green: 95 / 255, blue: 87 / 255)).frame(width: 9, height: 9)
+                Circle().fill(Color(red: 254 / 255, green: 188 / 255, blue: 46 / 255)).frame(width: 9, height: 9)
+                Circle().fill(Color(red: 40 / 255, green: 200 / 255, blue: 64 / 255)).frame(width: 9, height: 9)
+                Text((key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "rule" : key.trimmingCharacters(in: .whitespacesAndNewlines)) + ".rule.js")
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(AdminTheme.muted)
+                Spacer()
+                Text("\(ext.count) 字符")
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(AdminTheme.muted)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(Color.white.opacity(0.06))
+            TextEditor(text: $ext)
+                .font(.system(size: 12.5, design: .monospaced))
+                .foregroundStyle(Color(red: 232 / 255, green: 236 / 255, blue: 245 / 255))
+                .scrollContentBackground(.hidden)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .padding(8)
+                .frame(minHeight: 340)
+                .background(Color(red: 17 / 255, green: 18 / 255, blue: 22 / 255))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+    }
+
     private func submit() {
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !n.isEmpty else {
             Task { @MainActor in store.errorText = "请填写源名称" }
             return
         }
+        let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !k.isEmpty else {
+            Task { @MainActor in store.errorText = "请填写唯一标识 key" }
+            return
+        }
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-"))
+        guard k.unicodeScalars.allSatisfy({ allowed.contains($0) }) else {
+            Task { @MainActor in store.errorText = "key 只能包含字母、数字、下划线和短横线" }
+            return
+        }
+        var snapshotApi = api.trimmingCharacters(in: .whitespacesAndNewlines)
+        var snapshotExt = ext.trimmingCharacters(in: .whitespacesAndNewlines)
+        if type == 2 {
+            if ruleMode == "code" {
+                guard !snapshotExt.isEmpty else {
+                    Task { @MainActor in store.errorText = "请粘贴完整的 JS 规则代码" }
+                    return
+                }
+                if snapshotApi.isEmpty { snapshotApi = "https://drpy.local/rule.js" }
+            } else {
+                if snapshotExt.isEmpty && !snapshotApi.isEmpty {
+                    snapshotExt = snapshotApi
+                    snapshotApi = "https://drpy.local/rule.js"
+                }
+                guard !snapshotExt.isEmpty else {
+                    Task { @MainActor in store.errorText = "请填写规则链接 ext" }
+                    return
+                }
+                if snapshotApi.isEmpty { snapshotApi = "https://drpy.local/rule.js" }
+            }
+        } else {
+            guard !snapshotApi.isEmpty else {
+                Task { @MainActor in store.errorText = "请填写接口地址 API" }
+                return
+            }
+        }
         saving = true
         let id = source?.id
         let snapshotName = n
-        let snapshotKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        let snapshotApi = api.trimmingCharacters(in: .whitespacesAndNewlines)
-        let snapshotExt = ext.trimmingCharacters(in: .whitespacesAndNewlines)
+        let snapshotKey = k
         let snapshotType = type
         let snapshotSearchable = searchable
         let snapshotEnabled = enabled

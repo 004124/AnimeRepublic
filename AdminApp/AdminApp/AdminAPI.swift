@@ -191,8 +191,19 @@ final class AdminStore: ObservableObject {
 
     func saveSource(id: String?, name: String, key: String, api: String, ext: String, type: Int,
                     searchable: Bool, enabled: Bool, duration: String, renew: String) async -> Bool {
+        var normalizedApi = api.trimmingCharacters(in: .whitespacesAndNewlines)
+        var normalizedExt = ext.trimmingCharacters(in: .whitespacesAndNewlines)
+        if type == 2 {
+            if normalizedExt.isEmpty && !normalizedApi.isEmpty {
+                normalizedExt = normalizedApi
+                normalizedApi = "https://drpy.local/rule.js"
+            }
+            if normalizedApi.isEmpty && !normalizedExt.isEmpty {
+                normalizedApi = "https://drpy.local/rule.js"
+            }
+        }
         var extra: [String: Any] = [
-            "name": name, "key": key, "api": api, "ext": ext, "type": type,
+            "name": name, "key": key, "api": normalizedApi, "ext": normalizedExt, "type": type,
             "searchable": searchable, "enabled": enabled, "duration": duration, "renew": renew
         ]
         if let id, !id.isEmpty {

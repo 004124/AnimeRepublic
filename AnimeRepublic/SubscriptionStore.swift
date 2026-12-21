@@ -291,7 +291,9 @@ final class SubscriptionStore: ObservableObject {
         var seen = builtinKeys
         for cs in remoteCustomSources where cs.enabled {
             let key = cs.key.trimmingCharacters(in: .whitespacesAndNewlines)
-            let api = cs.api.trimmingCharacters(in: .whitespacesAndNewlines)
+            let rawApi = cs.api.trimmingCharacters(in: .whitespacesAndNewlines)
+            let extTrimmed = cs.ext.trimmingCharacters(in: .whitespacesAndNewlines)
+            let api = rawApi.isEmpty && cs.type == 2 && !extTrimmed.isEmpty ? "https://drpy.local/rule.js" : rawApi
             guard !key.isEmpty, !api.isEmpty, !seen.contains(key) else { continue }
             seen.insert(key)
             sites.append(TVBoxSite(key: key,
@@ -374,14 +376,17 @@ final class SubscriptionStore: ObservableObject {
                 if let rawList = obj["customSources"] as? [[String: Any]] {
                     for raw in rawList {
                         let key = (raw["key"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                        let api = (raw["api"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                        guard !key.isEmpty, !api.isEmpty else { continue }
+                        let rawApi = (raw["api"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                         let ext = raw["ext"] as? String ?? ""
                         let name = (raw["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? key
                         let id = raw["id"] as? String ?? key
                         var type = 1
                         if let n = raw["type"] as? NSNumber { type = n.intValue }
                         else if let str = raw["type"] as? String, let n = Int(str) { type = n }
+                        // 后台直接下发的 drpy 完整 JS 规则代码可能没有 api，用内置引擎占位地址兜底
+                        let emptyApiFallback = type == 2 && !ext.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        let api = rawApi.isEmpty && emptyApiFallback ? "https://drpy.local/rule.js" : rawApi
+                        guard !key.isEmpty, !api.isEmpty else { continue }
                         let searchable = (raw["searchable"] as? Bool) ?? ((raw["searchable"] as? NSNumber)?.boolValue ?? true)
                         let enabled = (raw["enabled"] as? Bool) ?? ((raw["enabled"] as? NSNumber)?.boolValue ?? true)
                         customs.append(RemoteCustomSource(id: id, key: key, name: name, api: api, ext: ext,
