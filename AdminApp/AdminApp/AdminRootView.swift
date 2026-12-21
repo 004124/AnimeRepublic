@@ -162,7 +162,7 @@ struct AdminRootView: View {
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(AdminTheme.text)
                     .lineLimit(1)
-                Text("Greasy TV 管理后台")
+                Text("Greasy TV管理端")
                     .font(.system(size: 10.5))
                     .foregroundStyle(AdminTheme.muted)
                     .lineLimit(1)
@@ -397,7 +397,7 @@ struct AdminLoginView: View {
                             .frame(width: 60, height: 60)
 
                             VStack(spacing: 4) {
-                                Text("Greasy TV 管理后台")
+                                Text("Greasy TV管理端")
                                     .font(.system(size: 22, weight: .heavy))
                                     .foregroundStyle(.white)
                                     .multilineTextAlignment(.center)
