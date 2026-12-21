@@ -48,7 +48,6 @@ struct AdminRootView: View {
     @State private var drawerOpen = false
     @State private var showAccount = false
     @State private var pickerItem: PhotosPickerItem?
-    @AppStorage("admin.rtl") private var rtl = false
     @State private var showChangePassword = false
 
     var body: some View {
@@ -79,7 +78,6 @@ struct AdminRootView: View {
                 .zIndex(200)
             }
         }
-        .environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
         .sheet(isPresented: $showChangePassword) {
             AdminChangePasswordView()
                 .environmentObject(store)
@@ -256,21 +254,6 @@ struct AdminRootView: View {
                 .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(.plain)
-            Button {
-                rtl.toggle()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.left.arrow.right")
-                    Text(rtl ? "切换为从左到右" : "切换为 RTL 镜像")
-                }
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(AdminTheme.text)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .frame(height: 34)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            }
-            .buttonStyle(.plain)
             if let err = store.errorText, !err.isEmpty {
                 Text(err).font(.system(size: 11)).foregroundStyle(AdminTheme.danger)
             }
@@ -389,7 +372,6 @@ struct AdminAvatarView: View {
 
 struct AdminLoginView: View {
     @EnvironmentObject private var store: AdminStore
-    @AppStorage("admin.rtl") private var rtl = false
     @State private var username = ""
     @State private var password = ""
     @State private var showPassword = false
@@ -401,23 +383,6 @@ struct AdminLoginView: View {
             AdminLoginBackground()
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
-                    HStack {
-                        Spacer()
-                        Button {
-                            rtl.toggle()
-                        } label: {
-                            Text("RTL")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(Color.white.opacity(0.8))
-                                .padding(.horizontal, 12)
-                                .frame(height: 30)
-                                .background(Color.white.opacity(0.08), in: Capsule())
-                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.bottom, 10)
-
                     VStack(spacing: 16) {
                         VStack(spacing: 10) {
                             AsyncImage(url: URL(string: "https://ab.tizkornews.top/remote-config/logo-white.png")) { phase in
