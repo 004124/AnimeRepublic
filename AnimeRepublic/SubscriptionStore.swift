@@ -172,11 +172,38 @@ final class SubscriptionStore: ObservableObject {
     private static let listKey = "anime.subscriptions.v1"
     private static let liveListKey = "anime.liveSubscriptions.v1"
     private static let activeKey = "anime.activeSite"
+    private static let remoteCacheKey = "anime.remoteDisabledBuiltin"
+    private static let remoteConfigURL = "https://ab.tizkornews.top/remote-config/config.php"
+
+    @Published private(set) var remoteDisabledBuiltinKeys: Set<String> = []
+    private var lastRemoteFetch = Date.distantPast
 
     init() {
+        if let cached = UserDefaults.standard.stringArray(forKey: Self.remoteCacheKey) {
+            remoteDisabledBuiltinKeys = Set(cached)
+        }
         let savedActive = UserDefaults.standard.string(forKey: Self.activeKey)
         activeSiteKey = savedActive ?? "\(TVBoxSubscription.builtinID)|\(TVBoxSubscription.builtinSiteKey)"
         load()
+        refreshRemoteConfig(force: true)
+    }
+
+    private func makeBuiltinSubscription() -> TVBoxSubscription {
+        var builtin = TVBoxSubscription.builtin
+        builtin.sites = builtin.sites.filter { !remoteDisabledBuiltinKeys.contains($0.key) }
+        return builtin
+    }
+
+    private func validateActiveSite() {
+        let parts = activeSiteKey.split(separator: "|", maxSplits: 1).map(String.init)
+        if parts.count == 2,
+           let sub = subscriptions.first(where: { $0.id == parts[0] }),
+           sub.sites.contains(where: { $0.key == parts[1] }) {
+            return
+        }
+        if let first = subscriptions.first(where: { !$0.sites.isEmpty }), let site = first.sites.first {
+            activeSiteKey = "\(first.id)|\(site.key)"
+        }
     }
 
     private func load() {
@@ -184,15 +211,60 @@ final class SubscriptionStore: ObservableObject {
            let list = try? JSONDecoder().decode([TVBoxSubscription].self, from: data) {
             subscriptions = list
         }
-        // 内置订阅始终用代码里的最新定义替换（这样升级后新增的内置源/站点能立刻出现）
+        // 内置订阅始终用代码里的最新定义替换，并过滤掉远程后台关闭的内置源
         subscriptions.removeAll { $0.id == TVBoxSubscription.builtinID }
-        subscriptions.insert(TVBoxSubscription.builtin, at: 0)
+        let builtin = makeBuiltinSubscription()
+        if !builtin.sites.isEmpty {
+            subscriptions.insert(builtin, at: 0)
+        }
+        validateActiveSite()
         if subscriptions.count > 1 {
             save()
         }
         if let data = UserDefaults.standard.data(forKey: Self.liveListKey),
            let list = try? JSONDecoder().decode([LiveSubscription].self, from: data) {
             liveSubscriptions = list
+        }
+    }
+
+    /// 拉取远程后台的内置源开关配置（启动 / 回到前台时调用）
+    func refreshRemoteConfig(force: Bool = false) {
+        if !force && Date().timeIntervalSince(lastRemoteFetch) < 30 { return }
+        lastRemoteFetch = Date()
+        guard let url = URL(string: Self.remoteConfigURL) else { return }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 8
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        Task {
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return }
+                guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+                var disabled = Set<String>()
+                if let map = obj["builtinSources"] as? [String: Bool] {
+                    for (key, enabled) in map where !enabled { disabled.insert(key) }
+                } else if let arr = obj["disabledBuiltinSources"] as? [String] {
+                    disabled = Set(arr)
+                }
+                await MainActor.run {
+                    self.applyRemoteDisabled(disabled)
+                }
+            } catch {
+                // 网络失败时保留本地缓存配置
+            }
+        }
+    }
+
+    private func applyRemoteDisabled(_ disabled: Set<String>) {
+        let changed = disabled != remoteDisabledBuiltinKeys
+        remoteDisabledBuiltinKeys = disabled
+        UserDefaults.standard.set(Array(disabled).sorted(), forKey: Self.remoteCacheKey)
+        if changed {
+            load()
+        } else {
+            validateActiveSite()
         }
     }
 
@@ -372,6 +444,7 @@ final class SubscriptionStore: ObservableObject {
         if activeSiteKey.hasPrefix(sub.id + "|") {
             activeSiteKey = "\(TVBoxSubscription.builtinID)|\(TVBoxSubscription.builtinSiteKey)"
         }
+        validateActiveSite()
         save()
     }
 

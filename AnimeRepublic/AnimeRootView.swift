@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 二级页面显示时隐藏底部 Dock（详情 / 搜索 / 历史 / 收藏）
 final class AppChromeState: ObservableObject {
@@ -146,6 +147,10 @@ struct AnimeRootView: View {
             withAnimation(.easeOut(duration: 0.18)) { keyboardShown = false }
         }
         .preferredColorScheme(.dark)
+        .onAppear { SubscriptionStore.shared.refreshRemoteConfig() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            SubscriptionStore.shared.refreshRemoteConfig(force: true)
+        }
         .environment(\.layoutDirection, language.layoutDirection)
         .environment(\.font, AnimeFont.s(size: 15))
         .id(langRaw)
