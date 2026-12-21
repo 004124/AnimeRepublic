@@ -181,12 +181,54 @@ final class AdminStore: ObservableObject {
         return false
     }
 
+    private let localSinzarEnabledKey = "admin.localBuiltin.sinzar.enabled"
+    private let localSinzarNameKey = "admin.localBuiltin.sinzar.name"
+
+    /// 本地内置源 Sinzar（后台尚未配置该 key 时由管理端直接展示与保存）
+    func localSinzarSource() -> BuiltinSource {
+        let defaults = UserDefaults.standard
+        let enabled = defaults.object(forKey: localSinzarEnabledKey) == nil ? true : defaults.bool(forKey: localSinzarEnabledKey)
+        let savedName = (defaults.string(forKey: localSinzarNameKey) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return BuiltinSource(key: "sinzar", name: savedName.isEmpty ? "Sinzar 影视" : savedName, enabled: enabled)
+    }
+
+    var mergedBuiltinSources: [BuiltinSource] {
+        var list = state?.builtin ?? []
+        if !list.contains(where: { $0.key == "sinzar" }) {
+            list.append(localSinzarSource())
+        }
+        return list
+    }
+
+    var mergedAllSources: [AdminSourceOption] {
+        var list = state?.allSources ?? []
+        if !list.contains(where: { $0.key == "sinzar" }) {
+            list.append(AdminSourceOption(key: "sinzar", label: "Sinzar 影视"))
+        }
+        return list
+    }
+
     func saveBuiltin(_ items: [BuiltinSource]) async -> Bool {
+        let defaults = UserDefaults.standard
+        if let sinzar = items.first(where: { $0.key == "sinzar" }) {
+            defaults.set(sinzar.enabled, forKey: localSinzarEnabledKey)
+            let n = sinzar.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            defaults.set(n.isEmpty ? "Sinzar 影视" : n, forKey: localSinzarNameKey)
+        }
+        let serverKeys = Set((state?.builtin ?? []).map { $0.key })
         var dict: [String: Any] = [:]
         for item in items {
             dict[item.key] = ["name": item.name, "enabled": item.enabled]
         }
-        return await perform("save_builtin", extra: ["builtin": dict])
+        let ok = await perform("save_builtin", extra: ["builtin": dict])
+        if ok { return true }
+        // 若后台校验拒绝新 key（sinzar），回退为仅保存后台已知 key，本地仍保留 Sinzar 设置
+        if dict.keys.contains("sinzar") && !serverKeys.contains("sinzar") {
+            dict.removeValue(forKey: "sinzar")
+            errorText = nil
+            return await perform("save_builtin", extra: ["builtin": dict])
+        }
+        return false
     }
 
     func saveSource(id: String?, name: String, key: String, api: String, ext: String, type: Int,

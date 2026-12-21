@@ -6,16 +6,23 @@ struct AdminPageHeader: View {
     let icon: String
 
     var body: some View {
-        HStack(spacing: 9) {
-            Image(systemName: icon)
-                .font(.system(size: 19, weight: .bold))
-                .foregroundStyle(AdminTheme.accent2)
-            Text(title)
-                .font(.system(size: 20, weight: .heavy))
-                .foregroundStyle(AdminTheme.text)
-            Text(subtitle)
-                .font(.system(size: 12))
-                .foregroundStyle(AdminTheme.muted)
+        HStack(spacing: 10) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(AdminTheme.accent.opacity(0.18))
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(AdminTheme.accent2)
+            }
+            .frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.system(size: 19, weight: .bold))
+                    .foregroundStyle(AdminTheme.text)
+                Text(subtitle)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(AdminTheme.muted)
+            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 2)
@@ -31,35 +38,39 @@ struct AdminMetricCard: View {
     var tint: Color = AdminTheme.accent
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(label)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(AdminTheme.muted)
             Text(value)
-                .font(.system(size: 26, weight: .heavy))
+                .font(.system(size: 26, weight: .semibold))
                 .foregroundStyle(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            Text(label)
-                .font(.system(size: 11.5))
-                .foregroundStyle(AdminTheme.muted)
             if !hint.isEmpty {
                 Text(hint)
                     .font(.system(size: 10.5))
-                    .foregroundStyle(AdminTheme.muted.opacity(0.75))
+                    .foregroundStyle(AdminTheme.muted.opacity(0.8))
                     .lineLimit(2)
             }
             Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-        .padding(15)
+        .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+        .padding(14)
         .background(
-            LinearGradient(colors: [Color.white.opacity(0.045), Color.white.opacity(0.012)], startPoint: .top, endPoint: .bottom),
-            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+            LinearGradient(colors: [Color.white.opacity(0.035), Color.white.opacity(0.008)], startPoint: .top, endPoint: .bottom),
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
         )
-        .background(AdminTheme.panel, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(AdminTheme.panel.opacity(0.94), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(alignment: .topTrailing) {
-            Circle().fill(tint.opacity(0.14)).frame(width: 64, height: 64).blur(radius: 8).offset(x: 14, y: -14)
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(tint.opacity(0.55))
+                .frame(width: 3, height: 26)
+                .padding(.top, 12)
+                .padding(.trailing, 10)
         }
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(AdminTheme.line, lineWidth: 1))
-        .clipped()
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.8))
+        .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
     }
 }
 
@@ -74,7 +85,7 @@ struct AdminDashboardPage: View {
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 AdminMetricCard(value: "\(stats?.totalUsers ?? 0)", label: "注册设备总数", hint: "按安装设备 ID 统计")
-                AdminMetricCard(value: "\(stats?.blockedUsers ?? 0)", label: "已拉黑设备", hint: "被拉黑后无法使用任何源", color: Color(red: 1.0, green: 138 / 255, blue: 128 / 255), tint: AdminTheme.danger)
+                AdminMetricCard(value: "\(stats?.blockedUsers ?? 0)", label: "已拉黑设备", hint: "被拉黑后无法使用任何源", color: AdminTheme.danger, tint: AdminTheme.danger)
                 AdminMetricCard(value: "\(stats?.active24h ?? 0)", label: "24 小时内活跃", hint: "最近一次请求配置的设备", color: AdminTheme.accent2)
                 AdminMetricCard(value: "\((stats?.builtinEnabled ?? 0) + (stats?.customEnabled ?? 0))", label: "当前可用源", hint: "内置 \(stats?.builtinEnabled ?? 0) · 自定义 \(stats?.customEnabled ?? 0)")
             }
@@ -93,24 +104,24 @@ struct AdminDashboardPage: View {
         } label: {
             HStack(spacing: 12) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 13, style: .continuous).fill(AdminTheme.accent.opacity(0.13))
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(AdminTheme.accent.opacity(0.18))
                     Image(systemName: page.icon)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(AdminTheme.accent2)
                 }
-                .frame(width: 44, height: 44)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13.5, weight: .bold)).foregroundStyle(AdminTheme.text)
+                .frame(width: 36, height: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(AdminTheme.text)
                     Text(desc).font(.system(size: 11)).foregroundStyle(AdminTheme.muted).lineLimit(2)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(AdminTheme.muted)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(AdminTheme.muted.opacity(0.7))
             }
-            .padding(14)
-            .background(Color.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(AdminTheme.line, lineWidth: 1))
+            .padding(12)
+            .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.07), lineWidth: 0.8))
         }
         .buttonStyle(.plain)
     }

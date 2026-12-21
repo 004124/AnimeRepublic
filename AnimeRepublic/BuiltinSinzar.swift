@@ -449,7 +449,7 @@ enum BuiltinSinzar {
         let catInfos = str(d["cat_infos"])
         if !catInfos.isEmpty { turParts.append(catInfos) }
         let score = str(d["score"])
-        if !score.isEmpty && score != "0" && score != "0.0" { turParts.append("⭐\(score)") }
+        if !score.isEmpty && score != "0" && score != "0.0" { turParts.append("评分\(score)") }
         let sr = setRemark(int(d["cur_set"]), int(d["max_set"]), truthy(d["is_finish"]))
         if !sr.isEmpty { turParts.append(sr) }
 

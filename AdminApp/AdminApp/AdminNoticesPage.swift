@@ -125,7 +125,7 @@ struct AdminNoticesPage: View {
             if !notice.content.isEmpty {
                 Text(notice.content)
                     .font(.system(size: 12.5))
-                    .foregroundStyle(Color(red: 195 / 255, green: 214 / 255, blue: 204 / 255))
+                    .foregroundStyle(AdminTheme.text.opacity(0.86))
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -151,8 +151,8 @@ struct AdminNoticesPage: View {
             }
         }
         .padding(14)
-        .background(Color.white.opacity(0.028), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
+        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
     }
 
     private func formatTime(_ raw: String) -> String {

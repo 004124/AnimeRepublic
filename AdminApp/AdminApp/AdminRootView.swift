@@ -65,14 +65,19 @@ struct AdminRootView: View {
             if let toast = store.toast {
                 VStack {
                     Spacer()
-                    Text(toast)
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Color(red: 4 / 255, green: 18 / 255, blue: 10 / 255))
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
-                        .background(AdminTheme.accent.opacity(0.95), in: Capsule())
-                        .shadow(color: .black.opacity(0.4), radius: 14, y: 6)
-                        .padding(.bottom, 28)
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(AdminTheme.success)
+                        Text(toast)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(AdminTheme.text)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Color(red: 40 / 255, green: 40 / 255, blue: 44 / 255).opacity(0.96), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 0.8))
+                    .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+                    .padding(.bottom, 28)
                 }
                 .transition(.opacity)
                 .zIndex(200)
@@ -143,65 +148,76 @@ struct AdminRootView: View {
         .animation(.easeInOut(duration: 0.16), value: showAccount)
     }
 
+    private var trafficLights: some View {
+        HStack(spacing: 6) {
+            Circle().fill(Color(red: 1.0, green: 95 / 255, blue: 87 / 255)).frame(width: 11, height: 11)
+            Circle().fill(Color(red: 254 / 255, green: 188 / 255, blue: 46 / 255)).frame(width: 11, height: 11)
+            Circle().fill(Color(red: 40 / 255, green: 200 / 255, blue: 64 / 255)).frame(width: 11, height: 11)
+        }
+    }
+
     private var topBar: some View {
         HStack(spacing: 10) {
+            trafficLights
+                .padding(.trailing, 2)
+
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) { drawerOpen = true }
             } label: {
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 19, weight: .semibold))
+                Image(systemName: "sidebar.left")
+                    .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(AdminTheme.text)
-                    .frame(width: 44, height: 44)
-                    .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(AdminTheme.line, lineWidth: 1))
+                    .frame(width: 30, height: 28)
+                    .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(AdminTheme.line, lineWidth: 0.7))
             }
             .buttonStyle(.plain)
 
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(page.title)
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(AdminTheme.text)
                     .lineLimit(1)
-                Text("Greasy TV管理端")
-                    .font(.system(size: 10.5))
+                Text("Greasy TV 管理端")
+                    .font(.system(size: 10))
                     .foregroundStyle(AdminTheme.muted)
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
 
             Text("设备 \(store.state?.stats.totalUsers ?? 0)")
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(AdminTheme.muted)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Color.white.opacity(0.06), in: Capsule())
-                .overlay(Capsule().strokeBorder(AdminTheme.line, lineWidth: 1))
+                .padding(.horizontal, 9)
+                .frame(height: 26)
+                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(AdminTheme.line, lineWidth: 0.7))
 
             Button {
                 Task { await store.logout() }
             } label: {
                 Text("退出")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(AdminTheme.text)
-                    .padding(.horizontal, 11)
-                    .frame(height: 34)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
             .buttonStyle(.plain)
 
             Button {
                 showAccount.toggle()
             } label: {
-                AdminAvatarView(urlString: store.state?.avatarUrl ?? "", size: 38, iconSize: 19)
-                    .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 2))
+                AdminAvatarView(urlString: store.state?.avatarUrl ?? "", size: 30, iconSize: 15)
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(Color.black.opacity(0.32))
+        .padding(.vertical, 7)
+        .background(Color(red: 34 / 255, green: 34 / 255, blue: 38 / 255).opacity(0.96))
         .overlay(alignment: .bottom) {
-            Rectangle().fill(AdminTheme.line).frame(height: 1)
+            Rectangle().fill(AdminTheme.line).frame(height: 0.8)
         }
     }
 
@@ -260,48 +276,57 @@ struct AdminRootView: View {
         }
         .padding(14)
         .frame(width: 250)
-        .background(AdminTheme.panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(AdminTheme.line, lineWidth: 1))
+        .background(AdminTheme.panel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 0.8))
         .shadow(color: .black.opacity(0.5), radius: 22, y: 10)
     }
 
     private var sideDrawer: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                AsyncImage(url: URL(string: "https://ab.tizkornews.top/remote-config/logo-white.png")) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFit()
-                    } else {
-                        Image(systemName: "play.fill").foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 10) {
+                trafficLights
+                HStack(spacing: 10) {
+                    AsyncImage(url: URL(string: "https://ab.tizkornews.top/remote-config/logo-white.png")) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFit()
+                        } else {
+                            Image(systemName: "play.fill").foregroundStyle(AdminTheme.text)
+                        }
                     }
+                    .frame(width: 28, height: 30)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Greasy TV").font(.system(size: 14, weight: .semibold)).foregroundStyle(AdminTheme.text)
+                        Text("管理控制台").font(.system(size: 10.5)).foregroundStyle(AdminTheme.muted)
+                    }
+                    Spacer(minLength: 0)
                 }
-                .frame(width: 34, height: 36)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Greasy TV").font(.system(size: 14, weight: .bold)).foregroundStyle(AdminTheme.text)
-                    Text("管理控制台").font(.system(size: 10.5)).foregroundStyle(AdminTheme.muted)
-                }
-                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 14)
-            .padding(.bottom, 14)
-            .overlay(alignment: .bottom) { Rectangle().fill(AdminTheme.line).frame(height: 1) }
+            .padding(.horizontal, 14)
+            .padding(.top, 12)
+            .padding(.bottom, 12)
+            .overlay(alignment: .bottom) { Rectangle().fill(AdminTheme.line).frame(height: 0.8) }
 
-            VStack(spacing: 4) {
+            Text("控制台")
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(AdminTheme.muted.opacity(0.8))
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 6)
+
+            VStack(spacing: 2) {
                 drawerItem(.dashboard)
                 drawerItem(.users)
                 drawerItem(.builtin)
                 drawerItem(.custom)
                 drawerItem(.notices)
             }
-            .padding(.horizontal, 10)
-            .padding(.top, 12)
+            .padding(.horizontal, 8)
             Spacer()
         }
-        .frame(width: 250)
+        .frame(width: 264)
         .frame(maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(red: 11 / 255, green: 18 / 255, blue: 14 / 255))
-        .overlay(alignment: .trailing) { Rectangle().fill(AdminTheme.line).frame(width: 1) }
+        .background(Color(red: 30 / 255, green: 30 / 255, blue: 34 / 255).opacity(0.98))
+        .overlay(alignment: .trailing) { Rectangle().fill(AdminTheme.line).frame(width: 0.8) }
         .ignoresSafeArea(edges: .bottom)
     }
 
@@ -313,24 +338,20 @@ struct AdminRootView: View {
                 drawerOpen = false
             }
         } label: {
-            HStack(spacing: 11) {
+            HStack(spacing: 10) {
                 Image(systemName: item.icon)
-                    .font(.system(size: 15, weight: .semibold))
-                    .frame(width: 20)
+                    .font(.system(size: 13.5, weight: .medium))
+                    .frame(width: 18)
                 Text(item.title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 13.5, weight: active ? .semibold : .regular))
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(active ? AdminTheme.accent2 : Color.white.opacity(0.72))
-            .padding(.horizontal, 12)
-            .frame(height: 44)
+            .foregroundStyle(active ? AdminTheme.text : AdminTheme.muted)
+            .padding(.horizontal, 10)
+            .frame(height: 38)
             .background(
-                active ? AdminTheme.accent.opacity(0.16) : Color.clear,
-                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(active ? AdminTheme.accent.opacity(0.35) : Color.clear, lineWidth: 1)
+                active ? AdminTheme.accent.opacity(0.82) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
             )
         }
         .buttonStyle(.plain)
@@ -362,10 +383,10 @@ struct AdminAvatarView: View {
 
     private var fallback: some View {
         ZStack {
-            LinearGradient(colors: [AdminTheme.accent, AdminTheme.accent2], startPoint: .topLeading, endPoint: .bottomTrailing)
+            LinearGradient(colors: [AdminTheme.accent, Color(red: 0 / 255, green: 96 / 255, blue: 210 / 255)], startPoint: .topLeading, endPoint: .bottomTrailing)
             Image(systemName: "person.fill")
                 .font(.system(size: iconSize, weight: .semibold))
-                .foregroundStyle(Color(red: 4 / 255, green: 18 / 255, blue: 10 / 255))
+                .foregroundStyle(.white)
         }
     }
 }
@@ -397,13 +418,13 @@ struct AdminLoginView: View {
                             .frame(width: 60, height: 60)
 
                             VStack(spacing: 4) {
-                                Text("Greasy TV管理端")
-                                    .font(.system(size: 22, weight: .heavy))
-                                    .foregroundStyle(.white)
+                                Text("Greasy TV 管理端")
+                                    .font(.system(size: 20, weight: .bold))
+                                    .foregroundStyle(AdminTheme.text)
                                     .multilineTextAlignment(.center)
                                 Text("远程源与设备管理")
                                     .font(.system(size: 12.5))
-                                    .foregroundStyle(Color(red: 226 / 255, green: 216 / 255, blue: 245 / 255).opacity(0.62))
+                                    .foregroundStyle(AdminTheme.muted)
                                     .multilineTextAlignment(.center)
                             }
                         }
@@ -412,32 +433,32 @@ struct AdminLoginView: View {
                         if let err = store.errorText, !err.isEmpty {
                             Text(err)
                                 .font(.system(size: 13))
-                                .foregroundStyle(Color(red: 1.0, green: 168 / 255, blue: 165 / 255))
+                                .foregroundStyle(AdminTheme.danger)
                                 .padding(11)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(AdminTheme.danger.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(AdminTheme.danger.opacity(0.32), lineWidth: 1))
+                                .background(AdminTheme.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(AdminTheme.danger.opacity(0.28), lineWidth: 0.8))
                         }
 
                         VStack(alignment: .leading, spacing: 6) {
                             Text("管理员账号")
-                                .font(.system(size: 12))
-                                .foregroundStyle(Color(red: 232 / 255, green: 224 / 255, blue: 248 / 255).opacity(0.7))
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(AdminTheme.muted)
                             TextField("请输入账号", text: $username)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
-                                .font(.system(size: 15))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 14)
-                                .frame(height: 48)
-                                .background(Color(red: 12 / 255, green: 8 / 255, blue: 22 / 255).opacity(0.62), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+                                .font(.system(size: 14))
+                                .foregroundStyle(AdminTheme.text)
+                                .padding(.horizontal, 12)
+                                .frame(height: 40)
+                                .background(AdminTheme.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 0.8))
                         }
 
                         VStack(alignment: .leading, spacing: 6) {
                             Text("密码")
-                                .font(.system(size: 12))
-                                .foregroundStyle(Color(red: 232 / 255, green: 224 / 255, blue: 248 / 255).opacity(0.7))
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(AdminTheme.muted)
                             HStack(spacing: 8) {
                                 Group {
                                     if showPassword {
@@ -448,22 +469,22 @@ struct AdminLoginView: View {
                                 }
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
-                                .font(.system(size: 15))
-                                .foregroundStyle(.white)
+                                .font(.system(size: 14))
+                                .foregroundStyle(AdminTheme.text)
                                 Button {
                                     showPassword.toggle()
                                 } label: {
                                     Image(systemName: showPassword ? "eye.slash" : "eye")
-                                        .font(.system(size: 16, weight: .semibold))
-                                        .foregroundStyle(Color(red: 235 / 255, green: 225 / 255, blue: 250 / 255).opacity(0.68))
-                                        .frame(width: 34, height: 34)
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundStyle(AdminTheme.muted)
+                                        .frame(width: 30, height: 30)
                                 }
                                 .buttonStyle(.plain)
                             }
-                            .padding(.horizontal, 14)
-                            .frame(height: 48)
-                            .background(Color(red: 12 / 255, green: 8 / 255, blue: 22 / 255).opacity(0.62), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+                            .padding(.horizontal, 12)
+                            .frame(height: 40)
+                            .background(AdminTheme.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 0.8))
                         }
 
                         Button {
@@ -471,10 +492,10 @@ struct AdminLoginView: View {
                         } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: remember ? "checkmark.square.fill" : "square")
-                                    .foregroundStyle(remember ? Color(red: 1.0, green: 0.42, blue: 0.24) : Color.white.opacity(0.45))
+                                    .foregroundStyle(remember ? AdminTheme.accent : AdminTheme.muted)
                                 Text("保存密码，下次自动登录")
                                     .font(.system(size: 12.5))
-                                    .foregroundStyle(Color(red: 228 / 255, green: 218 / 255, blue: 245 / 255).opacity(0.74))
+                                    .foregroundStyle(AdminTheme.muted)
                                 Spacer(minLength: 0)
                             }
                         }
@@ -486,39 +507,41 @@ struct AdminLoginView: View {
                             HStack(spacing: 8) {
                                 if submitting || store.isLoading { ProgressView().tint(.white) }
                                 Text("登录")
-                                    .font(.system(size: 15.5, weight: .heavy))
+                                    .font(.system(size: 14, weight: .semibold))
                                     .foregroundStyle(.white)
                             }
                             .frame(maxWidth: .infinity)
-                            .frame(height: 48)
+                            .frame(height: 40)
                             .background(
-                                LinearGradient(colors: [Color(red: 1.0, green: 0.55, blue: 0.27), Color(red: 1.0, green: 0.27, blue: 0.22)],
-                                               startPoint: .topLeading, endPoint: .bottomTrailing),
-                                in: Capsule()
+                                LinearGradient(colors: [Color(red: 10 / 255, green: 140 / 255, blue: 255 / 255),
+                                                        Color(red: 0 / 255, green: 110 / 255, blue: 230 / 255)],
+                                               startPoint: .top, endPoint: .bottom),
+                                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                             )
-                            .shadow(color: Color(red: 1.0, green: 0.32, blue: 0.2).opacity(0.38), radius: 16, y: 8)
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.6))
+                            .shadow(color: AdminTheme.accent.opacity(0.30), radius: 12, y: 5)
                         }
                         .buttonStyle(.plain)
                         .disabled(submitting || username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
-                        .opacity((submitting || username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty) ? 0.6 : 1)
+                        .opacity((submitting || username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty) ? 0.55 : 1)
                     }
                     .padding(.horizontal, 22)
-                    .padding(.vertical, 26)
+                    .padding(.vertical, 24)
                     .background(
                         ZStack {
-                            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                                .fill(Color(red: 36 / 255, green: 29 / 255, blue: 56 / 255).opacity(0.72))
-                            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(AdminTheme.panel.opacity(0.86))
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
                                 .fill(.ultraThinMaterial)
-                                .opacity(0.55)
+                                .opacity(0.18)
                         }
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.13), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.11), lineWidth: 0.8)
                     )
-                    .shadow(color: .black.opacity(0.58), radius: 34, y: 18)
-                    .frame(maxWidth: 420)
+                    .shadow(color: .black.opacity(0.5), radius: 30, y: 16)
+                    .frame(maxWidth: 380)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 18)
@@ -548,64 +571,45 @@ struct AdminLoginView: View {
 }
 
 struct AdminLoginBackground: View {
-    private let posters: [(x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat, r: Double, c1: Color, c2: Color)] = [
-        (0.02, 0.04, 0.26, 0.42, -8, Color(red: 0.45, green: 0.20, blue: 0.70), Color(red: 0.10, green: 0.05, blue: 0.22)),
-        (0.31, -0.02, 0.22, 0.36, 6, Color(red: 0.85, green: 0.25, blue: 0.25), Color(red: 0.20, green: 0.05, blue: 0.12)),
-        (0.58, 0.06, 0.24, 0.40, -5, Color(red: 0.16, green: 0.38, blue: 0.78), Color(red: 0.05, green: 0.08, blue: 0.24)),
-        (0.83, 0.01, 0.26, 0.44, 9, Color(red: 0.58, green: 0.22, blue: 0.65), Color(red: 0.12, green: 0.04, blue: 0.20)),
-        (-0.04, 0.48, 0.24, 0.40, 5, Color(red: 0.18, green: 0.48, blue: 0.62), Color(red: 0.04, green: 0.10, blue: 0.20)),
-        (0.26, 0.44, 0.25, 0.44, -9, Color(red: 0.72, green: 0.38, blue: 0.18), Color(red: 0.18, green: 0.06, blue: 0.08)),
-        (0.56, 0.50, 0.22, 0.38, 7, Color(red: 0.35, green: 0.24, blue: 0.72), Color(red: 0.07, green: 0.04, blue: 0.18)),
-        (0.82, 0.52, 0.24, 0.42, -6, Color(red: 0.70, green: 0.24, blue: 0.42), Color(red: 0.16, green: 0.04, blue: 0.14)),
-        (0.08, 0.82, 0.28, 0.36, 8, Color(red: 0.28, green: 0.35, blue: 0.72), Color(red: 0.06, green: 0.05, blue: 0.18)),
-        (0.42, 0.84, 0.24, 0.34, -4, Color(red: 0.62, green: 0.28, blue: 0.28), Color(red: 0.13, green: 0.04, blue: 0.10)),
-        (0.70, 0.82, 0.26, 0.38, 6, Color(red: 0.22, green: 0.46, blue: 0.52), Color(red: 0.04, green: 0.09, blue: 0.16))
-    ]
-
     var body: some View {
         GeometryReader { geo in
             ZStack {
                 LinearGradient(colors: [
-                    Color(red: 11 / 255, green: 6 / 255, blue: 22 / 255),
-                    Color(red: 26 / 255, green: 14 / 255, blue: 46 / 255),
-                    Color(red: 6 / 255, green: 4 / 255, blue: 14 / 255)
+                    Color(red: 18 / 255, green: 20 / 255, blue: 28 / 255),
+                    Color(red: 28 / 255, green: 32 / 255, blue: 44 / 255),
+                    Color(red: 12 / 255, green: 13 / 255, blue: 18 / 255)
                 ], startPoint: .topLeading, endPoint: .bottomTrailing)
 
-                ForEach(Array(posters.enumerated()), id: \.offset) { _, p in
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(LinearGradient(colors: [p.c1.opacity(0.34), p.c2.opacity(0.42)], startPoint: .top, endPoint: .bottom))
-                        .overlay(
-                            VStack(alignment: .leading, spacing: 4) {
-                                Spacer()
-                                RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.28)).frame(width: p.w * geo.size.width * 0.55, height: 5)
-                                RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.16)).frame(width: p.w * geo.size.width * 0.35, height: 4)
-                            }
-                            .padding(10)
-                        )
-                        .frame(width: p.w * geo.size.width, height: p.h * geo.size.height)
-                        .rotationEffect(.degrees(p.r))
-                        .position(x: p.x * geo.size.width + p.w * geo.size.width / 2,
-                                  y: p.y * geo.size.height + p.h * geo.size.height / 2)
-                        .opacity(0.55)
-                }
+                // macOS 桌面壁纸风格柔光色块
+                Circle()
+                    .fill(LinearGradient(colors: [Color(red: 0.10, green: 0.38, blue: 0.85).opacity(0.55), Color(red: 0.06, green: 0.15, blue: 0.42).opacity(0.0)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: geo.size.width * 0.95, height: geo.size.width * 0.95)
+                    .blur(radius: 70)
+                    .offset(x: -geo.size.width * 0.30, y: -geo.size.height * 0.24)
 
-                LinearGradient(colors: [
-                    Color.black.opacity(0.35),
-                    Color(red: 10 / 255, green: 5 / 255, blue: 20 / 255).opacity(0.72),
-                    Color.black.opacity(0.62)
-                ], startPoint: .top, endPoint: .bottom)
+                Circle()
+                    .fill(LinearGradient(colors: [Color(red: 0.48, green: 0.22, blue: 0.78).opacity(0.42), Color.clear],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: geo.size.width * 0.85, height: geo.size.width * 0.85)
+                    .blur(radius: 80)
+                    .offset(x: geo.size.width * 0.36, y: geo.size.height * 0.26)
 
-                RadialGradient(colors: [Color(red: 0.48, green: 0.24, blue: 0.80).opacity(0.30), .clear],
-                               center: UnitPoint(x: 0.18, y: 0.14), startRadius: 10, endRadius: 420)
-                RadialGradient(colors: [Color(red: 1.0, green: 0.34, blue: 0.22).opacity(0.18), .clear],
-                               center: UnitPoint(x: 0.84, y: 0.84), startRadius: 10, endRadius: 400)
+                Circle()
+                    .fill(LinearGradient(colors: [Color(red: 0.12, green: 0.62, blue: 0.72).opacity(0.28), Color.clear],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: geo.size.width * 0.62, height: geo.size.width * 0.62)
+                    .blur(radius: 72)
+                    .offset(x: geo.size.width * 0.14, y: -geo.size.height * 0.12)
+
+                LinearGradient(colors: [Color.black.opacity(0.10), Color.black.opacity(0.42)],
+                               startPoint: .top, endPoint: .bottom)
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .ignoresSafeArea()
     }
 }
-
 
 struct AdminChangePasswordView: View {
     @EnvironmentObject private var store: AdminStore

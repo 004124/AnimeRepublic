@@ -54,8 +54,8 @@ struct AdminBuiltinPage: View {
                             .buttonStyle(AdminSmallButtonStyle())
                         }
                         .padding(13)
-                        .background(Color.white.opacity(0.028), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.055), lineWidth: 1))
+                        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
                     }
                 }
 
@@ -85,7 +85,8 @@ struct AdminBuiltinPage: View {
     }
 
     private func syncFromState() {
-        if let list = store.state?.builtin, !list.isEmpty {
+        let list = store.mergedBuiltinSources
+        if !list.isEmpty {
             items = list
         }
     }
@@ -221,8 +222,8 @@ struct AdminCustomPage: View {
             }
         }
         .padding(14)
-        .background(Color.white.opacity(0.028), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
+        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
     }
 
     private func sourceTypeLabel(_ type: Int) -> String {
@@ -272,7 +273,7 @@ struct AdminCustomSourceEditor: View {
         _key = State(initialValue: source?.key ?? "")
         _api = State(initialValue: source?.api ?? "")
         _ext = State(initialValue: initialExt)
-        _type = State(initialValue: source?.type ?? 1)
+        _type = State(initialValue: source?.type ?? 2)
         _searchable = State(initialValue: source?.searchable ?? true)
         _enabled = State(initialValue: source?.enabled ?? true)
         _duration = State(initialValue: "month")
@@ -456,7 +457,7 @@ struct AdminCustomSourceEditor: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 28)
-            .background(Color.white.opacity(0.06))
+            .background(Color.white.opacity(0.08))
             TextEditor(text: $ext)
                 .font(.system(size: 12.5, design: .monospaced))
                 .foregroundStyle(Color(red: 232 / 255, green: 236 / 255, blue: 245 / 255))
@@ -630,7 +631,7 @@ struct AdminBuiltinEditor: View {
                                     }
                                     .padding(.horizontal, 10)
                                     .frame(height: 28)
-                                    .background(Color.white.opacity(0.06))
+                                    .background(Color.white.opacity(0.08))
                                     TextEditor(text: $ext)
                                         .font(.system(size: 12.5, design: .monospaced))
                                         .foregroundStyle(Color(red: 232 / 255, green: 236 / 255, blue: 245 / 255))

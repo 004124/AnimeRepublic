@@ -37,7 +37,7 @@ struct AdminUsersPage: View {
             HStack(spacing: 10) {
                 AdminMetricCard(value: "\(stats?.totalUsers ?? 0)", label: "全部设备")
                 AdminMetricCard(value: "\((stats?.totalUsers ?? 0) - (stats?.blockedUsers ?? 0))", label: "正常设备", color: AdminTheme.accent2)
-                AdminMetricCard(value: "\(stats?.blockedUsers ?? 0)", label: "已拉黑", color: Color(red: 1.0, green: 138 / 255, blue: 128 / 255), tint: AdminTheme.danger)
+                AdminMetricCard(value: "\(stats?.blockedUsers ?? 0)", label: "已拉黑", color: AdminTheme.danger, tint: AdminTheme.danger)
             }
 
             VStack(alignment: .leading, spacing: 12) {
@@ -157,7 +157,7 @@ struct AdminUsersPage: View {
                         } label: {
                             Text("复制")
                                 .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(Color(red: 200 / 255, green: 216 / 255, blue: 207 / 255))
+                                .foregroundStyle(AdminTheme.text.opacity(0.85))
                                 .padding(.horizontal, 7)
                                 .frame(height: 20)
                                 .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -171,7 +171,7 @@ struct AdminUsersPage: View {
             if !user.bioText.isEmpty {
                 Text(user.bioText)
                     .font(.system(size: 12))
-                    .foregroundStyle(Color(red: 180 / 255, green: 204 / 255, blue: 192 / 255))
+                    .foregroundStyle(AdminTheme.text.opacity(0.78))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -214,11 +214,11 @@ struct AdminUsersPage: View {
             }
         }
         .padding(14)
-        .background(user.blocked ? AdminTheme.danger.opacity(0.055) : Color.white.opacity(0.028),
+        .background(user.blocked ? AdminTheme.danger.opacity(0.08) : Color.white.opacity(0.035),
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(user.blocked ? AdminTheme.danger.opacity(0.22) : Color.white.opacity(0.06), lineWidth: 1)
+                .strokeBorder(user.blocked ? AdminTheme.danger.opacity(0.25) : Color.white.opacity(0.08), lineWidth: 1)
         )
     }
 
@@ -317,7 +317,7 @@ struct AdminUserEditView: View {
                             Text("单独为该用户关闭的源（勾选后此设备不可用）")
                                 .font(.system(size: 12))
                                 .foregroundStyle(AdminTheme.muted)
-                            let options = store.state?.allSources ?? []
+                            let options = store.mergedAllSources
                             if options.isEmpty {
                                 Text("暂无可用源").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
                             } else {
@@ -458,7 +458,7 @@ struct AdminUserAvatar: View {
                 .fill(blocked ? AdminTheme.danger.opacity(0.15) : AdminTheme.accent.opacity(0.18))
             Text(user.initial)
                 .font(.system(size: size * 0.4, weight: .heavy))
-                .foregroundStyle(blocked ? Color(red: 1.0, green: 160 / 255, blue: 156 / 255) : AdminTheme.accent2)
+                .foregroundStyle(blocked ? AdminTheme.danger : AdminTheme.accent2)
         }
     }
 }
