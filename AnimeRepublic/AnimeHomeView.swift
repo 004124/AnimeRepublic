@@ -43,46 +43,52 @@ struct AnimeHomeView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ZStack(alignment: .top) {
-                Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
-                ScrollView(showsIndicators: false) {
-                    GeometryReader { proxy in
-                        Color.clear.preference(key: HomeScrollOffsetKey.self,
-                                               value: proxy.frame(in: .global).minY)
+            GeometryReader { geo in
+                let topInset = geo.safeAreaInsets.top
+                let barHeight = topBarContentHeight + topInset
+                ZStack(alignment: .top) {
+                    Color(uiColor: .systemGroupedBackground).ignoresSafeArea(edges: .bottom)
+                    ScrollView(showsIndicators: false) {
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: HomeScrollOffsetKey.self,
+                                                   value: proxy.frame(in: .global).minY)
+                        }
+                        .frame(height: 0)
+                        LazyVStack(spacing: 0) {
+                            if !items.isEmpty { carouselSection }
+                            content
+                                .padding(.horizontal, 16)
+                                .padding(.top, items.isEmpty ? barHeight + 12 : 16)
+                        }
+                        .padding(.bottom, 120)
                     }
-                    .frame(height: 0)
-                    LazyVStack(spacing: 0) {
-                        if !items.isEmpty { carouselSection }
-                        content
-                            .padding(.horizontal, 16)
-                            .padding(.top, items.isEmpty ? 60 : 16)
-                    }
-                    .padding(.bottom, 120)
-                }
-                .refreshable { await reload() }
-                .onPreferenceChange(HomeScrollOffsetKey.self) { y in
-                    let baseline = homeTopY ?? y
-                    if homeTopY == nil {
-                        DispatchQueue.main.async { homeTopY = y }
-                    }
-                    let offset = y - baseline
-                    let scrolled = offset < -8
-                    if scrolled != topBarScrolled {
-                        DispatchQueue.main.async { topBarScrolled = scrolled }
-                    }
-                    let compact = offset < -6 || offset > 8
-                    if compact != dockState.compact {
-                        DispatchQueue.main.async {
-                            if compact != dockState.compact {
-                                dockState.compact = compact
+                    .refreshable { await reload() }
+                    .onPreferenceChange(HomeScrollOffsetKey.self) { y in
+                        let baseline = homeTopY ?? y
+                        if homeTopY == nil {
+                            DispatchQueue.main.async { homeTopY = y }
+                        }
+                        let offset = y - baseline
+                        let scrolled = offset < -8
+                        if scrolled != topBarScrolled {
+                            DispatchQueue.main.async { topBarScrolled = scrolled }
+                        }
+                        let compact = offset < -6 || offset > 8
+                        if compact != dockState.compact {
+                            DispatchQueue.main.async {
+                                if compact != dockState.compact {
+                                    dockState.compact = compact
+                                }
                             }
                         }
                     }
+                    .ignoresSafeArea(edges: .top)
+
+                    // 固定高度吸顶栏：Logo + 分类菜单 + 搜索，毛玻璃背景始终存在，不随滚动跳动
+                    topCategoryBar(topInset: topInset)
+                        .zIndex(10)
                 }
                 .ignoresSafeArea(edges: .top)
-
-                // 透明分类导航悬浮在轮播图/状态栏下方，不占用独立背景
-                topCategoryBar
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: HomeRoute.self) { route in
@@ -178,73 +184,77 @@ struct AnimeHomeView: View {
         .buttonStyle(.plain)
     }
 
-    private var topCategoryBar: some View {
-        HStack(spacing: 8) {
-            Image(uiImage: UIImage(named: "logo.png") ?? UIImage(contentsOfFile: Bundle.main.path(forResource: "logo", ofType: "png") ?? "") ?? UIImage())
-                .resizable()
-                .scaledToFit()
-                .frame(width: 24, height: 24)
-                .shadow(color: Color.black.opacity(0.30), radius: 3, x: 0, y: 2)
-                .accessibilityHidden(true)
+    private let topBarContentHeight: CGFloat = 44
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
-                    topCategoryButton(title: "首页", active: selectedTopCategory == "home") {
-                        guard selectedTopCategory != "home" else { return }
-                        selectedTopCategory = "home"
-                        selectedChannelID = channels.first?.id ?? ""
-                        filters = AnimeFilters()
-                        filters.sort = "time"
-                        carouselIndex = 0
-                        Task { await reload() }
-                    }
-                    ForEach(orderedChannels) { ch in
-                        topCategoryButton(title: categoryDisplayName(ch.name), active: selectedTopCategory == ch.id) {
-                            guard selectedTopCategory != ch.id else { return }
-                            selectedTopCategory = ch.id
-                            selectedChannelID = ch.id
+    private func topCategoryBar(topInset: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            // 状态栏安全区占位，保证吸顶栏总高度固定
+            Color.clear
+                .frame(height: topInset)
+
+            HStack(spacing: 8) {
+                Image(uiImage: UIImage(named: "logo.png") ?? UIImage(contentsOfFile: Bundle.main.path(forResource: "logo", ofType: "png") ?? "") ?? UIImage())
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 24, height: 24)
+                    .shadow(color: Color.black.opacity(0.30), radius: 3, x: 0, y: 2)
+                    .accessibilityHidden(true)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        topCategoryButton(title: "首页", active: selectedTopCategory == "home") {
+                            guard selectedTopCategory != "home" else { return }
+                            selectedTopCategory = "home"
+                            selectedChannelID = channels.first?.id ?? ""
                             filters = AnimeFilters()
+                            filters.sort = "time"
                             carouselIndex = 0
                             Task { await reload() }
                         }
+                        ForEach(orderedChannels) { ch in
+                            topCategoryButton(title: categoryDisplayName(ch.name), active: selectedTopCategory == ch.id) {
+                                guard selectedTopCategory != ch.id else { return }
+                                selectedTopCategory = ch.id
+                                selectedChannelID = ch.id
+                                filters = AnimeFilters()
+                                carouselIndex = 0
+                                Task { await reload() }
+                            }
+                        }
                     }
+                    .padding(.vertical, 5)
                 }
-                .padding(.vertical, 6)
-            }
 
-            Button {
-                path.append(.search)
-            } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(AnimeFont.s(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
-                    .background(Color.white.opacity(0.10), in: Circle())
-                    .overlay {
-                        Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8)
-                    }
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 12)
-        .padding(.top, 2)
-        .background {
-            if topBarScrolled {
-                ZStack {
-                    Rectangle().fill(.ultraThinMaterial)
-                    Color.black.opacity(0.38)
+                Button {
+                    path.append(.search)
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(AnimeFont.s(size: 16, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 36, height: 36)
+                        .background(Color.white.opacity(0.10), in: Circle())
+                        .overlay {
+                            Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8)
+                        }
                 }
-                .ignoresSafeArea(edges: .top)
-                .transition(.opacity)
+                .buttonStyle(.plain)
             }
+            .padding(.horizontal, 12)
+            .frame(height: topBarContentHeight)
+        }
+        .frame(maxWidth: .infinity)
+        .background {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                Color.black.opacity(topBarScrolled ? 0.40 : 0.16)
+            }
+            .ignoresSafeArea(edges: .top)
         }
         .overlay(alignment: .bottom) {
-            if topBarScrolled {
-                Rectangle()
-                    .fill(Color.white.opacity(0.12))
-                    .frame(height: 0.6)
-                    .ignoresSafeArea(edges: .horizontal)
-            }
+            Rectangle()
+                .fill(Color.white.opacity(topBarScrolled ? 0.14 : 0.06))
+                .frame(height: 0.6)
+                .ignoresSafeArea(edges: .horizontal)
         }
         .animation(.easeInOut(duration: 0.2), value: topBarScrolled)
         // 维吾尔语 RTL 下保持 Logo 在左、分类与搜索在右
