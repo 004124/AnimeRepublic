@@ -9,6 +9,15 @@ enum AdminAPIError: LocalizedError {
     }
 }
 
+private struct LocalBuiltinOverride: Codable {
+    var mode: String
+    var name: String
+    var api: String
+    var ext: String
+    var type: Int
+    var searchable: Bool
+}
+
 final class AdminAPI {
     static let shared = AdminAPI()
     private let baseURL = URL(string: "https://ab.tizkornews.top/remote-config/admin_api.php")!
@@ -183,6 +192,35 @@ final class AdminStore: ObservableObject {
 
     private let localSinzarEnabledKey = "admin.localBuiltin.sinzar.enabled"
     private let localSinzarNameKey = "admin.localBuiltin.sinzar.name"
+    private let localBuiltinOverridesKey = "admin.localBuiltin.overrides"
+
+    private func loadLocalBuiltinOverrides() -> [String: LocalBuiltinOverride] {
+        guard let data = UserDefaults.standard.data(forKey: localBuiltinOverridesKey) else { return [:] }
+        return (try? JSONDecoder().decode([String: LocalBuiltinOverride].self, from: data)) ?? [:]
+    }
+
+    private func saveLocalBuiltinOverrides(_ overrides: [String: LocalBuiltinOverride]) {
+        if let data = try? JSONEncoder().encode(overrides) {
+            UserDefaults.standard.set(data, forKey: localBuiltinOverridesKey)
+        }
+    }
+
+    private func applyLocalOverride(_ ov: LocalBuiltinOverride, to item: inout BuiltinSource) {
+        item.overrideMode = ov.mode
+        item.overrideName = ov.name
+        item.overrideApi = ov.api
+        item.overrideExt = ov.ext
+        item.overrideType = ov.type
+        item.overrideSearchable = ov.searchable
+    }
+
+    private func touchStateForRefresh() {
+        if var st = state {
+            let formatter = ISO8601DateFormatter()
+            st.updatedAt = formatter.string(from: Date())
+            state = st
+        }
+    }
 
     /// 本地内置 Sinzar 的默认 JS 规则源码（Resources/sinzar.js），供后台查看与编辑覆盖
     static let localSinzarDefaultCode: String = {
@@ -214,6 +252,12 @@ final class AdminStore: ObservableObject {
         } else {
             list.append(localSinzarSource())
         }
+        let localOverrides = loadLocalBuiltinOverrides()
+        for i in list.indices {
+            if let ov = localOverrides[list[i].key] {
+                applyLocalOverride(ov, to: &list[i])
+            }
+        }
         return list
     }
 
@@ -234,16 +278,24 @@ final class AdminStore: ObservableObject {
         }
         let serverKeys = Set((state?.builtin ?? []).map { $0.key })
         var dict: [String: Any] = [:]
-        for item in items {
+        for item in items where serverKeys.contains(item.key) {
             dict[item.key] = ["name": item.name, "enabled": item.enabled]
         }
-        let ok = await perform("save_builtin", extra: ["builtin": dict])
-        if ok { return true }
-        // 若后台校验拒绝新 key（sinzar），回退为仅保存后台已知 key，本地仍保留 Sinzar 设置
-        if dict.keys.contains("sinzar") && !serverKeys.contains("sinzar") {
-            dict.removeValue(forKey: "sinzar")
+        // 本地内置源（如 sinzar）后台没有这个 key，不发给后台，避免「未知的内置源」
+        guard !dict.isEmpty else {
             errorText = nil
-            return await perform("save_builtin", extra: ["builtin": dict])
+            showToast("已保存")
+            touchStateForRefresh()
+            return true
+        }
+        if await perform("save_builtin", extra: ["builtin": dict]) { return true }
+        // 兜底：万一后台仍拒绝未知 key，去掉本地 key 后重试
+        let localKeys = Set(items.map { $0.key }).subtracting(serverKeys)
+        if !localKeys.isEmpty {
+            let filtered = dict.filter { !localKeys.contains($0.key) }
+            if filtered.isEmpty { errorText = nil; return true }
+            errorText = nil
+            return await perform("save_builtin", extra: ["builtin": filtered])
         }
         return false
     }
@@ -267,13 +319,41 @@ final class AdminStore: ObservableObject {
         ]
         if let id, !id.isEmpty {
             extra["id"] = id
-            return await perform("update_source", extra: extra)
+            let ok = await perform("update_source", extra: extra)
+            if ok { return true }
+            let err = (errorText ?? "").lowercased()
+            // 某些历史记录被后台当成内置源而拒绝更新，改用新增方式保存同一自定义源
+            if err.contains("未知的内置源") {
+                extra.removeValue(forKey: "id")
+                errorText = nil
+                return await perform("add_source", extra: extra)
+            }
+            return false
         }
         return await perform("add_source", extra: extra)
     }
 
     func saveBuiltinOverride(key: String, doAction: String, mode: String, name: String, api: String, ext: String, type: Int, searchable: Bool) async -> Bool {
-        return await perform("save_builtin_override", extra: [
+        let serverKeys = Set((state?.builtin ?? []).map { $0.key })
+        if !serverKeys.contains(key) {
+            var overrides = loadLocalBuiltinOverrides()
+            if doAction == "reset" || mode == "default" {
+                overrides.removeValue(forKey: key)
+            } else if doAction == "restore" {
+                // 本地没有历史版本栈，恢复操作保持当前本地覆盖不变
+                if overrides[key] == nil {
+                    overrides[key] = LocalBuiltinOverride(mode: mode, name: name, api: api, ext: ext, type: type, searchable: searchable)
+                }
+            } else {
+                overrides[key] = LocalBuiltinOverride(mode: mode, name: name, api: api, ext: ext, type: type, searchable: searchable)
+            }
+            saveLocalBuiltinOverrides(overrides)
+            errorText = nil
+            showToast("已保存到本机内置源")
+            touchStateForRefresh()
+            return true
+        }
+        let ok = await perform("save_builtin_override", extra: [
             "key": key,
             "do": doAction,
             "mode": mode,
@@ -283,6 +363,22 @@ final class AdminStore: ObservableObject {
             "type": type,
             "searchable": searchable
         ])
+        if ok { return true }
+        if let err = errorText, err.contains("未知的内置源") {
+            // 后台升级/删减内置源时，避免编辑保存直接报错：退化为本机覆盖
+            var overrides = loadLocalBuiltinOverrides()
+            if doAction == "reset" || mode == "default" {
+                overrides.removeValue(forKey: key)
+            } else {
+                overrides[key] = LocalBuiltinOverride(mode: mode, name: name, api: api, ext: ext, type: type, searchable: searchable)
+            }
+            saveLocalBuiltinOverrides(overrides)
+            errorText = nil
+            showToast("已保存到本机内置源")
+            touchStateForRefresh()
+            return true
+        }
+        return false
     }
 
     func deleteSource(id: String) async -> Bool {
