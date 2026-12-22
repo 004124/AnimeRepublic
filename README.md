@@ -2,7 +2,7 @@
 
 一款用 **SwiftUI** 写的 iOS 动漫 App：分类浏览、搜索、多线路画质、在线播放、收藏、播放历史（断点续播）。
 
-- 当前版本：**v1.8.29 (98)**
+- 当前版本：**v1.8.30 (99)**
 - 最低系统：iOS 16.0
 - Bundle ID：`com.dsh.anime`
 - 接口来源：由 [`Comic City.py`](#接口) 移植为 Swift 原生实现（漫国动漫 / AnimeGHG，TVBox 源）
@@ -66,7 +66,7 @@
 ### 内置源
 
 - 内置 8 个源：Greasy TV 动漫 / Baxlan / Zoklan / Basbas / 酷我音乐 / 旺旺影视 / Koznak / **Sinzar 维语影视**
-- Sinzar 源内置打包 `Resources/sinzar.js` drpy 规则（由 `sinzar.php` / `sinzar.js` 转换）：动态筛选、搜索（含演员关联影片展开）、详情 / 合集、播放签名 `getUrlV2`（4K → 1080P → 720P → 480P 自动回退）
+- Sinzar 源内置打包 `Resources/sinzar.js` drpy 规则（由 `sinzar.php` / `sinzar.js` 转换）：动态筛选、搜索（含演员关联影片展开）、详情 / 合集、播放签名 `getUrlV2`（4K → 1080P → 720P → 480P 自动回退；自动跳过非 VIP 画质返回的 5 分钟 /clip.mp4 试看片段，改播可完整播放的 /video.mp4）
 - 播放时默认自动选择最高画质线路（不高于所选档的最高档，默认最高档）
 
 ### 管理端（AdminApp）

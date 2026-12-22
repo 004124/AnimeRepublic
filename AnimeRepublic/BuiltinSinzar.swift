@@ -175,6 +175,7 @@ enum BuiltinSinzar {
         }
         let key = videoKey(movieID)
         let serial = "web_client_\(Int(Date().timeIntervalSince1970 * 1000))"
+        var previewURL = ""
         for q in qualities {
             let payload: [String: Any] = [
                 "movie_id": Int(movieID) ?? 0,
@@ -185,15 +186,21 @@ enum BuiltinSinzar {
             guard let bodyData = try? JSONSerialization.data(withJSONObject: payload),
                   let body = String(data: bodyData, encoding: .utf8) else { continue }
             guard let j = await request(method: "POST", path: "/api/MovieController/getUrlV2", body: body, json: true,
-                                       extraHeaders: ["project": "1", "serial-id": serial]),
+                                       extraHeaders: ["project": "1", "serial-id": serial, "terminal": "app"]),
                   int(j["code"]) == 1,
                   let d = j["data"] as? [String: Any],
                   let u = d["url"] as? String, !u.isEmpty else { continue }
+            // 非 VIP 画质会返回 5 分钟试看 /clip.mp4，跳过继续尝试可完整播放的画质
+            if u.contains("/clip.mp4") || u.contains("clip.mp4?") {
+                if previewURL.isEmpty { previewURL = u }
+                continue
+            }
             playCacheLock.lock()
             playCache[cacheKey] = (Date().timeIntervalSince1970, u)
             playCacheLock.unlock()
             return u
         }
+        if !previewURL.isEmpty { return previewURL }
         throw AnimeError.message("Sinzar 播放地址获取失败")
     }
 
