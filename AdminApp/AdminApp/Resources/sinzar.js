@@ -262,17 +262,9 @@ globalThis.sz_getPlayUrl = function (mid, idx, quality) {
     }
 };
 
-/* 是否为 5 分钟试看片段（非 VIP 画质返回 /clip.mp4） */
-globalThis.sz_isPreviewUrl = function (url) {
-    if (!url) return false;
-    var u = String(url).toLowerCase();
-    return u.indexOf('/clip.mp4') >= 0 || u.indexOf('clip.mp4?') >= 0;
-};
-
-/* 校验返回直链是否真的是请求的画质，且不是 5 分钟试看片段 */
+/* 校验返回直链是否真的是请求的画质：有的片子没 4K 时服务端会偷偷回 480p，要跳过继续试下一档 */
 globalThis.sz_qualityOk = function (url, q) {
     if (!url) return false;
-    if (sz_isPreviewUrl(url)) return false;
     var u = String(url).toLowerCase();
     if (q === '4K') {
         if (u.indexOf('/4k') >= 0 || u.indexOf('2160') >= 0) return true;
@@ -289,6 +281,7 @@ globalThis.sz_qualityOk = function (url, q) {
 globalThis.sz_play = function (cid) {
     var link = String(cid === undefined || cid === null ? '' : cid);
     if (link.indexOf('http') === 0) {
+        /* 已经是直链，直接播 */
         return { parse: 0, jx: 0, url: link, header: { 'User-Agent': SZ.ua, 'Referer': SZ.host + '/' } };
     }
     var parts = link.split('_');
@@ -297,17 +290,10 @@ globalThis.sz_play = function (cid) {
     }
     var mid = parts[0];
     var idx = parts[1];
-    var previewUrl = '';
     for (var i = 0; i < SZ.quality.length; i++) {
         var q = SZ.quality[i];
         var u = sz_getPlayUrl(mid, idx, q);
-        if (!u) continue;
-        /* 1080P/720P 等 VIP 画质未授权时服务端返回 5 分钟试看 clip.mp4，跳过继续找可完整播放的画质（如免费 480P video.mp4） */
-        if (sz_isPreviewUrl(u)) {
-            if (!previewUrl) previewUrl = u;
-            continue;
-        }
-        if (sz_qualityOk(u, q)) {
+        if (u && sz_qualityOk(u, q)) {
             return {
                 parse: 0,
                 jx: 0,
@@ -315,14 +301,6 @@ globalThis.sz_play = function (cid) {
                 header: { 'User-Agent': SZ.ua, 'Referer': SZ.host + '/' }
             };
         }
-    }
-    if (previewUrl) {
-        return {
-            parse: 0,
-            jx: 0,
-            url: previewUrl,
-            header: { 'User-Agent': SZ.ua, 'Referer': SZ.host + '/' }
-        };
     }
     return { parse: 0, jx: 0, url: '' };
 };
@@ -702,7 +680,9 @@ var rule = {
     timeout: 20000,
     play_parse: true,
     play_json: [{ re: '*', json: { jx: 0, parse: 0 } }],
-    lazy: 'js:input = sz_play(input);',
+    lazy: $js.toString(() => {
+        input = sz_play(input);
+    }),
     limit: 18,
     double: false,
     class_name: 'بارلىق&كىنو&تىياتىر&پروگرامما&ئانىماتسىيە&قىسقا تىياتىر&توپلام',
@@ -711,6 +691,59 @@ var rule = {
     pagecount: {},
     推荐: 'js:VODS = sz_category("1", 1, null);',
     一级: 'js:VODS = sz_category(MY_CATE, MY_PAGE, MY_FL);',
-    二级: 'js:VOD = sz_detail(orId);',
+    二级: $js.toString(() => {
+        VOD = sz_detail(orId);
+    }),
     搜索: 'js:VODS = sz_search(KEY, MY_PAGE);'
 };
+
+/* ===== 内置兼容补丁：跳过 5 分钟试看片段 clip.mp4，优先完整 video.mp4 ===== */
+(function () {
+    if (typeof globalThis === 'undefined') return;
+    globalThis.sz_isPreviewUrl = function (url) {
+        if (!url) return false;
+        var u = String(url).toLowerCase();
+        return u.indexOf('/clip.mp4') >= 0 || u.indexOf('clip.mp4?') >= 0;
+    };
+    globalThis.sz_qualityOk = function (url, q) {
+        if (!url) return false;
+        if (sz_isPreviewUrl(url)) return false;
+        var u = String(url).toLowerCase();
+        if (q === '4K') {
+            if (u.indexOf('/4k') >= 0 || u.indexOf('2160') >= 0) return true;
+            if (/\/(1080|720|480)p/.test(u)) return false;
+            return true;
+        }
+        var token = String(q).toLowerCase();
+        if (token !== '' && u.indexOf(token) >= 0) return true;
+        if (/\/(4k|2160p|1080p|720p|480p)/.test(u)) return false;
+        return true;
+    };
+    globalThis.sz_play = function (cid) {
+        var link = String(cid === undefined || cid === null ? '' : cid);
+        if (link.indexOf('http') === 0) {
+            return { parse: 0, jx: 0, url: link, header: { 'User-Agent': SZ.ua, 'Referer': SZ.host + '/' } };
+        }
+        var parts = link.split('_');
+        if (parts.length < 2) return { parse: 0, jx: 0, url: '' };
+        var mid = parts[0];
+        var idx = parts[1];
+        var previewUrl = '';
+        for (var i = 0; i < SZ.quality.length; i++) {
+            var q = SZ.quality[i];
+            var u = sz_getPlayUrl(mid, idx, q);
+            if (!u) continue;
+            if (sz_isPreviewUrl(u)) {
+                if (!previewUrl) previewUrl = u;
+                continue;
+            }
+            if (sz_qualityOk(u, q)) {
+                return { parse: 0, jx: 0, url: u, header: { 'User-Agent': SZ.ua, 'Referer': SZ.host + '/' } };
+            }
+        }
+        if (previewUrl) {
+            return { parse: 0, jx: 0, url: previewUrl, header: { 'User-Agent': SZ.ua, 'Referer': SZ.host + '/' } };
+        }
+        return { parse: 0, jx: 0, url: '' };
+    };
+})();
