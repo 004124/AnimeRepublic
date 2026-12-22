@@ -28,8 +28,8 @@ final class AdminAPI {
         config.httpCookieStorage = .shared
         config.httpShouldSetCookies = true
         config.httpCookieAcceptPolicy = .always
-        config.timeoutIntervalForRequest = 16
-        config.timeoutIntervalForResource = 30
+        config.timeoutIntervalForRequest = 8
+        config.timeoutIntervalForResource = 12
         session = URLSession(configuration: config)
     }
 
@@ -108,26 +108,30 @@ final class AdminStore: ObservableObject {
 
     func bootstrap() async {
         if bootstrapped { return }
+        // 先结束启动加载态，避免服务器超时或无法连接时一直卡在加载动画
+        bootstrapped = true
+        var reachable = false
         do {
             let resp = try await AdminAPI.shared.call(action: "state")
+            reachable = true
             if resp.ok, let st = resp.state {
                 state = st
                 isLoggedIn = true
-                bootstrapped = true
+                errorText = nil
                 return
             }
-        } catch {}
-        // 尝试使用已保存的账号密码自动登录
+        } catch {
+            errorText = "无法连接后台服务器，请检查网络或服务器状态"
+        }
+        // 只有服务器可访问但未登录时，才尝试使用已保存的账号密码自动登录
         let savedUser = UserDefaults.standard.string(forKey: savedUserKey) ?? ""
         let savedPass = UserDefaults.standard.string(forKey: savedPassKey) ?? ""
-        if !savedUser.isEmpty && !savedPass.isEmpty {
+        if reachable && !savedUser.isEmpty && !savedPass.isEmpty {
             if await login(username: savedUser, password: savedPass, remember: true) {
-                bootstrapped = true
                 return
             }
         }
         isLoggedIn = false
-        bootstrapped = true
     }
 
     func login(username: String, password: String, remember: Bool = true) async -> Bool {
