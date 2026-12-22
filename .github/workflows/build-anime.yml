@@ -24,3 +24,15 @@ jobs:
           name: AnimeRepublic-unsigned-ipa
           path: AnimeRepublic-unsigned.ipa
           if-no-files-found: error
+
+      - name: 构建 Greasy 管理端（未签名 IPA）
+        run: |
+          chmod +x AdminApp/build.sh
+          ./AdminApp/build.sh
+
+      - name: 上传管理端产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: GreasyAdmin-unsigned-ipa
+          path: AdminApp/GreasyAdmin-unsigned.ipa
+          if-no-files-found: error
