@@ -3,6 +3,8 @@ name: build-anime
 on:
   push:
     branches: [ main, master ]
+    paths:
+      - 'AnimeRepublic/**'
   workflow_dispatch:
 
 jobs:
