@@ -5,6 +5,7 @@ struct AdminNoticesPage: View {
     @State private var title = ""
     @State private var content = ""
     @State private var sending = false
+    @State private var isOfficial = false
     @State private var deleteTarget: AdminNotice?
 
     var body: some View {
@@ -51,6 +52,18 @@ struct AdminNoticesPage: View {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(Color.white.opacity(0.13), lineWidth: 1)
                     )
+                }
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("通知类型").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                    Picker("通知类型", selection: $isOfficial) {
+                        Text("普通通知").tag(false)
+                        Text("官方通知").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    Text(isOfficial ? "前端会显示「官方」徽标与「来自官方通知」" : "前端按普通通知显示，不显示官方标识")
+                        .font(.system(size: 11))
+                        .foregroundStyle(AdminTheme.muted)
                 }
 
                 Button {
@@ -115,6 +128,7 @@ struct AdminNoticesPage: View {
                     .foregroundStyle(AdminTheme.text)
                     .lineLimit(2)
                 AdminBadge(text: notice.active ? "生效中" : "已停用", style: notice.active ? .normal : .off)
+                AdminBadge(text: notice.isOfficialNotice ? "官方通知" : "普通通知", style: notice.isOfficialNotice ? .warn : .off)
                 Spacer(minLength: 0)
             }
             if let created = notice.createdAt, !created.isEmpty {
@@ -167,7 +181,7 @@ struct AdminNoticesPage: View {
         guard !t.isEmpty || !c.isEmpty else { return }
         sending = true
         Task {
-            let ok = await store.addNotice(title: t.isEmpty ? "通知" : t, content: c)
+            let ok = await store.addNotice(title: t.isEmpty ? "通知" : t, content: c, official: isOfficial)
             await MainActor.run {
                 sending = false
                 if ok {

@@ -546,6 +546,7 @@ struct AnimeSettingsView: View {
                 .frame(width: 38, height: 38)
         }
         .padding(.top, 4)
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private var quickLinks: some View {
@@ -665,6 +666,7 @@ struct AnimeSettingsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .animeCard(padding: 14, corner: 20)
         .padding(.top, 4)
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     @ViewBuilder
@@ -889,6 +891,7 @@ struct AnimeNoticesPageView: View {
         .onDisappear {
             AppChromeState.shared.showDock(chromeToken)
         }
+        .environment(\.layoutDirection, .leftToRight)
     }
 }
 
@@ -898,7 +901,9 @@ struct AnimeNoticeRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .top, spacing: 7) {
-                OfficialNoticeBadge()
+                if notice.official {
+                    OfficialNoticeBadge()
+                }
                 Text(notice.title.isEmpty ? "通知" : notice.title)
                     .font(AnimeFont.s(size: 15, weight: .bold))
                     .foregroundStyle(Color.primary)
@@ -934,6 +939,7 @@ struct AnimeNoticeRow: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
         }
+        .environment(\.layoutDirection, .leftToRight)
     }
 }
 
@@ -946,12 +952,14 @@ struct AnimeNoticeDetailView: View {
             AnimeBackground()
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 7) {
-                        OfficialNoticeBadge()
-                        Text("来自官方通知")
-                            .font(AnimeFont.s(size: 12, weight: .semibold))
-                            .foregroundStyle(Color(red: 1.0, green: 0.45, blue: 0.24))
-                        Spacer(minLength: 0)
+                    if notice.official {
+                        HStack(spacing: 7) {
+                            OfficialNoticeBadge()
+                            Text("来自官方通知")
+                                .font(AnimeFont.s(size: 12, weight: .semibold))
+                                .foregroundStyle(Color(red: 1.0, green: 0.45, blue: 0.24))
+                            Spacer(minLength: 0)
+                        }
                     }
                     Text(notice.title.isEmpty ? "通知" : notice.title)
                         .font(AnimeFont.s(size: 20, weight: .bold))
@@ -989,6 +997,7 @@ struct AnimeNoticeDetailView: View {
         .toolbar(.visible, for: .navigationBar)
         .onAppear { AppChromeState.shared.hideDock(chromeToken) }
         .onDisappear { AppChromeState.shared.showDock(chromeToken) }
+        .environment(\.layoutDirection, .leftToRight)
     }
 }
 

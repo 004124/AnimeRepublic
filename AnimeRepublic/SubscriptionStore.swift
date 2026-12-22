@@ -180,11 +180,54 @@ struct RemoteBuiltinOverride: Codable, Equatable {
     var searchable: Bool
 }
 
+private func remoteBoolValue(_ raw: [String: Any], keys: [String]) -> Bool {
+    for key in keys {
+        if let b = raw[key] as? Bool { return b }
+        if let n = raw[key] as? NSNumber { return n.boolValue }
+        if let s = raw[key] as? String {
+            let v = s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if v == "1" || v == "true" || v == "yes" || v == "official" || v == "官方" { return true }
+        }
+    }
+    return false
+}
+
 struct RemoteNotice: Codable, Equatable, Identifiable {
     var id: String
     var title: String
     var content: String
     var createdAt: String?
+    var official: Bool
+
+    init(id: String, title: String, content: String, createdAt: String?, official: Bool = false) {
+        self.id = id
+        self.title = title
+        self.content = content
+        self.createdAt = createdAt
+        self.official = official
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, content, createdAt, official
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        content = try c.decodeIfPresent(String.self, forKey: .content) ?? ""
+        createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
+        official = try c.decodeIfPresent(Bool.self, forKey: .official) ?? false
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(title, forKey: .title)
+        try c.encode(content, forKey: .content)
+        try c.encodeIfPresent(createdAt, forKey: .createdAt)
+        try c.encode(official, forKey: .official)
+    }
 }
 
 struct RemoteCustomSource: Codable, Equatable {
@@ -428,7 +471,8 @@ final class SubscriptionStore: ObservableObject {
                         let title = raw["title"] as? String ?? ""
                         let content = raw["content"] as? String ?? ""
                         if id.isEmpty && title.isEmpty && content.isEmpty { continue }
-                        notices.append(RemoteNotice(id: id, title: title, content: content, createdAt: raw["createdAt"] as? String))
+                        let official = remoteBoolValue(raw, keys: ["official", "isOfficial", "is_official", "type"])
+                        notices.append(RemoteNotice(id: id, title: title, content: content, createdAt: raw["createdAt"] as? String, official: official))
                     }
                 }
                 let blocked = (obj["blocked"] as? Bool) ?? ((obj["blocked"] as? NSNumber)?.boolValue ?? false)

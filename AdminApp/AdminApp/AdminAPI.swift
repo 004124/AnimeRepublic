@@ -466,8 +466,14 @@ final class AdminStore: ObservableObject {
         return false
     }
 
-    func addNotice(title: String, content: String) async -> Bool {
-        return await perform("add_notice", extra: ["title": title, "content": content])
+    func addNotice(title: String, content: String, official: Bool = false) async -> Bool {
+        return await perform("add_notice", extra: [
+            "title": title,
+            "content": content,
+            "official": official,
+            "isOfficial": official,
+            "is_official": official
+        ])
     }
 
     func deleteNotice(id: String) async -> Bool {

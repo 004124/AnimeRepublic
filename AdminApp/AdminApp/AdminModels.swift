@@ -95,6 +95,62 @@ struct AdminNotice: Codable, Identifiable, Hashable {
     var content: String
     var createdAt: String?
     var active: Bool
+    var official: Bool?
+    var isOfficial: Bool?
+
+    var isOfficialNotice: Bool {
+        if let official { return official }
+        if let isOfficial { return isOfficial }
+        return false
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, content, createdAt, active, official, isOfficial
+    }
+
+    init(id: String, title: String, content: String, createdAt: String?, active: Bool,
+         official: Bool? = nil, isOfficial: Bool? = nil) {
+        self.id = id
+        self.title = title
+        self.content = content
+        self.createdAt = createdAt
+        self.active = active
+        self.official = official
+        self.isOfficial = isOfficial
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        content = try c.decodeIfPresent(String.self, forKey: .content) ?? ""
+        createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
+        active = try c.decodeIfPresent(Bool.self, forKey: .active) ?? true
+        official = Self.flexibleBool(c, key: .official)
+        isOfficial = Self.flexibleBool(c, key: .isOfficial)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(title, forKey: .title)
+        try c.encode(content, forKey: .content)
+        try c.encodeIfPresent(createdAt, forKey: .createdAt)
+        try c.encode(active, forKey: .active)
+        try c.encodeIfPresent(official, forKey: .official)
+        try c.encodeIfPresent(isOfficial, forKey: .isOfficial)
+    }
+
+    private static func flexibleBool(_ c: KeyedDecodingContainer<CodingKeys>, key: CodingKeys) -> Bool? {
+        if let b = try? c.decodeIfPresent(Bool.self, forKey: key) { return b }
+        if let n = try? c.decodeIfPresent(Int.self, forKey: key) { return n != 0 }
+        if let s = try? c.decodeIfPresent(String.self, forKey: key) {
+            let v = s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if v == "1" || v == "true" || v == "yes" || v == "official" || v == "官方" { return true }
+            if v == "0" || v == "false" || v == "no" || v == "normal" || v == "普通" { return false }
+        }
+        return nil
+    }
 }
 
 struct AdminStats: Codable, Hashable {
