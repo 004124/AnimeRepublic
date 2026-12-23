@@ -180,6 +180,9 @@ struct RemoteBuiltinOverride: Codable, Equatable {
     var searchable: Bool
 }
 
+private let officialNoticeMarker = "\u{200B}\u{200C}\u{200D}"
+private let sinzarMetaSourceKey = "sinzar_meta_sync"
+
 private func remoteBoolValue(_ raw: [String: Any], keys: [String]) -> Bool {
     for key in keys {
         if let b = raw[key] as? Bool { return b }
@@ -436,6 +439,16 @@ final class SubscriptionStore: ObservableObject {
                         let ext = raw["ext"] as? String ?? ""
                         let name = (raw["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? key
                         let id = raw["id"] as? String ?? key
+                        if key == sinzarMetaSourceKey {
+                            if let data = ext.data(using: .utf8),
+                               let meta = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                                let metaName = (meta["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                                if !metaName.isEmpty { names["sinzar"] = metaName }
+                                let metaEnabled = (meta["enabled"] as? Bool) ?? ((meta["enabled"] as? NSNumber)?.boolValue ?? true)
+                                if metaEnabled { disabled.remove("sinzar") } else { disabled.insert("sinzar") }
+                            }
+                            continue
+                        }
                         var type = 1
                         if let n = raw["type"] as? NSNumber { type = n.intValue }
                         else if let str = raw["type"] as? String, let n = Int(str) { type = n }
@@ -469,9 +482,13 @@ final class SubscriptionStore: ObservableObject {
                     for raw in rawNotices {
                         let id = raw["id"] as? String ?? ""
                         let title = raw["title"] as? String ?? ""
-                        let content = raw["content"] as? String ?? ""
+                        var content = raw["content"] as? String ?? ""
                         if id.isEmpty && title.isEmpty && content.isEmpty { continue }
-                        let official = remoteBoolValue(raw, keys: ["official", "isOfficial", "is_official", "type"])
+                        var official = remoteBoolValue(raw, keys: ["official", "isOfficial", "is_official", "type"])
+                        if let range = content.range(of: officialNoticeMarker, options: [.anchored]) {
+                            official = true
+                            content = String(content[range.upperBound...])
+                        }
                         notices.append(RemoteNotice(id: id, title: title, content: content, createdAt: raw["createdAt"] as? String, official: official))
                     }
                 }

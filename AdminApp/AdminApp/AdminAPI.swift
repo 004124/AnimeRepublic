@@ -328,12 +328,30 @@ final class AdminStore: ObservableObject {
         return list
     }
 
+    /// 后台暂不识别 sinzar 这个内置 key，这里用一条隐藏的自定义源配置把
+    /// sinzar 的显示名称与启用状态同步到 config.php，前端 App 读取后隐藏该条目并应用设置。
+    private func syncSinzarMetaToServer(name: String, enabled: Bool) async -> Bool {
+        let payload: [String: Any] = ["name": name, "enabled": enabled]
+        let ext = (try? JSONSerialization.data(withJSONObject: payload))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        let key = AdminNoticeMarker.sinzarMetaKey
+        let existing = (state?.customSources ?? []).first(where: { $0.key == key })
+        return await saveSource(id: existing?.id, name: "Sinzar 配置", key: key, api: "https://drpy.local/meta",
+                                ext: ext, type: 1, searchable: false, enabled: true, duration: "", renew: "")
+    }
+
     func saveBuiltin(_ items: [BuiltinSource]) async -> Bool {
         let defaults = UserDefaults.standard
+        var hasSinzar = false
+        var sinzarName = "Sinzar 影视"
+        var sinzarEnabled = true
         if let sinzar = items.first(where: { $0.key == "sinzar" }) {
+            hasSinzar = true
+            sinzarEnabled = sinzar.enabled
             defaults.set(sinzar.enabled, forKey: localSinzarEnabledKey)
             let n = sinzar.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            defaults.set(n.isEmpty ? "Sinzar 影视" : n, forKey: localSinzarNameKey)
+            sinzarName = n.isEmpty ? "Sinzar 影视" : n
+            defaults.set(sinzarName, forKey: localSinzarNameKey)
         }
         let serverKeys = Set((state?.builtin ?? []).map { $0.key })
         var dict: [String: Any] = [:]
@@ -341,22 +359,34 @@ final class AdminStore: ObservableObject {
             dict[item.key] = ["name": item.name, "enabled": item.enabled]
         }
         // 本地内置源（如 sinzar）后台没有这个 key，不发给后台，避免「未知的内置源」
-        guard !dict.isEmpty else {
+        if dict.isEmpty {
+            if hasSinzar && !(await syncSinzarMetaToServer(name: sinzarName, enabled: sinzarEnabled)) {
+                return false
+            }
             errorText = nil
             showToast("已保存")
             touchStateForRefresh()
             return true
         }
-        if await perform("save_builtin", extra: ["builtin": dict]) { return true }
-        // 兜底：万一后台仍拒绝未知 key，去掉本地 key 后重试
-        let localKeys = Set(items.map { $0.key }).subtracting(serverKeys)
-        if !localKeys.isEmpty {
-            let filtered = dict.filter { !localKeys.contains($0.key) }
-            if filtered.isEmpty { errorText = nil; return true }
-            errorText = nil
-            return await perform("save_builtin", extra: ["builtin": filtered])
+        var builtinOK = await perform("save_builtin", extra: ["builtin": dict])
+        if !builtinOK {
+            // 兜底：万一后台仍拒绝未知 key，去掉本地 key 后重试
+            let localKeys = Set(items.map { $0.key }).subtracting(serverKeys)
+            if !localKeys.isEmpty {
+                let filtered = dict.filter { !localKeys.contains($0.key) }
+                if filtered.isEmpty {
+                    builtinOK = true
+                } else {
+                    errorText = nil
+                    builtinOK = await perform("save_builtin", extra: ["builtin": filtered])
+                }
+            }
         }
-        return false
+        if !builtinOK { return false }
+        if hasSinzar && !(await syncSinzarMetaToServer(name: sinzarName, enabled: sinzarEnabled)) {
+            return false
+        }
+        return true
     }
 
     func saveSource(id: String?, name: String, key: String, api: String, ext: String, type: Int,
@@ -407,6 +437,14 @@ final class AdminStore: ObservableObject {
                 overrides[key] = LocalBuiltinOverride(mode: mode, name: name, api: api, ext: ext, type: type, searchable: searchable)
             }
             saveLocalBuiltinOverrides(overrides)
+            if key == "sinzar" {
+                let defaults = UserDefaults.standard
+                let savedName = (defaults.string(forKey: localSinzarNameKey) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                let effectiveName = trimmedName.isEmpty ? (savedName.isEmpty ? "Sinzar 影视" : savedName) : trimmedName
+                let enabled = defaults.object(forKey: localSinzarEnabledKey) == nil ? true : defaults.bool(forKey: localSinzarEnabledKey)
+                if !(await syncSinzarMetaToServer(name: effectiveName, enabled: enabled)) { return false }
+            }
             errorText = nil
             showToast("已保存到本机内置源")
             touchStateForRefresh()
@@ -432,6 +470,14 @@ final class AdminStore: ObservableObject {
                 overrides[key] = LocalBuiltinOverride(mode: mode, name: name, api: api, ext: ext, type: type, searchable: searchable)
             }
             saveLocalBuiltinOverrides(overrides)
+            if key == "sinzar" {
+                let defaults = UserDefaults.standard
+                let savedName = (defaults.string(forKey: localSinzarNameKey) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                let effectiveName = trimmedName.isEmpty ? (savedName.isEmpty ? "Sinzar 影视" : savedName) : trimmedName
+                let enabled = defaults.object(forKey: localSinzarEnabledKey) == nil ? true : defaults.bool(forKey: localSinzarEnabledKey)
+                if !(await syncSinzarMetaToServer(name: effectiveName, enabled: enabled)) { return false }
+            }
             errorText = nil
             showToast("已保存到本机内置源")
             touchStateForRefresh()
@@ -526,9 +572,10 @@ final class AdminStore: ObservableObject {
     }
 
     func addNotice(title: String, content: String, official: Bool = false) async -> Bool {
+        let storedContent = official ? (AdminNoticeMarker.official + content) : content
         return await perform("add_notice", extra: [
             "title": title,
-            "content": content,
+            "content": storedContent,
             "official": official,
             "isOfficial": official,
             "is_official": official

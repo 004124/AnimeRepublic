@@ -89,6 +89,11 @@ struct AdminSourceOption: Codable, Identifiable, Hashable {
     var id: String { key }
 }
 
+enum AdminNoticeMarker {
+    static let official = "\u{200B}\u{200C}\u{200D}"
+    static let sinzarMetaKey = "sinzar_meta_sync"
+}
+
 struct AdminNotice: Codable, Identifiable, Hashable {
     let id: String
     var title: String
@@ -123,11 +128,16 @@ struct AdminNotice: Codable, Identifiable, Hashable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
         title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
-        content = try c.decodeIfPresent(String.self, forKey: .content) ?? ""
+        var decodedContent = try c.decodeIfPresent(String.self, forKey: .content) ?? ""
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
         active = try c.decodeIfPresent(Bool.self, forKey: .active) ?? true
         official = Self.flexibleBool(c, key: .official)
         isOfficial = Self.flexibleBool(c, key: .isOfficial)
+        if let range = decodedContent.range(of: AdminNoticeMarker.official, options: [.anchored]) {
+            decodedContent = String(decodedContent[range.upperBound...])
+            if official == nil { official = true }
+        }
+        content = decodedContent
     }
 
     func encode(to encoder: Encoder) throws {

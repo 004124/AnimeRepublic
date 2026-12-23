@@ -108,7 +108,7 @@ struct AdminCustomPage: View {
     @State private var deleteTarget: CustomSource?
 
     var body: some View {
-        let list = store.state?.customSources ?? []
+        let list = (store.state?.customSources ?? []).filter { $0.key != AdminNoticeMarker.sinzarMetaKey }
         let enabledCount = list.filter { $0.enabled && !($0.expired ?? false) }.count
         VStack(alignment: .leading, spacing: 14) {
             AdminPageHeader(title: "自定义源管理", subtitle: "新增 / 编辑 / 删除 / 有效期", icon: "link")
