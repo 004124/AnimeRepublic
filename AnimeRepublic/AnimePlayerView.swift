@@ -704,7 +704,33 @@ struct AnimePlayerView: View {
                 .transition(.opacity)
                 .zIndex(30)
             }
+            if showEpisodes {
+                GeometryReader { geo in
+                    ZStack(alignment: .trailing) {
+                        Color.black.opacity(0.30)
+                            .ignoresSafeArea()
+                            .onTapGesture { withAnimation(.easeInOut(duration: 0.2)) { showEpisodes = false } }
+                        episodeSheet
+                            .frame(width: min(max(geo.size.width * 0.5, 280), 460))
+                            .frame(maxHeight: .infinity)
+                            .background(.ultraThinMaterial)
+                            .background(Color.black.opacity(0.32))
+                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8)
+                            )
+                            .shadow(color: .black.opacity(0.55), radius: 26, x: -8, y: 8)
+                            .padding(.vertical, 12)
+                            .padding(.trailing, 10)
+                    }
+                    .ignoresSafeArea()
+                }
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+                .zIndex(35)
+            }
         }
+        .animation(.easeInOut(duration: 0.22), value: showEpisodes)
         .sheet(isPresented: $showShareSheet) {
             ActivityView(items: shareItems)
         }
@@ -892,9 +918,6 @@ struct AnimePlayerView: View {
             // 退出播放器恢复竖屏
             landscape = false
             AnimeOrientation.force(.portrait)
-        }
-        .sheet(isPresented: $showEpisodes) {
-            episodeSheet
         }
         .sheet(isPresented: $showLiveChannels) {
             liveChannelSheet
@@ -1290,53 +1313,51 @@ struct AnimePlayerView: View {
     // MARK: 选集面板
 
     private var episodeSheet: some View {
-        ZStack {
-            AnimeBackground()
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L("选集"))
-                            .font(AnimeFont.s(size: 18, weight: .bold))
-                            .foregroundStyle(Color.primary)
-                        Text(request.source.name + " · " + "\(request.source.episodes.count)" + " 集")
-                            .font(AnimeFont.s(size: 12))
-                            .foregroundStyle(Color.primary.opacity(0.5))
-                    }
-                    Spacer()
-                    Button(L("关闭")) { showEpisodes = false }
-                        .font(AnimeFont.s(size: 14, weight: .semibold))
-                        .foregroundStyle(AnimeColor.blue)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("选集"))
+                        .font(AnimeFont.s(size: 18, weight: .bold))
+                        .foregroundStyle(.white)
+                    Text(request.source.name + " · " + "\(request.source.episodes.count)" + " 集")
+                        .font(AnimeFont.s(size: 12))
+                        .foregroundStyle(.white.opacity(0.58))
+                }
+                Spacer()
+                Button(L("关闭")) { withAnimation(.easeInOut(duration: 0.2)) { showEpisodes = false } }
+                    .font(AnimeFont.s(size: 14, weight: .semibold))
+                    .foregroundStyle(AnimeColor.blue)
+                    .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 16)
+
+            ScrollView(showsIndicators: false) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 8)], spacing: 8) {
+                    ForEach(Array(request.source.episodes.enumerated()), id: \.offset) { index, ep in
+                        let active = index == vm.currentIndex
+                        Button {
+                            vm.playEpisode(at: index)
+                            withAnimation(.easeInOut(duration: 0.2)) { showEpisodes = false }
+                        } label: {
+                            Text(ep)
+                                .font(AnimeFont.s(size: 12, weight: active ? .bold : .medium))
+                                .foregroundStyle(active ? .white : Color.white.opacity(0.86))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 40)
+                                .background(active ? AnimeColor.blue : Color.white.opacity(0.09),
+                                            in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        }
                         .buttonStyle(.plain)
+                    }
                 }
                 .padding(.horizontal, 18)
-                .padding(.top, 16)
-
-                ScrollView(showsIndicators: false) {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 8)], spacing: 8) {
-                        ForEach(Array(request.source.episodes.enumerated()), id: \.offset) { index, ep in
-                            let active = index == vm.currentIndex
-                            Button {
-                                vm.playEpisode(at: index)
-                                showEpisodes = false
-                            } label: {
-                                Text(ep)
-                                    .font(AnimeFont.s(size: 12, weight: active ? .bold : .medium))
-                                    .foregroundStyle(active ? .white : Color.primary.opacity(0.82))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 40)
-                                    .background(active ? AnimeColor.blue : Color.primary.opacity(0.06),
-                                                in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, 24)
-                }
+                .padding(.bottom, 24)
             }
         }
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     // MARK: 比例 / 画面

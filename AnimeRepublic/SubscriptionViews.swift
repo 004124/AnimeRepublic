@@ -488,10 +488,12 @@ struct LiveSubscriptionView: View {
                     } label: {
                         Label(L("刷新"), systemImage: "arrow.clockwise")
                     }
-                    Button(role: .destructive) {
-                        confirmDelete = sub
-                    } label: {
-                        Label(L("删除订阅"), systemImage: "trash")
+                    if sub.id != SubscriptionStore.builtinLiveID {
+                        Button(role: .destructive) {
+                            confirmDelete = sub
+                        } label: {
+                            Label(L("删除订阅"), systemImage: "trash")
+                        }
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -501,6 +503,9 @@ struct LiveSubscriptionView: View {
                 }
             }
             HStack(spacing: 6) {
+                if sub.id == SubscriptionStore.builtinLiveID {
+                    AnimeTag(text: "内置直播源", color: AnimeColor.orange)
+                }
                 AnimeTag(text: "\(sub.channelCount) 频道", color: AnimeColor.green)
                 AnimeTag(text: "直播页可用", color: AnimeColor.blue)
                 if refreshingID == sub.id {

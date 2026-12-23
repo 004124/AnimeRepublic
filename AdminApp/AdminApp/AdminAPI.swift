@@ -321,7 +321,7 @@ final class AdminStore: ObservableObject {
     }
 
     var mergedAllSources: [AdminSourceOption] {
-        var list = state?.allSources ?? []
+        var list = (state?.allSources ?? []).filter { $0.key != AdminNoticeMarker.sinzarMetaKey && $0.key != AdminNoticeMarker.giftCardKey }
         if !list.contains(where: { $0.key == "sinzar" }) {
             list.append(AdminSourceOption(key: "sinzar", label: "Sinzar 影视"))
         }
@@ -329,14 +329,46 @@ final class AdminStore: ObservableObject {
     }
 
     /// 后台暂不识别 sinzar 这个内置 key，这里用一条隐藏的自定义源配置把
-    /// sinzar 的显示名称与启用状态同步到 config.php，前端 App 读取后隐藏该条目并应用设置。
+    /// sinzar 的显示名称、启用状态和 JS 覆盖同步到 config.php，前端 App 读取后隐藏该条目并应用设置。
     private func syncSinzarMetaToServer(name: String, enabled: Bool) async -> Bool {
-        let payload: [String: Any] = ["name": name, "enabled": enabled]
+        var payload: [String: Any] = ["name": name, "enabled": enabled]
+        if let ov = loadLocalBuiltinOverrides()["sinzar"] {
+            payload["override"] = [
+                "mode": ov.mode, "name": ov.name, "api": ov.api, "ext": ov.ext,
+                "type": ov.type, "searchable": ov.searchable
+            ]
+        }
         let ext = (try? JSONSerialization.data(withJSONObject: payload))
             .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         let key = AdminNoticeMarker.sinzarMetaKey
         let existing = (state?.customSources ?? []).first(where: { $0.key == key })
         return await saveSource(id: existing?.id, name: "Sinzar 配置", key: key, api: "https://drpy.local/meta",
+                                ext: ext, type: 1, searchable: false, enabled: true, duration: "", renew: "")
+    }
+
+    func loadGiftCards() -> [AdminGiftCard] {
+        guard let src = (state?.customSources ?? []).first(where: { $0.key == AdminNoticeMarker.giftCardKey }),
+              let data = src.ext.data(using: .utf8) else { return [] }
+        if let list = try? JSONDecoder().decode([AdminGiftCard].self, from: data) { return list }
+        if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let arr = obj["cards"] as? [[String: Any]],
+           let arrData = try? JSONSerialization.data(withJSONObject: arr),
+           let list = try? JSONDecoder().decode([AdminGiftCard].self, from: arrData) { return list }
+        return []
+    }
+
+    func saveGiftCards(_ cards: [AdminGiftCard]) async -> Bool {
+        let payload = cards.map { card -> [String: Any] in
+            var d: [String: Any] = ["code": card.code, "days": card.days]
+            if let e = card.expiresAt, !e.isEmpty { d["expiresAt"] = e }
+            if let n = card.note, !n.isEmpty { d["note"] = n }
+            return d
+        }
+        let ext = (try? JSONSerialization.data(withJSONObject: payload))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        let key = AdminNoticeMarker.giftCardKey
+        let existing = (state?.customSources ?? []).first(where: { $0.key == key })
+        return await saveSource(id: existing?.id, name: "礼品卡配置", key: key, api: "https://drpy.local/meta",
                                 ext: ext, type: 1, searchable: false, enabled: true, duration: "", renew: "")
     }
 
@@ -514,7 +546,13 @@ final class AdminStore: ObservableObject {
     }
 
     func deleteUser(id: String) async -> Bool {
-        return await perform("delete_user", extra: ["id": id])
+        // 不直接删掉记录（删掉后服务端会按新用户默认下发一个源）；
+        // 改为写入删除标记并关闭全部源，前端识别后什么都不展示。
+        let keys = mergedAllSources.map { $0.key }
+        var disabled = keys
+        disabled.append(AdminUserMeta.configuredMarker)
+        return await saveUser(id: id, name: AdminUserMeta.deletedName, nickname: "", bio: "",
+                              permissions: .none, disabledSources: disabled, blocked: false)
     }
 
     func uploadAvatar(_ data: Data, mime: String) async -> Bool {

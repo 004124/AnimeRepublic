@@ -10,7 +10,7 @@ struct AdminUsersPage: View {
     @State private var blockTarget: AdminUser?
 
     private var users: [AdminUser] {
-        var list = store.state?.users ?? []
+        var list = (store.state?.users ?? []).filter { !$0.isDeleted }
         let q = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if !q.isEmpty {
             list = list.filter { u in
@@ -186,9 +186,16 @@ struct AdminUsersPage: View {
             .minimumScaleFactor(0.75)
 
             HStack(spacing: 6) {
+                if user.isVIPActive {
+                    AdminBadge(text: "VIP至 \(user.vipExpireLabel ?? "")", style: .warn)
+                } else if user.vipExpireRaw != nil {
+                    AdminBadge(text: "VIP已过期", style: .off)
+                } else {
+                    AdminBadge(text: "普通用户", style: .off)
+                }
                 permissionBadges(user)
-                if !user.disabledSources.isEmpty {
-                    AdminBadge(text: "单独关闭 \(user.disabledSources.count) 个源", style: .warn)
+                if !user.sourceDisabledKeys.isEmpty {
+                    AdminBadge(text: "单独关闭 \(user.sourceDisabledKeys.count) 个源", style: .warn)
                 }
                 Spacer(minLength: 0)
             }
@@ -246,6 +253,9 @@ struct AdminUserEditView: View {
     @State private var blocked: Bool
     @State private var permissions: AdminPermissions
     @State private var disabled: Set<String>
+    @State private var sourcesInitialized = false
+    @State private var vipEnabled: Bool
+    @State private var vipExpireDate: Date
     @State private var saving = false
     @State private var confirmDelete = false
 
@@ -256,7 +266,9 @@ struct AdminUserEditView: View {
         _bio = State(initialValue: user.bio ?? "")
         _blocked = State(initialValue: user.blocked)
         _permissions = State(initialValue: user.permissions)
-        _disabled = State(initialValue: Set(user.disabledSources))
+        _disabled = State(initialValue: Set(user.sourceDisabledKeys))
+        _vipEnabled = State(initialValue: user.vipExpireRaw != nil)
+        _vipExpireDate = State(initialValue: user.vipExpireDate ?? Date().addingTimeInterval(30 * 24 * 3600))
     }
 
     var body: some View {
@@ -314,7 +326,26 @@ struct AdminUserEditView: View {
                         .adminCard(padding: 14, corner: 16)
 
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("单独为该用户关闭的源（勾选后此设备不可用）")
+                            Toggle(isOn: $vipEnabled) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("VIP 会员").font(.system(size: 14, weight: .bold)).foregroundStyle(AdminTheme.text)
+                                    Text("开启后前端显示高亮皇冠和会员到期时间")
+                                        .font(.system(size: 11)).foregroundStyle(AdminTheme.muted)
+                                }
+                            }
+                            .tint(AdminTheme.accent)
+                            if vipEnabled {
+                                DatePicker("会员到期时间", selection: $vipExpireDate, displayedComponents: [.date, .hourAndMinute])
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(AdminTheme.text)
+                                Text("到期后前端自动变回灰色皇冠并显示普通用户")
+                                    .font(.system(size: 11)).foregroundStyle(AdminTheme.muted)
+                            }
+                        }
+                        .adminCard(padding: 14, corner: 16)
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("单独开启/关闭该用户的源（勾选=开启；默认只开启 Greasy TV）")
                                 .font(.system(size: 12))
                                 .foregroundStyle(AdminTheme.muted)
                             let options = store.mergedAllSources
@@ -322,14 +353,17 @@ struct AdminUserEditView: View {
                                 Text("暂无可用源").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
                             } else {
                                 ForEach(options) { opt in
+                                    let isOn = !disabled.contains(opt.key)
                                     Button {
-                                        if disabled.contains(opt.key) { disabled.remove(opt.key) }
-                                        else { disabled.insert(opt.key) }
+                                        if isOn { disabled.insert(opt.key) } else { disabled.remove(opt.key) }
                                     } label: {
                                         HStack(spacing: 10) {
-                                            Image(systemName: disabled.contains(opt.key) ? "checkmark.square.fill" : "square")
-                                                .foregroundStyle(disabled.contains(opt.key) ? AdminTheme.accent2 : AdminTheme.muted)
+                                            Image(systemName: isOn ? "checkmark.square.fill" : "square")
+                                                .foregroundStyle(isOn ? AdminTheme.accent2 : AdminTheme.muted)
                                             Text(opt.label).font(.system(size: 13)).foregroundStyle(AdminTheme.text)
+                                            if opt.key == "comiccity" {
+                                                AdminBadge(text: "默认源", style: .off)
+                                            }
                                             Spacer(minLength: 0)
                                         }
                                         .padding(.vertical, 4)
@@ -374,6 +408,15 @@ struct AdminUserEditView: View {
             }
             .navigationTitle("编辑用户")
             .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                if !sourcesInitialized {
+                    sourcesInitialized = true
+                    if !user.sourcesConfigured {
+                        let all = Set(store.mergedAllSources.map { $0.key })
+                        disabled = all.subtracting(["comiccity"])
+                    }
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { dismiss() }
@@ -382,7 +425,7 @@ struct AdminUserEditView: View {
             }
             .alert(isPresented: $confirmDelete) {
                 Alert(title: Text("删除设备用户？"),
-                      message: Text("将删除该设备用户记录，无法恢复。"),
+                      message: Text("删除后该设备前端将不展示任何源。"),
                       primaryButton: .destructive(Text("删除")) {
                           Task {
                               if await store.deleteUser(id: user.id) { dismiss() }
@@ -412,12 +455,20 @@ struct AdminUserEditView: View {
 
     private func save() {
         saving = true
-        let payloadDisabled = Array(disabled).sorted()
+        let allKeys = store.mergedAllSources.map { $0.key }
+        var payloadDisabled = allKeys.filter { disabled.contains($0) }
+        payloadDisabled.append(AdminUserMeta.configuredMarker)
+        if vipEnabled {
+            let iso = ISO8601DateFormatter()
+            iso.formatOptions = [.withInternetDateTime]
+            payloadDisabled.append(AdminUserMeta.vipUntilPrefix + iso.string(from: vipExpireDate))
+        }
+        let payload = payloadDisabled
         Task {
             let ok = await store.saveUser(id: user.id, name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                                           nickname: nickname.trimmingCharacters(in: .whitespacesAndNewlines),
                                           bio: bio.trimmingCharacters(in: .whitespacesAndNewlines),
-                                          permissions: permissions, disabledSources: payloadDisabled, blocked: blocked)
+                                          permissions: permissions, disabledSources: payload, blocked: blocked)
             await MainActor.run {
                 saving = false
                 if ok { dismiss() }

@@ -182,6 +182,18 @@ struct RemoteBuiltinOverride: Codable, Equatable {
 
 private let officialNoticeMarker = "\u{200B}\u{200C}\u{200D}"
 private let sinzarMetaSourceKey = "sinzar_meta_sync"
+private let giftCardSourceKey = "gift_cards_sync"
+private let sourcesConfiguredMarker = "__sources_configured__"
+private let deletedUserNameMarker = "__deleted_user__"
+private let vipUntilPrefix = "__vip_until__="
+
+struct RemoteGiftCard: Codable, Equatable, Hashable, Identifiable {
+    var code: String
+    var days: Int
+    var expiresAt: String?
+    var note: String?
+    var id: String { code }
+}
 
 private func remoteBoolValue(_ raw: [String: Any], keys: [String]) -> Bool {
     for key in keys {
@@ -248,6 +260,7 @@ struct RemoteCustomSource: Codable, Equatable {
 
 final class SubscriptionStore: ObservableObject {
     static let shared = SubscriptionStore()
+    static let builtinLiveID = "builtin-iptv"
 
     @Published var subscriptions: [TVBoxSubscription] = []
     @Published var liveSubscriptions: [LiveSubscription] = []
@@ -266,6 +279,8 @@ final class SubscriptionStore: ObservableObject {
     private static let remoteNoticesCacheKey = "anime.remoteNotices"
     private static let lastReadNoticeKey = "anime.lastReadNoticeId"
     private static let dismissedNoticesKey = "anime.dismissedNoticeIds"
+    private static let giftCardExpireKey = "anime.giftCardVipExpire"
+    private static let giftCardUsedKey = "anime.giftCardUsedCodes"
     private static let deviceIdKey = "anime.deviceId"
     private static let remoteConfigURL = "https://ab.tizkornews.top/remote-config/config.php"
 
@@ -284,7 +299,63 @@ final class SubscriptionStore: ObservableObject {
     @Published private(set) var lastReadNoticeId: String = UserDefaults.standard.string(forKey: lastReadNoticeKey) ?? ""
     @Published private(set) var dismissedNoticeIds: Set<String> = Set(UserDefaults.standard.stringArray(forKey: dismissedNoticesKey) ?? [])
     @Published private(set) var isDeviceBlocked = false
+    @Published private(set) var remoteUserSourcesConfigured = false
+    @Published private(set) var remoteUserDisabledSourceKeys: Set<String> = []
+    @Published private(set) var isRemoteUserDeleted = false
+    @Published private(set) var remoteVIPExpireAt: String?
+    @Published private(set) var remoteGiftCards: [RemoteGiftCard] = []
+    @Published private(set) var giftCardExpireAt: String?
     private var lastRemoteFetch = Date.distantPast
+
+    private static func parseISO8601(_ raw: String?) -> Date? {
+        guard let raw, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = iso.date(from: raw) { return d }
+        iso.formatOptions = [.withInternetDateTime]
+        if let d = iso.date(from: raw) { return d }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        if let d = f.date(from: raw) { return d }
+        f.dateFormat = "yyyy-MM-dd"
+        return f.date(from: raw)
+    }
+
+    private static func formatVIPDate(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        return f.string(from: date)
+    }
+
+    var remoteVIPDate: Date? { Self.parseISO8601(remoteVIPExpireAt) }
+    var isVIPActive: Bool {
+        guard let d = remoteVIPDate else { return false }
+        return d > Date()
+    }
+    var vipExpireDisplay: String? {
+        guard let d = remoteVIPDate else { return nil }
+        return Self.formatVIPDate(d)
+    }
+    var effectiveVIPDate: Date? {
+        let remote = remoteVIPDate
+        let local = Self.parseISO8601(giftCardExpireAt)
+        switch (remote, local) {
+        case let (r?, l?): return max(r, l)
+        case let (r?, nil): return r
+        case let (nil, l?): return l
+        default: return nil
+        }
+    }
+    var isEffectiveVIPActive: Bool {
+        guard let d = effectiveVIPDate else { return false }
+        return d > Date()
+    }
+    var effectiveVIPExpireDisplay: String? {
+        guard let d = effectiveVIPDate else { return nil }
+        return Self.formatVIPDate(d)
+    }
 
     init() {
         if let cached = UserDefaults.standard.stringArray(forKey: Self.remoteCacheKey) {
@@ -307,6 +378,7 @@ final class SubscriptionStore: ObservableObject {
             remoteNotices = list
         }
         isDeviceBlocked = UserDefaults.standard.bool(forKey: Self.remoteBlockedCacheKey)
+        giftCardExpireAt = UserDefaults.standard.string(forKey: Self.giftCardExpireKey)
         let savedActive = UserDefaults.standard.string(forKey: Self.activeKey)
         activeSiteKey = savedActive ?? "\(TVBoxSubscription.builtinID)|\(TVBoxSubscription.builtinSiteKey)"
         load()
@@ -315,13 +387,20 @@ final class SubscriptionStore: ObservableObject {
 
     private func makeBuiltinSubscription() -> TVBoxSubscription {
         var builtin = TVBoxSubscription.builtin
-        if isDeviceBlocked {
+        if isDeviceBlocked || isRemoteUserDeleted {
             builtin.sites = []
             return builtin
         }
+        let defaultSiteKey = TVBoxSubscription.builtinSiteKey
         let builtinKeys = Set(builtin.sites.map { $0.key })
         var sites: [TVBoxSite] = []
         for site in builtin.sites where !remoteDisabledBuiltinKeys.contains(site.key) {
+            if !remoteUserSourcesConfigured {
+                // 默认用户只展示一个默认源，其他源需后台在用户管理里开启
+                if site.key != defaultSiteKey { continue }
+            } else if remoteUserDisabledSourceKeys.contains(site.key) {
+                continue
+            }
             let customName = remoteBuiltinNames[site.key]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             var effectiveName = customName.isEmpty ? site.name : customName
             var effectiveType = site.type
@@ -332,8 +411,8 @@ final class SubscriptionStore: ObservableObject {
                 let ovName = ov.name.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !ovName.isEmpty { effectiveName = ovName }
                 let ovApi = ov.api.trimmingCharacters(in: .whitespacesAndNewlines)
-                let ovExt = ov.ext.trimmingCharacters(in: .whitespacesAndNewlines)
-                if ov.mode == "drpy", !ov.ext.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if ov.mode == "drpy" {
+                    // 允许 drpy 覆盖为空内容：清空源码后不再回退到默认内置实现
                     effectiveType = 2
                     effectiveApi = ovApi.isEmpty ? "https://drpy.local/rule.js" : ovApi
                     effectiveExt = ov.ext
@@ -350,6 +429,8 @@ final class SubscriptionStore: ObservableObject {
         var seen = builtinKeys
         for cs in remoteCustomSources where cs.enabled {
             let key = cs.key.trimmingCharacters(in: .whitespacesAndNewlines)
+            if key == sinzarMetaSourceKey || key == giftCardSourceKey { continue }
+            if !remoteUserSourcesConfigured || remoteUserDisabledSourceKeys.contains(key) { continue }
             let rawApi = cs.api.trimmingCharacters(in: .whitespacesAndNewlines)
             let extTrimmed = cs.ext.trimmingCharacters(in: .whitespacesAndNewlines)
             let api = rawApi.isEmpty && cs.type == 2 && !extTrimmed.isEmpty ? "https://drpy.local/rule.js" : rawApi
@@ -397,6 +478,12 @@ final class SubscriptionStore: ObservableObject {
            let list = try? JSONDecoder().decode([LiveSubscription].self, from: data) {
             liveSubscriptions = list
         }
+        if !liveSubscriptions.contains(where: { $0.id == Self.builtinLiveID }) {
+            liveSubscriptions.insert(LiveSubscription(id: Self.builtinLiveID, name: "Greasy TV 内置直播",
+                                                      url: "https://iptv.tizkornews.top/m3u",
+                                                      channelCount: 0, updatedAt: 0), at: 0)
+            saveLiveSubscriptions()
+        }
     }
 
     /// 拉取远程后台的内置源开关配置（启动 / 回到前台时调用）
@@ -432,6 +519,8 @@ final class SubscriptionStore: ObservableObject {
                     names = map
                 }
                 var customs: [RemoteCustomSource] = []
+                var sinzarMetaOverride: RemoteBuiltinOverride?
+                var giftCards: [RemoteGiftCard] = []
                 if let rawList = obj["customSources"] as? [[String: Any]] {
                     for raw in rawList {
                         let key = (raw["key"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -446,6 +535,38 @@ final class SubscriptionStore: ObservableObject {
                                 if !metaName.isEmpty { names["sinzar"] = metaName }
                                 let metaEnabled = (meta["enabled"] as? Bool) ?? ((meta["enabled"] as? NSNumber)?.boolValue ?? true)
                                 if metaEnabled { disabled.remove("sinzar") } else { disabled.insert("sinzar") }
+                                if let ovRaw = meta["override"] as? [String: Any] {
+                                    let mode = (ovRaw["mode"] as? String) ?? "default"
+                                    if mode == "drpy" || mode == "cms" {
+                                        let ovName = ovRaw["name"] as? String ?? ""
+                                        let ovApi = ovRaw["api"] as? String ?? ""
+                                        let ovExt = ovRaw["ext"] as? String ?? ""
+                                        var ovType = 1
+                                        if let n = ovRaw["type"] as? NSNumber { ovType = n.intValue }
+                                        else if let s = ovRaw["type"] as? String, let n = Int(s) { ovType = n }
+                                        let ovSearchable = (ovRaw["searchable"] as? Bool) ?? ((ovRaw["searchable"] as? NSNumber)?.boolValue ?? true)
+                                        sinzarMetaOverride = RemoteBuiltinOverride(mode: mode, name: ovName, api: ovApi, ext: ovExt, type: ovType, searchable: ovSearchable)
+                                    }
+                                }
+                            }
+                            continue
+                        }
+                        if key == giftCardSourceKey {
+                            if let data = ext.data(using: .utf8),
+                               let obj = try? JSONSerialization.jsonObject(with: data) {
+                                var cardList: [[String: Any]] = []
+                                if let arr = obj as? [[String: Any]] { cardList = arr }
+                                else if let dict = obj as? [String: Any], let arr = dict["cards"] as? [[String: Any]] { cardList = arr }
+                                for item in cardList {
+                                    let code = (item["code"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                                    guard !code.isEmpty else { continue }
+                                    let days = (item["days"] as? NSNumber)?.intValue ?? Int(item["days"] as? String ?? "") ?? 0
+                                    let expires = item["expiresAt"] as? String
+                                    let note = item["note"] as? String
+                                    if days > 0 {
+                                        giftCards.append(RemoteGiftCard(code: code, days: days, expiresAt: expires, note: note))
+                                    }
+                                }
                             }
                             continue
                         }
@@ -477,6 +598,32 @@ final class SubscriptionStore: ObservableObject {
                         overrides[key] = RemoteBuiltinOverride(mode: mode, name: name, api: api, ext: ext, type: type, searchable: searchable)
                     }
                 }
+                if let ov = sinzarMetaOverride {
+                    overrides["sinzar"] = ov
+                }
+                var userSourcesConfigured = false
+                var userDisabled = Set<String>()
+                var userDeleted = false
+                var vipExpire: String?
+                if let userObj = obj["user"] as? [String: Any] {
+                    let userName = (userObj["name"] as? String) ?? ""
+                    if userName == deletedUserNameMarker { userDeleted = true }
+                    var rawDisabled: [String] = []
+                    if let arr = userObj["disabledSources"] as? [String] {
+                        rawDisabled = arr
+                    } else if let arr = userObj["disabledSources"] as? [Any] {
+                        rawDisabled = arr.compactMap { $0 as? String }
+                    }
+                    for item in rawDisabled {
+                        if item == sourcesConfiguredMarker {
+                            userSourcesConfigured = true
+                        } else if item.hasPrefix(vipUntilPrefix) {
+                            vipExpire = String(item.dropFirst(vipUntilPrefix.count))
+                        } else if !item.hasPrefix("__") && !item.isEmpty {
+                            userDisabled.insert(item)
+                        }
+                    }
+                }
                 var notices: [RemoteNotice] = []
                 if let rawNotices = obj["notices"] as? [[String: Any]] {
                     for raw in rawNotices {
@@ -494,7 +641,9 @@ final class SubscriptionStore: ObservableObject {
                 }
                 let blocked = (obj["blocked"] as? Bool) ?? ((obj["blocked"] as? NSNumber)?.boolValue ?? false)
                 await MainActor.run {
-                    self.applyRemoteConfig(disabled: disabled, names: names, customs: customs, overrides: overrides, notices: notices, blocked: blocked)
+                    self.applyRemoteConfig(disabled: disabled, names: names, customs: customs, overrides: overrides, notices: notices, blocked: blocked,
+                                           userSourcesConfigured: userSourcesConfigured, userDisabled: userDisabled, userDeleted: userDeleted,
+                                           vipExpire: vipExpire, giftCards: giftCards)
                 }
             } catch {
                 // 网络失败时保留本地缓存配置
@@ -502,14 +651,22 @@ final class SubscriptionStore: ObservableObject {
         }
     }
 
-    private func applyRemoteConfig(disabled: Set<String>, names: [String: String], customs: [RemoteCustomSource], overrides: [String: RemoteBuiltinOverride], notices: [RemoteNotice], blocked: Bool) {
+    private func applyRemoteConfig(disabled: Set<String>, names: [String: String], customs: [RemoteCustomSource], overrides: [String: RemoteBuiltinOverride], notices: [RemoteNotice], blocked: Bool,
+                                   userSourcesConfigured: Bool, userDisabled: Set<String>, userDeleted: Bool, vipExpire: String?, giftCards: [RemoteGiftCard]) {
         let changed = disabled != remoteDisabledBuiltinKeys || names != remoteBuiltinNames || customs != remoteCustomSources || overrides != remoteBuiltinOverrides || blocked != isDeviceBlocked
+            || userSourcesConfigured != remoteUserSourcesConfigured || userDisabled != remoteUserDisabledSourceKeys || userDeleted != isRemoteUserDeleted
+            || vipExpire != remoteVIPExpireAt || giftCards != remoteGiftCards
         remoteDisabledBuiltinKeys = disabled
         remoteBuiltinNames = names
         remoteCustomSources = customs
         remoteBuiltinOverrides = overrides
         remoteNotices = notices
         isDeviceBlocked = blocked
+        remoteUserSourcesConfigured = userSourcesConfigured
+        remoteUserDisabledSourceKeys = userDisabled
+        isRemoteUserDeleted = userDeleted
+        remoteVIPExpireAt = vipExpire
+        remoteGiftCards = giftCards
         if let data = try? JSONEncoder().encode(notices) {
             UserDefaults.standard.set(data, forKey: Self.remoteNoticesCacheKey)
         }
@@ -679,8 +836,37 @@ final class SubscriptionStore: ObservableObject {
     }
 
     func removeLiveSubscription(_ sub: LiveSubscription) {
+        guard sub.id != Self.builtinLiveID else { return }
         liveSubscriptions.removeAll { $0.id == sub.id }
         saveLiveSubscriptions()
+    }
+
+    // MARK: 礼品卡兑换会员
+
+    func redeemGiftCard(_ rawCode: String) -> (ok: Bool, message: String) {
+        let code = rawCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !code.isEmpty else { return (false, "请输入礼品卡卡密") }
+        guard let card = remoteGiftCards.first(where: { $0.code.uppercased() == code }) else {
+            return (false, "礼品卡不存在或已失效")
+        }
+        var used = Set(UserDefaults.standard.stringArray(forKey: Self.giftCardUsedKey) ?? [])
+        if used.contains(code) { return (false, "这张礼品卡已经兑换过了") }
+        if let expRaw = card.expiresAt, let exp = Self.parseISO8601(expRaw), exp < Date() {
+            return (false, "这张礼品卡已过期")
+        }
+        let base = max(Date(), effectiveVIPDate ?? Date())
+        let newDate = base.addingTimeInterval(Double(card.days) * 86400)
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime]
+        let newValue = iso.string(from: newDate)
+        used.insert(code)
+        UserDefaults.standard.set(Array(used).sorted(), forKey: Self.giftCardUsedKey)
+        UserDefaults.standard.set(newValue, forKey: Self.giftCardExpireKey)
+        giftCardExpireAt = newValue
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        return (true, "兑换成功，VIP 有效期至 \(f.string(from: newDate))")
     }
 
     // MARK: 订阅增删改

@@ -17,6 +17,17 @@ private struct HomeScrollOffsetKey: PreferenceKey {
 
 // MARK: - 首页
 
+private extension View {
+    @ViewBuilder
+    func animeZeroTopContentMargin() -> some View {
+        if #available(iOS 17.0, *) {
+            self.contentMargins(.top, 0, for: .scrollContent)
+        } else {
+            self
+        }
+    }
+}
+
 struct AnimeHomeView: View {
     @EnvironmentObject private var store: SubscriptionStore
     @ObservedObject private var dockState = MusicDockState.shared
@@ -64,6 +75,7 @@ struct AnimeHomeView: View {
                         .padding(.bottom, 120)
                     }
                     .refreshable { await reload() }
+                    .animeZeroTopContentMargin()
                     .onPreferenceChange(HomeScrollOffsetKey.self) { y in
                         let baseline = homeTopY ?? y
                         if homeTopY == nil {
@@ -675,7 +687,7 @@ struct HomeCarouselSlide: View {
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
                 }
             }
-            .frame(width: UIScreen.main.bounds.width, height: height)
+            .frame(width: UIScreen.main.bounds.width, height: height, alignment: .top)
             .clipped()
 
             // 底部由透明自然渐变到系统内容区背景色，与下方内容区无缝衔接

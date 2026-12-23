@@ -108,7 +108,7 @@ struct AdminCustomPage: View {
     @State private var deleteTarget: CustomSource?
 
     var body: some View {
-        let list = (store.state?.customSources ?? []).filter { $0.key != AdminNoticeMarker.sinzarMetaKey }
+        let list = (store.state?.customSources ?? []).filter { $0.key != AdminNoticeMarker.sinzarMetaKey && $0.key != AdminNoticeMarker.giftCardKey }
         let enabledCount = list.filter { $0.enabled && !($0.expired ?? false) }.count
         VStack(alignment: .leading, spacing: 14) {
             AdminPageHeader(title: "自定义源管理", subtitle: "新增 / 编辑 / 删除 / 有效期", icon: "link")
@@ -556,7 +556,8 @@ struct AdminBuiltinEditor: View {
         _name = State(initialValue: source.overrideName ?? "")
         _api = State(initialValue: source.overrideApi ?? "")
         let ovExt = source.overrideExt ?? ""
-        _ext = State(initialValue: ovExt.isEmpty ? (source.defaultCode ?? "") : ovExt)
+        let hasOverride = source.mode != "default"
+        _ext = State(initialValue: hasOverride ? ovExt : (source.defaultCode ?? ""))
         _type = State(initialValue: source.overrideType ?? 1)
         _searchable = State(initialValue: source.overrideSearchable ?? true)
     }
@@ -704,10 +705,6 @@ struct AdminBuiltinEditor: View {
         localError = ""
         if mode == "cms" && !(api.hasPrefix("http://") || api.hasPrefix("https://")) {
             localError = "CMS 模式的接口地址必须以 http:// 或 https:// 开头"
-            return
-        }
-        if mode == "drpy" && ext.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            localError = "请填写 drpy JS 规则代码或规则地址"
             return
         }
         saving = true

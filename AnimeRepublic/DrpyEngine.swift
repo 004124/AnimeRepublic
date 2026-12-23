@@ -294,6 +294,9 @@ final class DrpyEngine {
         }
         self.context = ctx
         self.loadedExt = ext
+        filterMapLock.lock()
+        drpyFilterMaps.removeAll()
+        filterMapLock.unlock()
         return ctx
     }
 

@@ -2,6 +2,26 @@ import SwiftUI
 import UIKit
 import PhotosUI
 
+enum AnimeDateSection {
+    static func title(for timestamp: Double) -> String {
+        let date = Date(timeIntervalSince1970: timestamp)
+        let cal = Calendar.current
+        if cal.isDateInToday(date) { return "今日" }
+        if cal.isDateInYesterday(date) { return "昨日" }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = cal.isDate(date, equalTo: Date(), toGranularity: .year) ? "M月d日" : "yyyy年M月d日"
+        return f.string(from: date)
+    }
+
+    static func time(for timestamp: Double) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "HH:mm"
+        return f.string(from: Date(timeIntervalSince1970: timestamp))
+    }
+}
+
 // MARK: - 收藏
 
 struct AnimeFavoritesView: View {
@@ -25,6 +45,17 @@ struct AnimeFavoritesList: View {
     @State private var chromeToken = UUID().uuidString
 
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+
+    private var favoriteGroups: [(key: Double, title: String, items: [FavAnime])] {
+        var order: [Double] = []
+        var map: [Double: [FavAnime]] = [:]
+        for fav in library.favorites.sorted(by: { $0.addedAt > $1.addedAt }) {
+            let day = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: fav.addedAt)).timeIntervalSince1970
+            if map[day] == nil { order.append(day) }
+            map[day, default: []].append(fav)
+        }
+        return order.map { (key: $0, title: AnimeDateSection.title(for: $0), items: map[$0] ?? []) }
+    }
 
     var body: some View {
         ZStack {
@@ -65,35 +96,57 @@ struct AnimeFavoritesList: View {
                         }
                         .padding(.top, 90)
                     } else {
-                        LazyVGrid(columns: columns, spacing: 14) {
-                            ForEach(library.favorites) { fav in
-                                ZStack(alignment: .topLeading) {
-                                    NavigationLink {
-                                        AnimeDetailView(item: fav.item)
-                                    } label: {
-                                        AnimeGridCard(item: fav.item)
-                                    }
-                                    .buttonStyle(.plain)
-
-                                    Button {
-                                        library.removeFavorite(fav.id)
-                                        toast.show("已取消收藏")
-                                    } label: {
-                                        Image(systemName: "xmark")
-                                            .font(AnimeFont.s(size: 9, weight: .bold))
-                                            .foregroundStyle(.white)
-                                            .frame(width: 22, height: 22)
-                                            .background(Color.black.opacity(0.55), in: Circle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .padding(6)
+                        ForEach(favoriteGroups, id: \.key) { group in
+                            VStack(alignment: .leading, spacing: 9) {
+                                HStack {
+                                    Text(group.title)
+                                        .font(AnimeFont.s(size: 14, weight: .bold))
+                                        .foregroundStyle(Color.primary.opacity(0.85))
+                                    Spacer()
+                                    Text("\(group.items.count) 部")
+                                        .font(AnimeFont.s(size: 11))
+                                        .foregroundStyle(Color.primary.opacity(0.4))
                                 }
-                                .contextMenu {
-                                    Button(role: .destructive) {
-                                        library.removeFavorite(fav.id)
-                                        toast.show("已取消收藏")
-                                    } label: {
-                                        Label(L("取消收藏"), systemImage: "heart.slash")
+                                LazyVGrid(columns: columns, spacing: 14) {
+                                    ForEach(group.items) { fav in
+                                        ZStack(alignment: .topLeading) {
+                                            NavigationLink {
+                                                AnimeDetailView(item: fav.item)
+                                            } label: {
+                                                AnimeGridCard(item: fav.item)
+                                            }
+                                            .buttonStyle(.plain)
+
+                                            Button {
+                                                library.removeFavorite(fav.id)
+                                                toast.show("已取消收藏")
+                                            } label: {
+                                                Image(systemName: "xmark")
+                                                    .font(AnimeFont.s(size: 9, weight: .bold))
+                                                    .foregroundStyle(.white)
+                                                    .frame(width: 22, height: 22)
+                                                    .background(Color.black.opacity(0.55), in: Circle())
+                                            }
+                                            .buttonStyle(.plain)
+                                            .padding(6)
+                                        }
+                                        .overlay(alignment: .bottomLeading) {
+                                            Text(AnimeDateSection.time(for: fav.addedAt))
+                                                .font(AnimeFont.s(size: 9, weight: .semibold))
+                                                .foregroundStyle(.white)
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 3)
+                                                .background(Color.black.opacity(0.62), in: Capsule())
+                                                .padding(6)
+                                        }
+                                        .contextMenu {
+                                            Button(role: .destructive) {
+                                                library.removeFavorite(fav.id)
+                                                toast.show("已取消收藏")
+                                            } label: {
+                                                Label(L("取消收藏"), systemImage: "heart.slash")
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -133,6 +186,17 @@ struct AnimeHistoryList: View {
 
     private var records: [WatchRecord] {
         musicOnly ? library.history.filter { $0.play == "kuwo" || $0.sourceName.contains("酷我") } : library.history
+    }
+
+    private var recordGroups: [(key: Double, title: String, records: [WatchRecord])] {
+        var order: [Double] = []
+        var map: [Double: [WatchRecord]] = [:]
+        for rec in records.sorted(by: { $0.updatedAt > $1.updatedAt }) {
+            let day = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: rec.updatedAt)).timeIntervalSince1970
+            if map[day] == nil { order.append(day) }
+            map[day, default: []].append(rec)
+        }
+        return order.map { (key: $0, title: AnimeDateSection.title(for: $0), records: map[$0] ?? []) }
     }
 
     var body: some View {
@@ -180,8 +244,22 @@ struct AnimeHistoryList: View {
                         }
                         .padding(.top, 90)
                     } else {
-                        ForEach(records) { rec in
-                            historyRow(rec)
+                        ForEach(recordGroups, id: \.key) { group in
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Text(group.title)
+                                        .font(AnimeFont.s(size: 14, weight: .bold))
+                                        .foregroundStyle(Color.primary.opacity(0.85))
+                                    Spacer()
+                                    Text("\(group.records.count) 条")
+                                        .font(AnimeFont.s(size: 11))
+                                        .foregroundStyle(Color.primary.opacity(0.4))
+                                }
+                                .padding(.top, 4)
+                                ForEach(group.records) { rec in
+                                    historyRow(rec)
+                                }
+                            }
                         }
                     }
                 }
@@ -232,10 +310,16 @@ struct AnimeHistoryList: View {
                         .frame(width: 60, height: 80)
 
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(rec.name)
-                            .font(AnimeFont.s(size: 14, weight: .semibold))
-                            .foregroundStyle(Color.primary.opacity(0.92))
-                            .lineLimit(1)
+                        HStack(spacing: 6) {
+                            Text(rec.name)
+                                .font(AnimeFont.s(size: 14, weight: .semibold))
+                                .foregroundStyle(Color.primary.opacity(0.92))
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                            Text(AnimeDateSection.time(for: rec.updatedAt))
+                                .font(AnimeFont.s(size: 10.5, weight: .medium))
+                                .foregroundStyle(Color.primary.opacity(0.42))
+                        }
                         Text(rec.play == "kuwo" || rec.sourceName.contains("酷我")
                              ? "听到 第 \(rec.episode + 1) 首 · \(rec.residualText)"
                              : "看到 第 \(rec.episode + 1) 集 · \(rec.residualText)")
@@ -307,7 +391,7 @@ struct AnimeSettingsView: View {
     @State private var pendingLang: AppLanguage?
     @State private var showLangConfirm = false
     @State private var showEditProfile = false
-    @State private var pickerItem: PhotosPickerItem?
+    @State private var showGiftCard = false
 
     private var version: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
@@ -358,6 +442,17 @@ struct AnimeSettingsView: View {
                                 settingsRow(icon: "tv", color: .white,
                                             title: L("直播订阅"),
                                             detail: "\(store.liveSubscriptions.count) 个")
+                            }
+                            .buttonStyle(.plain)
+
+                            settingsDivider
+
+                            Button {
+                                showGiftCard = true
+                            } label: {
+                                settingsRow(icon: "gift.fill", color: .white,
+                                            title: "礼品卡兑换",
+                                            detail: "兑换 VIP 会员")
                             }
                             .buttonStyle(.plain)
                         }
@@ -447,19 +542,10 @@ struct AnimeSettingsView: View {
             UserProfileEditSheet()
                 .environmentObject(toast)
         }
-        .onChange(of: pickerItem) { item in
-            guard let item else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self) {
-                    let ok = await profile.uploadAvatar(data, mime: "image/jpeg")
-                    await MainActor.run {
-                        if ok { toast.show("头像已更新") } else { toast.show(profile.errorText ?? "头像上传失败") }
-                        pickerItem = nil
-                    }
-                } else {
-                    await MainActor.run { pickerItem = nil }
-                }
-            }
+        .sheet(isPresented: $showGiftCard) {
+            GiftCardRedeemSheet()
+                .environmentObject(store)
+                .environmentObject(toast)
         }
         .onAppear {
             Task { await profile.refresh() }
@@ -613,32 +699,71 @@ struct AnimeSettingsView: View {
         }
     }
 
-    // 顶部：用户自定义头像 + 昵称 + 简介
+    // 顶部：Ins 光圈头像 + VIP 皇冠 / 昵称 / 简介
     private var profileHeader: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let vipActive = store.isEffectiveVIPActive
+        let gold = Color(red: 1.0, green: 0.78, blue: 0.22)
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 13) {
-                PhotosPicker(selection: $pickerItem, matching: .images, photoLibrary: .shared()) {
-                    ZStack(alignment: .bottomTrailing) {
+                Button {
+                    showEditProfile = true
+                } label: {
+                    ZStack {
+                        Circle()
+                            .stroke(
+                                AngularGradient(
+                                    gradient: Gradient(colors: [
+                                        Color(red: 0.99, green: 0.80, blue: 0.18),
+                                        Color(red: 0.99, green: 0.45, blue: 0.12),
+                                        Color(red: 0.94, green: 0.22, blue: 0.48),
+                                        Color(red: 0.61, green: 0.24, blue: 0.91),
+                                        Color(red: 0.99, green: 0.80, blue: 0.18)
+                                    ]),
+                                    center: .center
+                                ),
+                                lineWidth: 3
+                            )
+                            .frame(width: 74, height: 74)
                         userAvatarImage
-                            .frame(width: 64, height: 64)
+                            .frame(width: 62, height: 62)
                             .clipShape(Circle())
-                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.10), lineWidth: 1))
-                        Image(systemName: "camera.fill")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 22, height: 22)
-                            .background(Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0), in: Circle())
-                            .overlay(Circle().strokeBorder(Color(uiColor: .systemGroupedBackground), lineWidth: 1.5))
-                            .offset(x: 1, y: 1)
+                            .overlay(Circle().strokeBorder(Color(uiColor: .systemGroupedBackground), lineWidth: 2))
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        ZStack {
+                            Circle().fill(
+                                LinearGradient(
+                                    colors: vipActive
+                                        ? [Color(red: 1.0, green: 0.86, blue: 0.36), Color(red: 0.95, green: 0.62, blue: 0.10)]
+                                        : [Color.gray.opacity(0.85), Color.gray.opacity(0.60)],
+                                    startPoint: .topLeading, endPoint: .bottomTrailing
+                                )
+                            )
+                            Image(systemName: "crown.fill")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.white)
+                        }
+                        .frame(width: 23, height: 23)
+                        .overlay(Circle().strokeBorder(Color(uiColor: .systemGroupedBackground), lineWidth: 1.5))
+                        .shadow(color: vipActive ? Color.orange.opacity(0.55) : .clear, radius: 5, y: 1)
+                        .offset(x: 1, y: 1)
                     }
                 }
                 .buttonStyle(.plain)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(profile.displayNickname)
-                        .font(AnimeFont.s(size: 18, weight: .bold))
-                        .foregroundStyle(Color.primary)
-                        .lineLimit(1)
+                    HStack(spacing: 5) {
+                        Text(profile.displayNickname)
+                            .font(AnimeFont.s(size: 18, weight: .bold))
+                            .foregroundStyle(Color.primary)
+                            .lineLimit(1)
+                        Image(systemName: "crown.fill")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(vipActive ? gold : Color.gray.opacity(0.65))
+                    }
+                    Text(vipActive ? "VIP 会员 · 到期 \(store.effectiveVIPExpireDisplay ?? "")" : "普通用户")
+                        .font(AnimeFont.s(size: 11.5, weight: .semibold))
+                        .foregroundStyle(vipActive ? gold : Color.primary.opacity(0.45))
                     Text(profile.displayBio)
                         .font(AnimeFont.s(size: 12))
                         .foregroundStyle(Color.primary.opacity(0.55))
@@ -1011,74 +1136,146 @@ struct UserProfileEditSheet: View {
     @State private var nickname = ""
     @State private var bio = ""
     @State private var saving = false
+    @State private var pickerItem: PhotosPickerItem?
 
     var body: some View {
         ZStack {
             AnimeBackground()
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("编辑个人资料")
-                            .font(AnimeFont.s(size: 18, weight: .bold))
-                            .foregroundStyle(Color.primary)
-                        Text("头像、昵称、简介会同步到管理端")
-                            .font(AnimeFont.s(size: 12))
-                            .foregroundStyle(Color.primary.opacity(0.5))
-                    }
-                    Spacer()
-                    Button("关闭") { dismiss() }
-                        .font(AnimeFont.s(size: 14, weight: .semibold))
-                        .foregroundStyle(AnimeColor.blue)
-                        .buttonStyle(.plain)
-                }
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("用户昵称")
-                        .font(AnimeFont.s(size: 12))
-                        .foregroundStyle(Color.primary.opacity(0.55))
-                    TextField("请输入昵称（最多 30 字）", text: $nickname)
-                        .font(AnimeFont.s(size: 14))
-                        .foregroundStyle(Color.primary)
-                        .padding(12)
-                        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("用户简介")
-                        .font(AnimeFont.s(size: 12))
-                        .foregroundStyle(Color.primary.opacity(0.55))
-                    TextEditor(text: $bio)
-                        .font(AnimeFont.s(size: 14))
-                        .foregroundStyle(Color.primary)
-                        .scrollContentBackground(.hidden)
-                        .padding(8)
-                        .frame(height: 110)
-                        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-
-                Button {
-                    save()
-                } label: {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 14) {
                     HStack {
-                        if saving { ProgressView().tint(.white) }
-                        Text("保存资料")
-                            .font(AnimeFont.s(size: 15, weight: .bold))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("编辑个人资料")
+                                .font(AnimeFont.s(size: 18, weight: .bold))
+                                .foregroundStyle(Color.primary)
+                            Text("头像、昵称、简介会同步到管理端")
+                                .font(AnimeFont.s(size: 12))
+                                .foregroundStyle(Color.primary.opacity(0.5))
+                        }
+                        Spacer()
+                        Button("关闭") { dismiss() }
+                            .font(AnimeFont.s(size: 14, weight: .semibold))
+                            .foregroundStyle(AnimeColor.blue)
+                            .buttonStyle(.plain)
                     }
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 48)
-                    .background(AnimeColor.blue, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                    HStack(spacing: 14) {
+                        PhotosPicker(selection: $pickerItem, matching: .images, photoLibrary: .shared()) {
+                            ZStack(alignment: .bottomTrailing) {
+                                editAvatarImage
+                                    .frame(width: 68, height: 68)
+                                    .clipShape(Circle())
+                                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.10), lineWidth: 1))
+                                Image(systemName: "camera.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 24, height: 24)
+                                    .background(AnimeColor.blue, in: Circle())
+                                    .overlay(Circle().strokeBorder(Color(uiColor: .systemGroupedBackground), lineWidth: 1.5))
+                                    .offset(x: 1, y: 1)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("更换头像")
+                                .font(AnimeFont.s(size: 14, weight: .semibold))
+                                .foregroundStyle(Color.primary)
+                            Text(profile.isUploading ? "头像上传中…" : "点击左侧头像选择图片")
+                                .font(AnimeFont.s(size: 12))
+                                .foregroundStyle(Color.primary.opacity(0.5))
+                            if profile.isUploading { ProgressView().tint(AnimeColor.blue) }
+                        }
+                        Spacer()
+                    }
+                    .padding(12)
+                    .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("用户昵称")
+                            .font(AnimeFont.s(size: 12))
+                            .foregroundStyle(Color.primary.opacity(0.55))
+                        TextField("请输入昵称（最多 30 字）", text: $nickname)
+                            .font(AnimeFont.s(size: 14))
+                            .foregroundStyle(Color.primary)
+                            .padding(12)
+                            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("用户简介")
+                            .font(AnimeFont.s(size: 12))
+                            .foregroundStyle(Color.primary.opacity(0.55))
+                        TextEditor(text: $bio)
+                            .font(AnimeFont.s(size: 14))
+                            .foregroundStyle(Color.primary)
+                            .scrollContentBackground(.hidden)
+                            .padding(8)
+                            .frame(height: 110)
+                            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+
+                    Button {
+                        save()
+                    } label: {
+                        HStack {
+                            if saving { ProgressView().tint(.white) }
+                            Text("保存资料")
+                                .font(AnimeFont.s(size: 15, weight: .bold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 48)
+                        .background(AnimeColor.blue, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(saving)
                 }
-                .buttonStyle(.plain)
-                .disabled(saving)
+                .padding(18)
             }
-            .padding(18)
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .onAppear {
             nickname = profile.nickname
             bio = profile.bio
+        }
+        .onChange(of: pickerItem) { item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    let ok = await profile.uploadAvatar(data, mime: "image/jpeg")
+                    await MainActor.run {
+                        if ok { toast.show("头像已更新") } else { toast.show(profile.errorText ?? "头像上传失败") }
+                        pickerItem = nil
+                    }
+                } else {
+                    await MainActor.run { pickerItem = nil }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var editAvatarImage: some View {
+        if let url = URL(string: profile.avatarUrl), !profile.avatarUrl.isEmpty {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFill()
+                } else {
+                    editAvatarPlaceholder
+                }
+            }
+        } else {
+            editAvatarPlaceholder
+        }
+    }
+
+    private var editAvatarPlaceholder: some View {
+        ZStack {
+            LinearGradient(colors: [AnimeColor.purple, AnimeColor.blue], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Image(systemName: "person.fill")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.92))
         }
     }
 
@@ -1095,6 +1292,108 @@ struct UserProfileEditSheet: View {
                     toast.show(profile.errorText ?? "保存失败")
                 }
             }
+        }
+    }
+}
+
+// MARK: - 礼品卡兑换会员
+
+struct GiftCardRedeemSheet: View {
+    @EnvironmentObject private var store: SubscriptionStore
+    @EnvironmentObject private var toast: AnimeToastCenter
+    @Environment(\.dismiss) private var dismiss
+    @State private var code = ""
+    @State private var message = ""
+    @State private var succeeded = false
+
+    var body: some View {
+        ZStack {
+            AnimeBackground()
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("礼品卡兑换")
+                                .font(AnimeFont.s(size: 18, weight: .bold))
+                                .foregroundStyle(Color.primary)
+                            Text("输入卡密兑换 VIP 会员")
+                                .font(AnimeFont.s(size: 12))
+                                .foregroundStyle(Color.primary.opacity(0.5))
+                        }
+                        Spacer()
+                        Button("关闭") { dismiss() }
+                            .font(AnimeFont.s(size: 14, weight: .semibold))
+                            .foregroundStyle(AnimeColor.blue)
+                            .buttonStyle(.plain)
+                    }
+
+                    HStack(spacing: 10) {
+                        Image(systemName: "gift.fill")
+                            .foregroundStyle(AnimeColor.blue)
+                        TextField("请输入礼品卡卡密", text: $code)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .font(AnimeFont.s(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.primary)
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(height: 48)
+                    .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                    Button {
+                        redeem()
+                    } label: {
+                        Text("立即兑换")
+                            .font(AnimeFont.s(size: 15, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 46)
+                            .background(AnimeColor.blue, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                    if !message.isEmpty {
+                        Text(message)
+                            .font(AnimeFont.s(size: 12.5, weight: .medium))
+                            .foregroundStyle(succeeded ? AnimeColor.blue : AnimeColor.pink)
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background((succeeded ? AnimeColor.blue : AnimeColor.pink).opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "crown.fill")
+                                .foregroundStyle(store.isEffectiveVIPActive ? Color(red: 1.0, green: 0.78, blue: 0.22) : Color.gray.opacity(0.65))
+                            Text(store.isEffectiveVIPActive ? "当前是 VIP 会员" : "当前是普通用户")
+                                .font(AnimeFont.s(size: 13.5, weight: .semibold))
+                                .foregroundStyle(Color.primary)
+                        }
+                        if let until = store.effectiveVIPExpireDisplay, store.isEffectiveVIPActive {
+                            Text("会员到期时间：\(until)")
+                                .font(AnimeFont.s(size: 12))
+                                .foregroundStyle(Color.primary.opacity(0.55))
+                        }
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .padding(18)
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func redeem() {
+        let result = store.redeemGiftCard(code)
+        message = result.message
+        succeeded = result.ok
+        if result.ok {
+            code = ""
+            toast.show(result.message)
         }
     }
 }

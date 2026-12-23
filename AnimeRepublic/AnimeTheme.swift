@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 enum AnimeColor {
-    // 全局强调色 / 按钮点击高亮色 #0AFC83
-    static let blue = Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0)
+    // 全局强调色 / 按钮点击高亮色 #2FC121
+    static let blue = Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0)
     static let blueSoft = Color(red: 0.35, green: 0.62, blue: 1.0)
     static let purple = Color(red: 0.55, green: 0.36, blue: 0.96)
     static let orange = Color(red: 0.95, green: 0.55, blue: 0.15)

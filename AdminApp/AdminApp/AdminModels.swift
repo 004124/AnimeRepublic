@@ -10,6 +10,12 @@ struct AdminPermissions: Codable, Hashable {
     static let none = AdminPermissions(toggleSources: false, addSources: false, editSources: false, deleteSources: false)
 }
 
+enum AdminUserMeta {
+    static let configuredMarker = "__sources_configured__"
+    static let deletedName = "__deleted_user__"
+    static let vipUntilPrefix = "__vip_until__="
+}
+
 struct AdminUser: Codable, Identifiable, Hashable {
     let id: String
     var name: String
@@ -32,6 +38,40 @@ struct AdminUser: Codable, Identifiable, Hashable {
     var initial: String {
         let s = displayName
         return String(s.prefix(1)).uppercased()
+    }
+    var isDeleted: Bool { name == AdminUserMeta.deletedName }
+    var sourceDisabledKeys: [String] {
+        disabledSources.filter { !$0.hasPrefix("__") }
+    }
+    var sourcesConfigured: Bool {
+        disabledSources.contains(AdminUserMeta.configuredMarker)
+    }
+    var vipExpireRaw: String? {
+        guard let item = disabledSources.first(where: { $0.hasPrefix(AdminUserMeta.vipUntilPrefix) }) else { return nil }
+        return String(item.dropFirst(AdminUserMeta.vipUntilPrefix.count))
+    }
+    var vipExpireDate: Date? {
+        guard let raw = vipExpireRaw else { return nil }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = iso.date(from: raw) { return d }
+        iso.formatOptions = [.withInternetDateTime]
+        if let d = iso.date(from: raw) { return d }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return f.date(from: raw)
+    }
+    var isVIPActive: Bool {
+        guard let d = vipExpireDate else { return false }
+        return d > Date()
+    }
+    var vipExpireLabel: String? {
+        guard let d = vipExpireDate else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        return f.string(from: d)
     }
 }
 
@@ -92,6 +132,15 @@ struct AdminSourceOption: Codable, Identifiable, Hashable {
 enum AdminNoticeMarker {
     static let official = "\u{200B}\u{200C}\u{200D}"
     static let sinzarMetaKey = "sinzar_meta_sync"
+    static let giftCardKey = "gift_cards_sync"
+}
+
+struct AdminGiftCard: Codable, Identifiable, Hashable {
+    var code: String
+    var days: Int
+    var expiresAt: String?
+    var note: String?
+    var id: String { code }
 }
 
 struct AdminNotice: Codable, Identifiable, Hashable {
