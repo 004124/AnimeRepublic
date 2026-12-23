@@ -360,8 +360,9 @@ final class AdminStore: ObservableObject {
         }
         // 本地内置源（如 sinzar）后台没有这个 key，不发给后台，避免「未知的内置源」
         if dict.isEmpty {
-            if hasSinzar && !(await syncSinzarMetaToServer(name: sinzarName, enabled: sinzarEnabled)) {
-                return false
+            if hasSinzar {
+                let metaOK = await syncSinzarMetaToServer(name: sinzarName, enabled: sinzarEnabled)
+                if !metaOK { return false }
             }
             errorText = nil
             showToast("已保存")
@@ -383,8 +384,9 @@ final class AdminStore: ObservableObject {
             }
         }
         if !builtinOK { return false }
-        if hasSinzar && !(await syncSinzarMetaToServer(name: sinzarName, enabled: sinzarEnabled)) {
-            return false
+        if hasSinzar {
+            let metaOK = await syncSinzarMetaToServer(name: sinzarName, enabled: sinzarEnabled)
+            if !metaOK { return false }
         }
         return true
     }
