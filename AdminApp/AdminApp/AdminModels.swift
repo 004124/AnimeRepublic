@@ -14,6 +14,8 @@ enum AdminUserMeta {
     static let configuredMarker = "__sources_configured__"
     static let deletedName = "__deleted_user__"
     static let vipUntilPrefix = "__vip_until__="
+    static let vipConfiguredMarker = "__vip_configured__"
+    static let longTermGrantsMarker = "__long_term_grants__"
 }
 
 struct AdminUser: Codable, Identifiable, Hashable {
@@ -133,6 +135,22 @@ enum AdminNoticeMarker {
     static let official = "\u{200B}\u{200C}\u{200D}"
     static let sinzarMetaKey = "sinzar_meta_sync"
     static let giftCardKey = "gift_cards_sync"
+    static let liveSourceKey = "live_sources_sync"
+}
+
+struct AdminLiveSource: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var group: String
+    var url: String
+    var logo: String
+    var sort: Int
+    var enabled: Bool
+    var visibleDefault: Bool
+    var visibleVIP: Bool
+    var note: String
+    var createdAt: String
+    var updatedAt: String
 }
 
 struct AdminGiftCard: Codable, Identifiable, Hashable {

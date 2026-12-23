@@ -321,9 +321,20 @@ final class AdminStore: ObservableObject {
     }
 
     var mergedAllSources: [AdminSourceOption] {
-        var list = (state?.allSources ?? []).filter { $0.key != AdminNoticeMarker.sinzarMetaKey && $0.key != AdminNoticeMarker.giftCardKey }
+        var list = (state?.allSources ?? []).filter {
+            $0.key != AdminNoticeMarker.sinzarMetaKey && $0.key != AdminNoticeMarker.giftCardKey && $0.key != AdminNoticeMarker.liveSourceKey
+        }
         if !list.contains(where: { $0.key == "sinzar" }) {
             list.append(AdminSourceOption(key: "sinzar", label: "Sinzar 影视"))
+        }
+        if !list.contains(where: { $0.key == "live:builtin" }) {
+            list.append(AdminSourceOption(key: "live:builtin", label: "直播 · 内置直播"))
+        }
+        for ls in loadLiveSources().sorted(by: { $0.sort < $1.sort }) {
+            let key = "live:\(ls.id)"
+            if !list.contains(where: { $0.key == key }) {
+                list.append(AdminSourceOption(key: key, label: "直播 · \(ls.name)"))
+            }
         }
         return list
     }
@@ -369,6 +380,34 @@ final class AdminStore: ObservableObject {
         let key = AdminNoticeMarker.giftCardKey
         let existing = (state?.customSources ?? []).first(where: { $0.key == key })
         return await saveSource(id: existing?.id, name: "礼品卡配置", key: key, api: "https://drpy.local/meta",
+                                ext: ext, type: 1, searchable: false, enabled: true, duration: "", renew: "")
+    }
+
+    func loadLiveSources() -> [AdminLiveSource] {
+        guard let src = (state?.customSources ?? []).first(where: { $0.key == AdminNoticeMarker.liveSourceKey }),
+              let data = src.ext.data(using: .utf8) else { return [] }
+        if let list = try? JSONDecoder().decode([AdminLiveSource].self, from: data) { return list }
+        if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let arr = obj["sources"] as? [[String: Any]],
+           let arrData = try? JSONSerialization.data(withJSONObject: arr),
+           let list = try? JSONDecoder().decode([AdminLiveSource].self, from: arrData) { return list }
+        return []
+    }
+
+    func saveLiveSources(_ sources: [AdminLiveSource]) async -> Bool {
+        let payload = sources.sorted { $0.sort < $1.sort }.map { src -> [String: Any] in
+            [
+                "id": src.id, "name": src.name, "group": src.group, "url": src.url, "logo": src.logo,
+                "sort": src.sort, "enabled": src.enabled, "visibleDefault": src.visibleDefault,
+                "visibleVIP": src.visibleVIP, "note": src.note,
+                "createdAt": src.createdAt, "updatedAt": src.updatedAt
+            ]
+        }
+        let ext = (try? JSONSerialization.data(withJSONObject: payload))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        let key = AdminNoticeMarker.liveSourceKey
+        let existing = (state?.customSources ?? []).first(where: { $0.key == key })
+        return await saveSource(id: existing?.id, name: "直播源配置", key: key, api: "https://drpy.local/meta",
                                 ext: ext, type: 1, searchable: false, enabled: true, duration: "", renew: "")
     }
 

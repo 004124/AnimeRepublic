@@ -154,6 +154,12 @@ struct AnimeRootView: View {
             withAnimation(.easeOut(duration: 0.18)) { keyboardShown = false }
         }
         .preferredColorScheme(.dark)
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                SubscriptionStore.shared.tickVIPClock()
+            }
+        }
         .onAppear {
             SubscriptionStore.shared.refreshRemoteConfig()
             Task { await UserProfileStore.shared.refresh() }

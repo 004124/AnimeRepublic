@@ -256,6 +256,7 @@ struct AdminUserEditView: View {
     @State private var sourcesInitialized = false
     @State private var vipEnabled: Bool
     @State private var vipExpireDate: Date
+    @State private var longTermGrants: Bool
     @State private var saving = false
     @State private var confirmDelete = false
 
@@ -269,6 +270,7 @@ struct AdminUserEditView: View {
         _disabled = State(initialValue: Set(user.sourceDisabledKeys))
         _vipEnabled = State(initialValue: user.vipExpireRaw != nil)
         _vipExpireDate = State(initialValue: user.vipExpireDate ?? Date().addingTimeInterval(30 * 24 * 3600))
+        _longTermGrants = State(initialValue: user.disabledSources.contains(AdminUserMeta.longTermGrantsMarker))
     }
 
     var body: some View {
@@ -341,6 +343,14 @@ struct AdminUserEditView: View {
                                 Text("到期后前端自动变回灰色皇冠并显示普通用户")
                                     .font(.system(size: 11)).foregroundStyle(AdminTheme.muted)
                             }
+                            Toggle(isOn: $longTermGrants) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("单独授权长期有效").font(.system(size: 13, weight: .semibold)).foregroundStyle(AdminTheme.text)
+                                    Text("开启后会员到期仍保留下方单独开启的源；关闭则到期只保留默认源")
+                                        .font(.system(size: 11)).foregroundStyle(AdminTheme.muted)
+                                }
+                            }
+                            .tint(AdminTheme.accent)
                         }
                         .adminCard(padding: 14, corner: 16)
 
@@ -411,9 +421,11 @@ struct AdminUserEditView: View {
             .onAppear {
                 if !sourcesInitialized {
                     sourcesInitialized = true
-                    if !user.sourcesConfigured {
+                    if vipEnabled && !user.disabledSources.contains(AdminUserMeta.vipConfiguredMarker) {
+                        disabled = []
+                    } else if !user.sourcesConfigured {
                         let all = Set(store.mergedAllSources.map { $0.key })
-                        disabled = all.subtracting(["comiccity"])
+                        disabled = all.subtracting(["comiccity", "live:builtin"])
                     }
                 }
             }
@@ -458,7 +470,11 @@ struct AdminUserEditView: View {
         let allKeys = store.mergedAllSources.map { $0.key }
         var payloadDisabled = allKeys.filter { disabled.contains($0) }
         payloadDisabled.append(AdminUserMeta.configuredMarker)
+        if longTermGrants {
+            payloadDisabled.append(AdminUserMeta.longTermGrantsMarker)
+        }
         if vipEnabled {
+            payloadDisabled.append(AdminUserMeta.vipConfiguredMarker)
             let iso = ISO8601DateFormatter()
             iso.formatOptions = [.withInternetDateTime]
             payloadDisabled.append(AdminUserMeta.vipUntilPrefix + iso.string(from: vipExpireDate))

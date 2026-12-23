@@ -185,6 +185,21 @@ struct AnimeLiveView: View {
         .onChange(of: store.subscriptions) { _ in
             Task { await ensureLoaded() }
         }
+        .onChange(of: store.liveSubscriptions) { _ in
+            Task { await ensureLoaded() }
+        }
+        .onChange(of: store.remoteLiveSources) { _ in
+            Task { await ensureLoaded() }
+        }
+        .onChange(of: store.remoteUserDisabledSourceKeys) { _ in
+            Task { await ensureLoaded() }
+        }
+        .onChange(of: store.giftCardExpireAt) { _ in
+            Task { await ensureLoaded() }
+        }
+        .onChange(of: store.remoteVIPExpireAt) { _ in
+            Task { await ensureLoaded() }
+        }
         .fullScreenCover(item: $playing) { req in
             AnimePlayerView(request: req, onClose: { playing = nil })
                 .environmentObject(library)
@@ -391,8 +406,11 @@ struct AnimeLiveView: View {
     }
 
     private func ensureLoaded() async {
-        guard !sources.isEmpty else { return }
-        if selected == nil {
+        guard !sources.isEmpty else {
+            await MainActor.run { selected = nil; channels = []; loadedKey = "" }
+            return
+        }
+        if selected == nil || !sources.contains(where: { $0.url == selected?.url }) {
             selected = sources.first(where: { $0.id == lastLiveSourceKey }) ?? sources.first
         }
         let key = "\(sources.count)|\(selected?.url ?? "")"

@@ -6,17 +6,17 @@ enum AnimeDateSection {
     static func title(for timestamp: Double) -> String {
         let date = Date(timeIntervalSince1970: timestamp)
         let cal = Calendar.current
-        if cal.isDateInToday(date) { return "今日" }
-        if cal.isDateInYesterday(date) { return "昨日" }
+        if cal.isDateInToday(date) { return L("今日") }
+        if cal.isDateInYesterday(date) { return L("昨日") }
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
+        f.locale = Locale(identifier: LangStore.isUg ? "ug" : "zh_CN")
         f.dateFormat = cal.isDate(date, equalTo: Date(), toGranularity: .year) ? "M月d日" : "yyyy年M月d日"
         return f.string(from: date)
     }
 
     static func time(for timestamp: Double) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
+        f.locale = Locale(identifier: LangStore.isUg ? "ug" : "zh_CN")
         f.dateFormat = "HH:mm"
         return f.string(from: Date(timeIntervalSince1970: timestamp))
     }
@@ -423,14 +423,25 @@ struct AnimeSettingsView: View {
                         profileHeader
                         quickLinks
 
-                        // 内容与订阅
+                        // 内容与订阅（礼品卡入口在订阅管理上方）
                         settingsCard {
+                            Button {
+                                showGiftCard = true
+                            } label: {
+                                settingsRow(icon: "gift.fill", color: .white,
+                                            title: L("礼品卡兑换"),
+                                            detail: L("兑换 VIP 会员"))
+                            }
+                            .buttonStyle(.plain)
+
+                            settingsDivider
+
                             Button {
                                 showSubscriptions = true
                             } label: {
                                 settingsRow(icon: "square.stack.3d.up", color: .white,
                                             title: L("订阅管理"),
-                                            detail: "\(store.allSites().count) 源")
+                                            detail: "\(store.allSites().count) \(L("源"))")
                             }
                             .buttonStyle(.plain)
 
@@ -441,18 +452,7 @@ struct AnimeSettingsView: View {
                             } label: {
                                 settingsRow(icon: "tv", color: .white,
                                             title: L("直播订阅"),
-                                            detail: "\(store.liveSubscriptions.count) 个")
-                            }
-                            .buttonStyle(.plain)
-
-                            settingsDivider
-
-                            Button {
-                                showGiftCard = true
-                            } label: {
-                                settingsRow(icon: "gift.fill", color: .white,
-                                            title: "礼品卡兑换",
-                                            detail: "兑换 VIP 会员")
+                                            detail: "\(store.liveSubscriptions.count) \(L("个"))")
                             }
                             .buttonStyle(.plain)
                         }
@@ -478,8 +478,8 @@ struct AnimeSettingsView: View {
                                 confirmClear = true
                             } label: {
                                 settingsRow(icon: "trash", color: .white,
-                                            title: "清空播放历史",
-                                            detail: library.history.isEmpty ? "暂无记录" : "\(library.history.count) 条")
+                                            title: L("清空播放历史"),
+                                            detail: library.history.isEmpty ? L("暂无记录") : "\(library.history.count) " + L("条"))
                             }
                             .buttonStyle(.plain)
 
@@ -489,10 +489,10 @@ struct AnimeSettingsView: View {
                                 AnimeImageLoader.shared.clear()
                                 AnimeQRLoader.cache.removeAllObjects()
                                 URLCache.shared.removeAllCachedResponses()
-                                toast.show("封面缓存已清除")
+                                toast.show(L("封面缓存已清除"))
                             } label: {
                                 settingsRow(icon: "photo.on.rectangle", color: .white,
-                                            title: "清除封面缓存", detail: "")
+                                            title: L("清除封面缓存"), detail: "")
                             }
                             .buttonStyle(.plain)
                         }
@@ -503,7 +503,7 @@ struct AnimeSettingsView: View {
                                 openDeveloper()
                             } label: {
                                 settingsRow(icon: "person", color: .white,
-                                            title: "开发者", detail: "Greasy")
+                                            title: L("开发者"), detail: "Greasy")
                             }
                             .buttonStyle(.plain)
 
@@ -513,7 +513,7 @@ struct AnimeSettingsView: View {
                                 showTip = true
                             } label: {
                                 settingsRow(icon: "heart", color: .white,
-                                            title: "赞赏开发者", detail: "为爱发电")
+                                            title: L("赞赏开发者"), detail: L("为爱发电"))
                             }
                             .buttonStyle(.plain)
                         }
@@ -616,7 +616,7 @@ struct AnimeSettingsView: View {
             Spacer()
 
             VStack(spacing: 2) {
-                Text("我的")
+                Text(L("我的"))
                     .font(AnimeFont.s(size: 19, weight: .bold))
                     .foregroundStyle(Color.primary)
                 Text("ID: \(userID)")
@@ -637,17 +637,17 @@ struct AnimeSettingsView: View {
 
     private var quickLinks: some View {
         HStack(spacing: 10) {
-            quickLink(title: "记录", icon: "clock", count: "\(library.history.count)") {
+            quickLink(title: L("记录"), icon: "clock", count: "\(library.history.count)") {
                 AnimeHistoryList(showsHeader: false)
                     .navigationTitle(L("播放历史"))
                     .navigationBarTitleDisplayMode(.inline)
             }
-            quickLink(title: "收藏", icon: "heart", count: "\(library.favorites.count)") {
+            quickLink(title: L("收藏"), icon: "heart", count: "\(library.favorites.count)") {
                 AnimeFavoritesList(showsHeader: false)
                     .navigationTitle(L("收藏记录"))
                     .navigationBarTitleDisplayMode(.inline)
             }
-            quickLink(title: "音乐播放记录", icon: "music.note", count: "\(musicHistoryCount)") {
+            quickLink(title: L("音乐播放记录"), icon: "music.note", count: "\(musicHistoryCount)") {
                 AnimeHistoryList(showsHeader: false, musicOnly: true)
                     .navigationTitle("音乐播放记录")
                     .navigationBarTitleDisplayMode(.inline)
@@ -721,32 +721,13 @@ struct AnimeSettingsView: View {
                                     ]),
                                     center: .center
                                 ),
-                                lineWidth: 3
+                                lineWidth: 2.2
                             )
-                            .frame(width: 74, height: 74)
+                            .frame(width: 64, height: 64)
                         userAvatarImage
-                            .frame(width: 62, height: 62)
+                            .frame(width: 56, height: 56)
                             .clipShape(Circle())
-                            .overlay(Circle().strokeBorder(Color(uiColor: .systemGroupedBackground), lineWidth: 2))
-                    }
-                    .overlay(alignment: .bottomTrailing) {
-                        ZStack {
-                            Circle().fill(
-                                LinearGradient(
-                                    colors: vipActive
-                                        ? [Color(red: 1.0, green: 0.86, blue: 0.36), Color(red: 0.95, green: 0.62, blue: 0.10)]
-                                        : [Color.gray.opacity(0.85), Color.gray.opacity(0.60)],
-                                    startPoint: .topLeading, endPoint: .bottomTrailing
-                                )
-                            )
-                            Image(systemName: "crown.fill")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.white)
-                        }
-                        .frame(width: 23, height: 23)
-                        .overlay(Circle().strokeBorder(Color(uiColor: .systemGroupedBackground), lineWidth: 1.5))
-                        .shadow(color: vipActive ? Color.orange.opacity(0.55) : .clear, radius: 5, y: 1)
-                        .offset(x: 1, y: 1)
+                            .overlay(Circle().strokeBorder(Color(uiColor: .systemGroupedBackground), lineWidth: 1.5))
                     }
                 }
                 .buttonStyle(.plain)
@@ -777,7 +758,7 @@ struct AnimeSettingsView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "pencil")
                             .font(.system(size: 11, weight: .semibold))
-                        Text("编辑")
+                        Text(L("编辑"))
                             .font(AnimeFont.s(size: 12, weight: .semibold))
                     }
                     .foregroundStyle(AnimeColor.blue)
@@ -1145,15 +1126,15 @@ struct UserProfileEditSheet: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("编辑个人资料")
+                            Text(L("编辑个人资料"))
                                 .font(AnimeFont.s(size: 18, weight: .bold))
                                 .foregroundStyle(Color.primary)
-                            Text("头像、昵称、简介会同步到管理端")
+                            Text(L("头像、昵称、简介会同步到管理端"))
                                 .font(AnimeFont.s(size: 12))
                                 .foregroundStyle(Color.primary.opacity(0.5))
                         }
                         Spacer()
-                        Button("关闭") { dismiss() }
+                        Button(L("关闭")) { dismiss() }
                             .font(AnimeFont.s(size: 14, weight: .semibold))
                             .foregroundStyle(AnimeColor.blue)
                             .buttonStyle(.plain)
@@ -1177,10 +1158,10 @@ struct UserProfileEditSheet: View {
                         }
                         .buttonStyle(.plain)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("更换头像")
+                            Text(L("更换头像"))
                                 .font(AnimeFont.s(size: 14, weight: .semibold))
                                 .foregroundStyle(Color.primary)
-                            Text(profile.isUploading ? "头像上传中…" : "点击左侧头像选择图片")
+                            Text(profile.isUploading ? L("头像上传中…") : L("点击左侧头像选择图片"))
                                 .font(AnimeFont.s(size: 12))
                                 .foregroundStyle(Color.primary.opacity(0.5))
                             if profile.isUploading { ProgressView().tint(AnimeColor.blue) }
@@ -1191,10 +1172,10 @@ struct UserProfileEditSheet: View {
                     .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("用户昵称")
+                        Text(L("用户昵称"))
                             .font(AnimeFont.s(size: 12))
                             .foregroundStyle(Color.primary.opacity(0.55))
-                        TextField("请输入昵称（最多 30 字）", text: $nickname)
+                        TextField(L("请输入昵称（最多 30 字）"), text: $nickname)
                             .font(AnimeFont.s(size: 14))
                             .foregroundStyle(Color.primary)
                             .padding(12)
@@ -1202,7 +1183,7 @@ struct UserProfileEditSheet: View {
                     }
 
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("用户简介")
+                        Text(L("用户简介"))
                             .font(AnimeFont.s(size: 12))
                             .foregroundStyle(Color.primary.opacity(0.55))
                         TextEditor(text: $bio)
@@ -1219,7 +1200,7 @@ struct UserProfileEditSheet: View {
                     } label: {
                         HStack {
                             if saving { ProgressView().tint(.white) }
-                            Text("保存资料")
+                            Text(L("保存资料"))
                                 .font(AnimeFont.s(size: 15, weight: .bold))
                         }
                         .foregroundStyle(.white)
@@ -1245,7 +1226,7 @@ struct UserProfileEditSheet: View {
                 if let data = try? await item.loadTransferable(type: Data.self) {
                     let ok = await profile.uploadAvatar(data, mime: "image/jpeg")
                     await MainActor.run {
-                        if ok { toast.show("头像已更新") } else { toast.show(profile.errorText ?? "头像上传失败") }
+                        if ok { toast.show(L("头像已更新")) } else { toast.show(profile.errorText ?? L("头像上传失败")) }
                         pickerItem = nil
                     }
                 } else {
@@ -1286,10 +1267,10 @@ struct UserProfileEditSheet: View {
             await MainActor.run {
                 saving = false
                 if ok {
-                    toast.show("资料已保存")
+                    toast.show(L("资料已保存"))
                     dismiss()
                 } else {
-                    toast.show(profile.errorText ?? "保存失败")
+                    toast.show(profile.errorText ?? L("保存失败"))
                 }
             }
         }
@@ -1305,6 +1286,11 @@ struct GiftCardRedeemSheet: View {
     @State private var code = ""
     @State private var message = ""
     @State private var succeeded = false
+    @State private var showSuccess = false
+    @State private var successRecord: GiftCardRedemptionRecord?
+    @State private var animateSuccess = false
+
+    private var gold: Color { Color(red: 1.0, green: 0.78, blue: 0.22) }
 
     var body: some View {
         ZStack {
@@ -1313,15 +1299,15 @@ struct GiftCardRedeemSheet: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("礼品卡兑换")
+                            Text(L("礼品卡兑换"))
                                 .font(AnimeFont.s(size: 18, weight: .bold))
                                 .foregroundStyle(Color.primary)
-                            Text("输入卡密兑换 VIP 会员")
+                            Text(L("输入卡密兑换 VIP 会员"))
                                 .font(AnimeFont.s(size: 12))
                                 .foregroundStyle(Color.primary.opacity(0.5))
                         }
                         Spacer()
-                        Button("关闭") { dismiss() }
+                        Button(L("关闭")) { dismiss() }
                             .font(AnimeFont.s(size: 14, weight: .semibold))
                             .foregroundStyle(AnimeColor.blue)
                             .buttonStyle(.plain)
@@ -1330,7 +1316,7 @@ struct GiftCardRedeemSheet: View {
                     HStack(spacing: 10) {
                         Image(systemName: "gift.fill")
                             .foregroundStyle(AnimeColor.blue)
-                        TextField("请输入礼品卡卡密", text: $code)
+                        TextField(L("请输入礼品卡卡密"), text: $code)
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .font(AnimeFont.s(size: 14, weight: .semibold))
@@ -1343,7 +1329,7 @@ struct GiftCardRedeemSheet: View {
                     Button {
                         redeem()
                     } label: {
-                        Text("立即兑换")
+                        Text(L("立即兑换"))
                             .font(AnimeFont.s(size: 15, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
@@ -1365,13 +1351,13 @@ struct GiftCardRedeemSheet: View {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
                             Image(systemName: "crown.fill")
-                                .foregroundStyle(store.isEffectiveVIPActive ? Color(red: 1.0, green: 0.78, blue: 0.22) : Color.gray.opacity(0.65))
-                            Text(store.isEffectiveVIPActive ? "当前是 VIP 会员" : "当前是普通用户")
+                                .foregroundStyle(store.isEffectiveVIPActive ? gold : Color.gray.opacity(0.65))
+                            Text(store.isEffectiveVIPActive ? L("当前是 VIP 会员") : L("当前是普通用户"))
                                 .font(AnimeFont.s(size: 13.5, weight: .semibold))
                                 .foregroundStyle(Color.primary)
                         }
                         if let until = store.effectiveVIPExpireDisplay, store.isEffectiveVIPActive {
-                            Text("会员到期时间：\(until)")
+                            Text(L("会员到期时间：") + until)
                                 .font(AnimeFont.s(size: 12))
                                 .foregroundStyle(Color.primary.opacity(0.55))
                         }
@@ -1382,9 +1368,108 @@ struct GiftCardRedeemSheet: View {
                 }
                 .padding(18)
             }
+
+            if showSuccess, let rec = successRecord {
+                successOverlay(rec)
+                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                    .zIndex(10)
+            }
         }
+        .animation(.easeInOut(duration: 0.25), value: showSuccess)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    private func successOverlay(_ rec: GiftCardRedemptionRecord) -> some View {
+        ZStack {
+            Color.black.opacity(0.68).ignoresSafeArea()
+                .onTapGesture { closeSuccess() }
+            RadialGradient(colors: [gold.opacity(0.38), Color.clear], center: .center, startRadius: 10, endRadius: 240)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+
+            VStack(spacing: 14) {
+                ZStack {
+                    ForEach(0..<16, id: \.self) { i in
+                        let angle = Double(i) / 16.0 * Double.pi * 2.0
+                        Circle()
+                            .fill(i % 2 == 0 ? gold : Color.white.opacity(0.85))
+                            .frame(width: i % 3 == 0 ? 8 : 5, height: i % 3 == 0 ? 8 : 5)
+                            .offset(x: animateSuccess ? CGFloat(cos(angle)) * 128 : 0,
+                                    y: animateSuccess ? CGFloat(sin(angle)) * 128 : 0)
+                            .opacity(animateSuccess ? 0.15 : 1)
+                    }
+                    Circle()
+                        .fill(RadialGradient(colors: [gold.opacity(0.55), Color.clear], center: .center, startRadius: 4, endRadius: 62))
+                        .frame(width: 124, height: 124)
+                    Image(systemName: "crown.fill")
+                        .font(.system(size: 56, weight: .bold))
+                        .foregroundStyle(
+                            LinearGradient(colors: [Color(red: 1.0, green: 0.94, blue: 0.62), gold, Color(red: 0.95, green: 0.58, blue: 0.08)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                        )
+                        .shadow(color: gold.opacity(0.85), radius: 22, y: 0)
+                        .scaleEffect(animateSuccess ? 1.0 : 0.25)
+                        .rotationEffect(.degrees(animateSuccess ? 0 : -25))
+                }
+                .frame(height: 170)
+
+                Text(L("恭喜您成为尊贵的 VIP 会员"))
+                    .font(AnimeFont.s(size: 21, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .shadow(color: gold.opacity(0.55), radius: 12)
+
+                VStack(spacing: 7) {
+                    successRow(L("本次会员时长"), "\(rec.days) \(L("天"))")
+                    successRow(L("会员到期时间"), store.formatVIPDate(rec.afterExpiry))
+                    successRow(L("当前会员状态"), L("VIP 会员"))
+                }
+                .padding(14)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(gold.opacity(0.28), lineWidth: 1))
+
+                Button {
+                    closeSuccess()
+                } label: {
+                    Text(L("确认"))
+                        .font(AnimeFont.s(size: 15, weight: .bold))
+                        .foregroundStyle(.black.opacity(0.86))
+                        .frame(width: 170, height: 44)
+                        .background(gold, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(22)
+            .frame(maxWidth: 360)
+        }
+        .onAppear {
+            animateSuccess = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                withAnimation(.spring(response: 0.7, dampingFraction: 0.68)) {
+                    animateSuccess = true
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6.5) {
+                if showSuccess { closeSuccess() }
+            }
+        }
+    }
+
+    private func successRow(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title).font(AnimeFont.s(size: 12)).foregroundStyle(.white.opacity(0.65))
+            Spacer(minLength: 10)
+            Text(value).font(AnimeFont.s(size: 12.5, weight: .semibold)).foregroundStyle(.white)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+
+    private func closeSuccess() {
+        withAnimation(.easeInOut(duration: 0.22)) {
+            showSuccess = false
+            animateSuccess = false
+        }
     }
 
     private func redeem() {
@@ -1394,6 +1479,8 @@ struct GiftCardRedeemSheet: View {
         if result.ok {
             code = ""
             toast.show(result.message)
+            successRecord = store.lastGiftCardRedeem
+            showSuccess = successRecord != nil
         }
     }
 }

@@ -10,6 +10,7 @@ struct AdminGiftCardsPage: View {
     @State private var useExpiry = false
     @State private var expiryDate = Date().addingTimeInterval(90 * 24 * 3600)
     @State private var saving = false
+    @State private var deleteTarget: AdminGiftCard?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -105,8 +106,7 @@ struct AdminGiftCardsPage: View {
                             }
                             .buttonStyle(AdminSmallButtonStyle())
                             Button {
-                                cards.removeAll { $0.code == card.code }
-                                Task { _ = await store.saveGiftCards(cards) }
+                                deleteTarget = card
                             } label: {
                                 Text("删除")
                             }
@@ -123,6 +123,15 @@ struct AdminGiftCardsPage: View {
             if let err = store.errorText, !err.isEmpty {
                 Text(err).font(.system(size: 12)).foregroundStyle(AdminTheme.danger)
             }
+        }
+        .alert(item: $deleteTarget) { card in
+            Alert(title: Text("删除礼品卡？"),
+                  message: Text("删除已兑换礼品卡可能影响用户会员到期时间及 VIP 权限"),
+                  primaryButton: .destructive(Text("删除")) {
+                      cards.removeAll { $0.code == card.code }
+                      Task { _ = await store.saveGiftCards(cards) }
+                  },
+                  secondaryButton: .cancel(Text("取消")))
         }
         .onAppear { cards = store.loadGiftCards() }
         .onChange(of: store.state?.updatedAt) { _ in cards = store.loadGiftCards() }

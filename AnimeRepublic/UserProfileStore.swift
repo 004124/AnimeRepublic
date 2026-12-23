@@ -22,11 +22,11 @@ final class UserProfileStore: ObservableObject {
     }
 
     var displayNickname: String {
-        nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Greasy TV 用户" : nickname
+        nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? L("Greasy TV 用户") : nickname
     }
 
     var displayBio: String {
-        bio.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "这个人很懒，什么都没写~" : bio
+        bio.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? L("这个人很懒，什么都没写~") : bio
     }
 
     private func cache() {
