@@ -58,6 +58,37 @@ final class AdminAPI {
         }
     }
 
+    /// 使用网页端同一个登录入口（admin.php 表单）建立 PHPSESSID 会话，
+    /// 解决部分服务器上 admin_api.php 的 login 动作拒绝正确账号密码的问题。
+    func webLogin(username: String, password: String) async throws -> Bool {
+        guard let url = URL(string: "https://ab.tizkornews.top/remote-config/admin.php") else {
+            throw AdminAPIError.message("登录地址无效")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded; charset=UTF-8", forHTTPHeaderField: "Content-Type")
+        request.setValue("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
+        request.setValue("zh-CN,zh;q=0.9", forHTTPHeaderField: "Accept-Language")
+        request.setValue("GreasyAdmin-iOS", forHTTPHeaderField: "User-Agent")
+        request.setValue("https://ab.tizkornews.top", forHTTPHeaderField: "Origin")
+        request.setValue("https://ab.tizkornews.top/remote-config/admin.php", forHTTPHeaderField: "Referer")
+        func encode(_ s: String) -> String {
+            var allowed = CharacterSet.alphanumerics
+            allowed.insert(charactersIn: "-._~")
+            return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+        }
+        request.httpBody = "action=login&username=\(encode(username))&password=\(encode(password))".data(using: .utf8)
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw AdminAPIError.message("服务器无响应")
+        }
+        let html = String(data: data, encoding: .utf8) ?? ""
+        if html.contains("id=\"loginForm\"") || html.contains("账号或密码错误") || html.contains("class=\"err\"") {
+            return false
+        }
+        return true
+    }
+
     func uploadAvatar(data: Data, filename: String, mime: String) async throws -> AdminAPIResponse {
         let boundary = "----GreasyAdminBoundary\(Int(Date().timeIntervalSince1970 * 1000))"
         var body = Data()
@@ -134,19 +165,43 @@ final class AdminStore: ObservableObject {
         isLoggedIn = false
     }
 
+    private func saveCredentials(username: String, password: String, remember: Bool) {
+        if remember {
+            UserDefaults.standard.set(username, forKey: savedUserKey)
+            UserDefaults.standard.set(password, forKey: savedPassKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: savedUserKey)
+            UserDefaults.standard.removeObject(forKey: savedPassKey)
+        }
+    }
+
     func login(username: String, password: String, remember: Bool = true) async -> Bool {
         isLoading = true
         errorText = nil
         do {
+            // 先走网页端 admin.php 表单登录，与网页端共用同一套账号密码与 PHP 会话
+            let webOK = try await AdminAPI.shared.webLogin(username: username, password: password)
+            if webOK {
+                let st = try await AdminAPI.shared.call(action: "state")
+                if st.ok, let s = st.state {
+                    saveCredentials(username: username, password: password, remember: remember)
+                    state = s
+                    isLoggedIn = true
+                    isLoading = false
+                    return true
+                }
+            }
+        } catch {
+            // 网络不可达时不再重复等待第二个接口
+            errorText = "无法连接后台服务器，请检查网络或服务器状态"
+            isLoading = false
+            return false
+        }
+        do {
+            // 兼容旧服务端：网页登录失败时再尝试 admin_api.php 的 JSON 登录
             let resp = try await AdminAPI.shared.call(action: "login", extra: ["username": username, "password": password])
             if resp.ok {
-                if remember {
-                    UserDefaults.standard.set(username, forKey: savedUserKey)
-                    UserDefaults.standard.set(password, forKey: savedPassKey)
-                } else {
-                    UserDefaults.standard.removeObject(forKey: savedUserKey)
-                    UserDefaults.standard.removeObject(forKey: savedPassKey)
-                }
+                saveCredentials(username: username, password: password, remember: remember)
                 let st = try await AdminAPI.shared.call(action: "state")
                 if st.ok, let s = st.state {
                     state = s
