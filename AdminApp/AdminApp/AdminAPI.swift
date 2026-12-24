@@ -596,6 +596,14 @@ final class AdminStore: ObservableObject {
         return await perform("support_mark_read", extra: ["deviceId": deviceId])
     }
 
+    func closeSupportConversation(deviceId: String) async -> Bool {
+        return await perform("support_close_conversation", extra: ["deviceId": deviceId])
+    }
+
+    func deleteSupportConversation(deviceId: String) async -> Bool {
+        return await perform("support_delete_conversation", extra: ["deviceId": deviceId])
+    }
+
     func uploadAvatar(_ data: Data, mime: String) async -> Bool {
         isLoading = true
         errorText = nil

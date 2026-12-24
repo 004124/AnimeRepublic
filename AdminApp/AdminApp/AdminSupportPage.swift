@@ -55,6 +55,9 @@ struct AdminSupportPage: View {
                     .environmentObject(store)
             }
         }
+        .onChange(of: selectedConversation) { newValue in
+            if newValue == nil { Task { await reload() } }
+        }
         .task { await reload() }
     }
 
@@ -76,6 +79,8 @@ struct AdminSupportChatView: View {
     @State private var replyText = ""
     @State private var sending = false
     @State private var loading = false
+    @State private var confirmClose = false
+    @State private var confirmDelete = false
 
     var body: some View {
         ZStack {
@@ -91,7 +96,10 @@ struct AdminSupportChatView: View {
                             HStack {
                                 if msg.sender == "admin" { Spacer(minLength: 36) }
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(msg.text).font(.system(size: 13.5)).foregroundStyle(.white)
+                                    Text((msg.recalled == true) ? "已撤回一条消息" : msg.text)
+                                        .font(.system(size: 13.5))
+                                        .italic(msg.recalled == true)
+                                        .foregroundStyle((msg.recalled == true) ? Color.white.opacity(0.55) : .white)
                                     Text((msg.sender == "admin" ? "客服" : "用户") + " · " + (msg.createdAt ?? ""))
                                         .font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.45))
                                 }
@@ -135,6 +143,32 @@ struct AdminSupportChatView: View {
                 }
                 .buttonStyle(.plain)
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button { confirmClose = true } label: { Label("关闭当前会话", systemImage: "xmark.circle") }
+                    Button(role: .destructive) { confirmDelete = true } label: { Label("删除当前会话", systemImage: "trash") }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(AdminTheme.text)
+                }
+            }
+        }
+        .confirmationDialog("确定关闭当前会话吗？", isPresented: $confirmClose, titleVisibility: .visible) {
+            Button("关闭当前会话", role: .destructive) {
+                Task { if await store.closeSupportConversation(deviceId: conversation.deviceId) { dismiss() } }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("关闭后聊天内容会消失。")
+        }
+        .confirmationDialog("确定删除当前会话吗？", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("删除当前会话", role: .destructive) {
+                Task { if await store.deleteSupportConversation(deviceId: conversation.deviceId) { dismiss() } }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("删除后聊天内容会消失。")
         }
         .task {
             await loadMessages()

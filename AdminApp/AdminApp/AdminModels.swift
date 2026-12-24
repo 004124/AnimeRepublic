@@ -282,6 +282,7 @@ struct AdminSupportMessage: Codable, Identifiable, Hashable {
     var createdAt: String?
     var readUser: Bool?
     var readAdmin: Bool?
+    var recalled: Bool?
 }
 
 struct AdminSupportConversation: Codable, Identifiable, Hashable {

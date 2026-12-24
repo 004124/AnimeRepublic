@@ -8,6 +8,7 @@ struct SupportMessage: Codable, Identifiable, Equatable {
     var createdAt: String?
     var readUser: Bool?
     var readAdmin: Bool?
+    var recalled: Bool?
 }
 
 struct SupportChatView: View {
@@ -117,18 +118,34 @@ struct SupportChatView: View {
 
     private func bubble(_ msg: SupportMessage) -> some View {
         let isMe = msg.sender != "admin"
+        let recalled = msg.recalled == true
         return HStack(alignment: .bottom, spacing: 6) {
             if isMe { Spacer(minLength: 40) }
             VStack(alignment: isMe ? .trailing : .leading, spacing: 3) {
-                Text(msg.text)
+                Text(recalled ? L("已撤回一条消息") : msg.text)
                     .font(AnimeFont.s(size: 13.5))
-                    .foregroundStyle(isMe ? .white : Color.primary)
+                    .italic(recalled)
+                    .foregroundStyle(recalled ? Color.primary.opacity(0.5) : (isMe ? .white : Color.primary))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 9)
                     .background(
-                        isMe ? AnimeColor.blue : Color(uiColor: .secondarySystemGroupedBackground),
+                        recalled ? Color.primary.opacity(0.08) : (isMe ? AnimeColor.blue : Color(uiColor: .secondarySystemGroupedBackground)),
                         in: RoundedRectangle(cornerRadius: 15, style: .continuous)
                     )
+                    .contextMenu {
+                        if isMe && !recalled {
+                            Button {
+                                recallMessage(msg)
+                            } label: {
+                                Label(L("撤回"), systemImage: "arrow.uturn.backward")
+                            }
+                            Button(role: .destructive) {
+                                deleteMessage(msg)
+                            } label: {
+                                Label(L("删除"), systemImage: "trash")
+                            }
+                        }
+                    }
                 if let t = msg.createdAt, t.count >= 16 {
                     Text(formatTime(t))
                         .font(AnimeFont.s(size: 9.5))
@@ -196,6 +213,36 @@ struct SupportChatView: View {
             try? await Task.sleep(nanoseconds: 4_000_000_000)
             if Task.isCancelled { break }
             await fetchMessages()
+        }
+    }
+
+    private func recallMessage(_ msg: SupportMessage) {
+        Task {
+            do {
+                let obj = try await post(["action": "support_recall", "deviceId": SubscriptionStore.deviceId, "id": msg.id])
+                await MainActor.run {
+                    if (obj["ok"] as? Bool) != true { errorText = (obj["error"] as? String) ?? L("撤回失败") }
+                    else { errorText = "" }
+                }
+                await fetchMessages()
+            } catch {
+                await MainActor.run { errorText = L("网络错误，请稍后重试") }
+            }
+        }
+    }
+
+    private func deleteMessage(_ msg: SupportMessage) {
+        Task {
+            do {
+                let obj = try await post(["action": "support_delete_message", "deviceId": SubscriptionStore.deviceId, "id": msg.id])
+                await MainActor.run {
+                    if (obj["ok"] as? Bool) != true { errorText = (obj["error"] as? String) ?? L("删除失败") }
+                    else { errorText = "" }
+                }
+                await fetchMessages()
+            } catch {
+                await MainActor.run { errorText = L("网络错误，请稍后重试") }
+            }
         }
     }
 
