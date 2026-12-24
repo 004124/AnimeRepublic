@@ -146,8 +146,11 @@ struct AdminGiftCardsPage: View {
         var newCards: [AdminGiftCard] = []
         for _ in 0..<n {
             let raw = UUID().uuidString.replacingOccurrences(of: "-", with: "").uppercased()
-            let code = "GT-" + raw.prefix(4) + "-" + raw.dropFirst(4).prefix(4) + "-" + raw.dropFirst(8).prefix(4)
-            newCards.append(AdminGiftCard(code: String(code), days: d, expiresAt: exp, note: note.trimmingCharacters(in: .whitespacesAndNewlines)))
+            let p1 = String(raw.prefix(4))
+            let p2 = String(raw.dropFirst(4).prefix(4))
+            let p3 = String(raw.dropFirst(8).prefix(4))
+            let code = "GT-\(p1)-\(p2)-\(p3)"
+            newCards.append(AdminGiftCard(code: code, days: d, expiresAt: exp, note: note.trimmingCharacters(in: .whitespacesAndNewlines)))
         }
         cards.insert(contentsOf: newCards, at: 0)
         saving = true
