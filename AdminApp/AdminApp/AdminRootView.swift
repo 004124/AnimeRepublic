@@ -10,6 +10,7 @@ enum AdminPage: String, CaseIterable, Identifiable {
     case notices
     case giftcards
     case live
+    case support
 
     var id: String { rawValue }
 
@@ -22,6 +23,7 @@ enum AdminPage: String, CaseIterable, Identifiable {
         case .notices: return "通知管理"
         case .giftcards: return "礼品卡管理"
         case .live: return "直播源管理"
+        case .support: return "客服消息"
         }
     }
 
@@ -34,6 +36,7 @@ enum AdminPage: String, CaseIterable, Identifiable {
         case .notices: return "远程发送通知到前端 App"
         case .giftcards: return "生成礼品卡，前端兑换 VIP 会员"
         case .live: return "新增 / 编辑 / 排序 / 启停 / 权限"
+        case .support: return "查看并回复用户联系客服消息"
         }
     }
 
@@ -46,6 +49,7 @@ enum AdminPage: String, CaseIterable, Identifiable {
         case .notices: return "bell.fill"
         case .giftcards: return "gift.fill"
         case .live: return "tv.fill"
+        case .support: return "bubble.left.and.bubble.right.fill"
         }
     }
 }
@@ -130,6 +134,8 @@ struct AdminRootView: View {
                             AdminGiftCardsPage()
                         case .live:
                             AdminLiveSourcesPage()
+                        case .support:
+                            AdminSupportPage()
                         }
                     }
                     .padding(.horizontal, 16)
@@ -333,6 +339,7 @@ struct AdminRootView: View {
                 drawerItem(.notices)
                 drawerItem(.giftcards)
                 drawerItem(.live)
+                drawerItem(.support)
             }
             .padding(.horizontal, 8)
             Spacer()

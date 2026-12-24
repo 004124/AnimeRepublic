@@ -128,8 +128,7 @@ struct AdminGiftCardsPage: View {
             Alert(title: Text("删除礼品卡？"),
                   message: Text("删除已兑换礼品卡可能影响用户会员到期时间及 VIP 权限"),
                   primaryButton: .destructive(Text("删除")) {
-                      cards.removeAll { $0.code == card.code }
-                      Task { _ = await store.saveGiftCards(cards) }
+                      Task { _ = await store.deleteGiftCard(code: card.code) }
                   },
                   secondaryButton: .cancel(Text("取消")))
         }

@@ -268,9 +268,9 @@ struct AdminUserEditView: View {
         _blocked = State(initialValue: user.blocked)
         _permissions = State(initialValue: user.permissions)
         _disabled = State(initialValue: Set(user.sourceDisabledKeys))
-        _vipEnabled = State(initialValue: user.vipExpireRaw != nil)
-        _vipExpireDate = State(initialValue: user.vipExpireDate ?? Date().addingTimeInterval(30 * 24 * 3600))
-        _longTermGrants = State(initialValue: user.disabledSources.contains(AdminUserMeta.longTermGrantsMarker))
+        _vipEnabled = State(initialValue: user.isVIPActive || user.vipExpireRaw != nil)
+        _vipExpireDate = State(initialValue: user.vipExpireDate ?? user.vipUntil.flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date().addingTimeInterval(30 * 24 * 3600))
+        _longTermGrants = State(initialValue: (user.longTermGrants ?? false) || user.disabledSources.contains(AdminUserMeta.longTermGrantsMarker))
     }
 
     var body: some View {
@@ -418,12 +418,15 @@ struct AdminUserEditView: View {
             }
             .navigationTitle("编辑用户")
             .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: vipEnabled) { newValue in
+                if newValue { disabled = [] }
+            }
             .onAppear {
                 if !sourcesInitialized {
                     sourcesInitialized = true
-                    if vipEnabled && !user.disabledSources.contains(AdminUserMeta.vipConfiguredMarker) {
+                    if vipEnabled && !user.hasConfiguredSources {
                         disabled = []
-                    } else if !user.sourcesConfigured {
+                    } else if !user.hasConfiguredSources {
                         let all = Set(store.mergedAllSources.map { $0.key })
                         disabled = all.subtracting(["comiccity", "live:builtin"])
                     }
@@ -468,29 +471,24 @@ struct AdminUserEditView: View {
     private func save() {
         saving = true
         let allKeys = store.mergedAllSources.map { $0.key }
-        var payloadDisabled = allKeys.filter { disabled.contains($0) }
-        payloadDisabled.append(AdminUserMeta.configuredMarker)
-        if longTermGrants {
-            payloadDisabled.append(AdminUserMeta.longTermGrantsMarker)
-        }
-        if vipEnabled {
-            payloadDisabled.append(AdminUserMeta.vipConfiguredMarker)
-            let iso = ISO8601DateFormatter()
-            iso.formatOptions = [.withInternetDateTime]
-            payloadDisabled.append(AdminUserMeta.vipUntilPrefix + iso.string(from: vipExpireDate))
-        }
-        let payload = payloadDisabled
+        let payloadDisabled = allKeys.filter { disabled.contains($0) }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime]
+        let manualUntil: String? = (vipEnabled || user.vipExpireRaw != nil) ? iso.string(from: vipExpireDate) : nil
         Task {
             let ok = await store.saveUser(id: user.id, name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                                           nickname: nickname.trimmingCharacters(in: .whitespacesAndNewlines),
                                           bio: bio.trimmingCharacters(in: .whitespacesAndNewlines),
-                                          permissions: permissions, disabledSources: payload, blocked: blocked)
+                                          permissions: permissions, disabledSources: payloadDisabled, blocked: blocked,
+                                          vipEnabled: vipEnabled, vipManualUntil: manualUntil,
+                                          longTermGrants: longTermGrants, sourcesConfigured: true)
             await MainActor.run {
                 saving = false
                 if ok { dismiss() }
             }
         }
     }
+
 }
 
 

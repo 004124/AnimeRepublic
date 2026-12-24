@@ -392,6 +392,7 @@ struct AnimeSettingsView: View {
     @State private var showLangConfirm = false
     @State private var showEditProfile = false
     @State private var showGiftCard = false
+    @State private var showSupport = false
 
     private var version: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
@@ -428,9 +429,12 @@ struct AnimeSettingsView: View {
                             Button {
                                 showGiftCard = true
                             } label: {
-                                settingsRow(icon: "gift.fill", color: .white,
+                                settingsRow(icon: "gift.fill", color: AnimeColor.orange,
                                             title: L("礼品卡兑换"),
                                             detail: L("兑换 VIP 会员"))
+                                    .background(
+                                        LinearGradient(colors: [AnimeColor.orange.opacity(0.20), AnimeColor.blue.opacity(0.10)], startPoint: .leading, endPoint: .trailing)
+                                    )
                             }
                             .buttonStyle(.plain)
 
@@ -547,7 +551,11 @@ struct AnimeSettingsView: View {
                 .environmentObject(store)
                 .environmentObject(toast)
         }
+        .sheet(isPresented: $showSupport) {
+            SupportChatView()
+        }
         .onAppear {
+            SubscriptionStore.shared.refreshRemoteConfig(force: true)
             Task { await profile.refresh() }
         }
         .fullScreenCover(isPresented: $showSubscriptions) {
@@ -626,10 +634,17 @@ struct AnimeSettingsView: View {
 
             Spacer()
 
-            Image(systemName: "bell")
-                .font(AnimeFont.s(size: 17, weight: .medium))
-                .foregroundStyle(.clear)
-                .frame(width: 38, height: 38)
+            Button {
+                showSupport = true
+            } label: {
+                Image(systemName: "message.fill")
+                    .font(AnimeFont.s(size: 16, weight: .medium))
+                    .foregroundStyle(Color.primary.opacity(0.85))
+                    .frame(width: 38, height: 38)
+                    .background(Color.primary.opacity(0.06), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("联系客服"))
         }
         .padding(.top, 4)
         .environment(\.layoutDirection, .leftToRight)
@@ -832,19 +847,20 @@ struct AnimeSettingsView: View {
     }
 
     private func settingsRow(icon: String, color: Color, title: String, detail: String) -> some View {
-        HStack(spacing: 12) {
+        let highlighted = icon == "gift.fill"
+        return HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(AnimeFont.s(size: 15, weight: .medium))
-                .foregroundStyle(Color.primary.opacity(0.72))
+                .foregroundStyle(highlighted ? color : Color.primary.opacity(0.72))
                 .frame(width: 24, height: 24)
             Text(L(title))
-                .font(AnimeFont.s(size: 14, weight: .medium))
-                .foregroundStyle(Color.primary.opacity(0.92))
+                .font(AnimeFont.s(size: 14, weight: highlighted ? .bold : .medium))
+                .foregroundStyle(highlighted ? color : Color.primary.opacity(0.92))
             Spacer()
             if !detail.isEmpty {
                 Text(detail)
-                    .font(AnimeFont.s(size: 12))
-                    .foregroundStyle(Color.primary.opacity(0.42))
+                    .font(AnimeFont.s(size: 12, weight: highlighted ? .semibold : .regular))
+                    .foregroundStyle(highlighted ? color.opacity(0.85) : Color.primary.opacity(0.42))
                     .lineLimit(1)
             }
             Image(systemName: "chevron.right")
@@ -925,6 +941,7 @@ struct OfficialNoticeBadge: View {
 }
 
 struct AnimeNoticesPageView: View {
+    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: SubscriptionStore
     @State private var selectedNotice: RemoteNotice?
     @State private var chromeToken = UUID().uuidString
@@ -987,9 +1004,15 @@ struct AnimeNoticesPageView: View {
             }
             .hidden()
         )
-        .navigationTitle("通知消息")
+        .navigationTitle(L("通知消息"))
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
         .toolbar(.visible, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                AnimeNavCircleButton(icon: "chevron.left") { dismiss() }
+            }
+        }
         .onAppear {
             store.markNoticesRead()
             AppChromeState.shared.hideDock(chromeToken)
@@ -1051,6 +1074,7 @@ struct AnimeNoticeRow: View {
 
 struct AnimeNoticeDetailView: View {
     let notice: RemoteNotice
+    @Environment(\.dismiss) private var dismiss
     @State private var chromeToken = UUID().uuidString
 
     var body: some View {
@@ -1098,9 +1122,15 @@ struct AnimeNoticeDetailView: View {
                 .padding(.bottom, 30)
             }
         }
-        .navigationTitle("通知详情")
+        .navigationTitle(L("通知详情"))
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
         .toolbar(.visible, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                AnimeNavCircleButton(icon: "chevron.left") { dismiss() }
+            }
+        }
         .onAppear { AppChromeState.shared.hideDock(chromeToken) }
         .onDisappear { AppChromeState.shared.showDock(chromeToken) }
         .environment(\.layoutDirection, .leftToRight)
@@ -1134,10 +1164,7 @@ struct UserProfileEditSheet: View {
                                 .foregroundStyle(Color.primary.opacity(0.5))
                         }
                         Spacer()
-                        Button(L("关闭")) { dismiss() }
-                            .font(AnimeFont.s(size: 14, weight: .semibold))
-                            .foregroundStyle(AnimeColor.blue)
-                            .buttonStyle(.plain)
+                        AnimeNavCircleButton(icon: "xmark") { dismiss() }
                     }
 
                     HStack(spacing: 14) {
@@ -1473,14 +1500,19 @@ struct GiftCardRedeemSheet: View {
     }
 
     private func redeem() {
-        let result = store.redeemGiftCard(code)
-        message = result.message
-        succeeded = result.ok
-        if result.ok {
-            code = ""
-            toast.show(result.message)
-            successRecord = store.lastGiftCardRedeem
-            showSuccess = successRecord != nil
+        let input = code
+        Task {
+            let result = await store.redeemGiftCard(input)
+            await MainActor.run {
+                message = result.message
+                succeeded = result.ok
+                if result.ok {
+                    code = ""
+                    toast.show(result.message)
+                    successRecord = store.lastGiftCardRedeem
+                    showSuccess = successRecord != nil
+                }
+            }
         }
     }
 }

@@ -9,6 +9,7 @@ struct AnimeDetailView: View {
     @EnvironmentObject private var toast: AnimeToastCenter
     @EnvironmentObject private var store: SubscriptionStore
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
 
     @State private var detail: AnimeDetail?
     @State private var sources: [AnimeSource] = []
@@ -139,7 +140,13 @@ struct AnimeDetailView: View {
         .ignoresSafeArea(edges: [.top, .bottom])
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
         .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                AnimeNavCircleButton(icon: "chevron.left") { dismiss() }
+            }
+        }
         .fullScreenCover(item: $playRequest) { req in
             AnimePlayerView(request: req, onClose: { playRequest = nil })
                 .environmentObject(library)

@@ -358,13 +358,7 @@ final class AdminStore: ObservableObject {
     }
 
     func loadGiftCards() -> [AdminGiftCard] {
-        guard let src = (state?.customSources ?? []).first(where: { $0.key == AdminNoticeMarker.giftCardKey }),
-              let data = src.ext.data(using: .utf8) else { return [] }
-        if let list = try? JSONDecoder().decode([AdminGiftCard].self, from: data) { return list }
-        if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let arr = obj["cards"] as? [[String: Any]],
-           let arrData = try? JSONSerialization.data(withJSONObject: arr),
-           let list = try? JSONDecoder().decode([AdminGiftCard].self, from: arrData) { return list }
+        if let list = state?.giftCards { return list }
         return []
     }
 
@@ -375,22 +369,15 @@ final class AdminStore: ObservableObject {
             if let n = card.note, !n.isEmpty { d["note"] = n }
             return d
         }
-        let ext = (try? JSONSerialization.data(withJSONObject: payload))
-            .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
-        let key = AdminNoticeMarker.giftCardKey
-        let existing = (state?.customSources ?? []).first(where: { $0.key == key })
-        return await saveSource(id: existing?.id, name: "礼品卡配置", key: key, api: "https://drpy.local/meta",
-                                ext: ext, type: 1, searchable: false, enabled: true, duration: "", renew: "")
+        return await perform("save_gift_cards", extra: ["cards": payload])
+    }
+
+    func deleteGiftCard(code: String) async -> Bool {
+        return await perform("delete_gift_card", extra: ["code": code])
     }
 
     func loadLiveSources() -> [AdminLiveSource] {
-        guard let src = (state?.customSources ?? []).first(where: { $0.key == AdminNoticeMarker.liveSourceKey }),
-              let data = src.ext.data(using: .utf8) else { return [] }
-        if let list = try? JSONDecoder().decode([AdminLiveSource].self, from: data) { return list }
-        if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let arr = obj["sources"] as? [[String: Any]],
-           let arrData = try? JSONSerialization.data(withJSONObject: arr),
-           let list = try? JSONDecoder().decode([AdminLiveSource].self, from: arrData) { return list }
+        if let list = state?.liveSources { return list }
         return []
     }
 
@@ -403,12 +390,7 @@ final class AdminStore: ObservableObject {
                 "createdAt": src.createdAt, "updatedAt": src.updatedAt
             ]
         }
-        let ext = (try? JSONSerialization.data(withJSONObject: payload))
-            .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
-        let key = AdminNoticeMarker.liveSourceKey
-        let existing = (state?.customSources ?? []).first(where: { $0.key == key })
-        return await saveSource(id: existing?.id, name: "直播源配置", key: key, api: "https://drpy.local/meta",
-                                ext: ext, type: 1, searchable: false, enabled: true, duration: "", renew: "")
+        return await perform("save_live_sources", extra: ["sources": payload])
     }
 
     func saveBuiltin(_ items: [BuiltinSource]) async -> Bool {
@@ -563,8 +545,10 @@ final class AdminStore: ObservableObject {
         return await perform("delete_source", extra: ["id": id])
     }
 
-    func saveUser(id: String, name: String, nickname: String, bio: String, permissions: AdminPermissions, disabledSources: [String], blocked: Bool) async -> Bool {
-        return await perform("save_user", extra: [
+    func saveUser(id: String, name: String, nickname: String, bio: String, permissions: AdminPermissions,
+                    disabledSources: [String], blocked: Bool, vipEnabled: Bool = true,
+                    vipManualUntil: String? = nil, longTermGrants: Bool = false, sourcesConfigured: Bool = true) async -> Bool {
+        var payload: [String: Any] = [
             "id": id,
             "name": name,
             "nickname": nickname,
@@ -576,8 +560,13 @@ final class AdminStore: ObservableObject {
                 "deleteSources": permissions.deleteSources
             ],
             "disabledSources": disabledSources,
-            "blocked": blocked
-        ])
+            "blocked": blocked,
+            "vipEnabled": vipEnabled,
+            "longTermGrants": longTermGrants,
+            "sourcesConfigured": sourcesConfigured
+        ]
+        if let v = vipManualUntil, !v.isEmpty { payload["vipManualUntil"] = v } else { payload["vipManualUntil"] = NSNull() }
+        return await perform("save_user", extra: payload)
     }
 
     func toggleBlock(user: AdminUser) async -> Bool {
@@ -585,13 +574,26 @@ final class AdminStore: ObservableObject {
     }
 
     func deleteUser(id: String) async -> Bool {
-        // 不直接删掉记录（删掉后服务端会按新用户默认下发一个源）；
-        // 改为写入删除标记并关闭全部源，前端识别后什么都不展示。
-        let keys = mergedAllSources.map { $0.key }
-        var disabled = keys
-        disabled.append(AdminUserMeta.configuredMarker)
-        return await saveUser(id: id, name: AdminUserMeta.deletedName, nickname: "", bio: "",
-                              permissions: .none, disabledSources: disabled, blocked: false)
+        return await perform("delete_user", extra: ["id": id])
+    }
+
+    func fetchSupportConversations() async -> [AdminSupportConversation] {
+        do {
+            let resp = try await AdminAPI.shared.call(action: "support_list")
+            if resp.ok { return resp.conversations ?? [] }
+            errorText = resp.error?.isEmpty == false ? resp.error : "读取客服消息失败"
+        } catch {
+            errorText = error.localizedDescription
+        }
+        return []
+    }
+
+    func replySupport(deviceId: String, text: String) async -> Bool {
+        return await perform("support_reply", extra: ["deviceId": deviceId, "text": text])
+    }
+
+    func markSupportRead(deviceId: String) async -> Bool {
+        return await perform("support_mark_read", extra: ["deviceId": deviceId])
     }
 
     func uploadAvatar(_ data: Data, mime: String) async -> Bool {

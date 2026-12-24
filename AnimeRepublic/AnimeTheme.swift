@@ -375,3 +375,22 @@ struct BlurredPosterBackground: View {
         }
     }
 }
+
+// MARK: - 统一圆形返回 / 关闭按钮（之前的样式）
+
+struct AnimeNavCircleButton: View {
+    let icon: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.primary.opacity(0.86))
+                .frame(width: 36, height: 36)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.8))
+        }
+        .buttonStyle(.plain)
+    }
+}

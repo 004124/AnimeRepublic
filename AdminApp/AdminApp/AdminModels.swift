@@ -31,6 +31,13 @@ struct AdminUser: Codable, Identifiable, Hashable {
     var permissions: AdminPermissions
     var blocked: Bool
     var relLast: String?
+    var deleted: Bool?
+    var vipEnabled: Bool?
+    var vipManualUntil: String?
+    var vipUntil: String?
+    var isVip: Bool?
+    var longTermGrants: Bool?
+    var sourcesConfigured: Bool?
 
     var displayName: String {
         if let nick = nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !nick.isEmpty { return nick }
@@ -41,14 +48,15 @@ struct AdminUser: Codable, Identifiable, Hashable {
         let s = displayName
         return String(s.prefix(1)).uppercased()
     }
-    var isDeleted: Bool { name == AdminUserMeta.deletedName }
+    var isDeleted: Bool { deleted == true || name == AdminUserMeta.deletedName }
     var sourceDisabledKeys: [String] {
         disabledSources.filter { !$0.hasPrefix("__") }
     }
-    var sourcesConfigured: Bool {
-        disabledSources.contains(AdminUserMeta.configuredMarker)
+    var hasConfiguredSources: Bool {
+        sourcesConfigured == true || disabledSources.contains(AdminUserMeta.configuredMarker) || !sourceDisabledKeys.isEmpty
     }
     var vipExpireRaw: String? {
+        if let v = vipManualUntil, !v.isEmpty { return v }
         guard let item = disabledSources.first(where: { $0.hasPrefix(AdminUserMeta.vipUntilPrefix) }) else { return nil }
         return String(item.dropFirst(AdminUserMeta.vipUntilPrefix.count))
     }
@@ -65,11 +73,23 @@ struct AdminUser: Codable, Identifiable, Hashable {
         return f.date(from: raw)
     }
     var isVIPActive: Bool {
+        if let v = isVip { return v }
         guard let d = vipExpireDate else { return false }
         return d > Date()
     }
     var vipExpireLabel: String? {
+        if let raw = vipUntil, !raw.isEmpty, let d = parseISO(raw) { return format(d) }
         guard let d = vipExpireDate else { return nil }
+        return format(d)
+    }
+    private func parseISO(_ raw: String) -> Date? {
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = iso.date(from: raw) { return d }
+        iso.formatOptions = [.withInternetDateTime]
+        return iso.date(from: raw)
+    }
+    private func format(_ d: Date) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
         f.dateFormat = "yyyy-MM-dd HH:mm"
@@ -248,8 +268,31 @@ struct AdminState: Codable, Hashable {
     var customSources: [CustomSource]
     var users: [AdminUser]
     var notices: [AdminNotice]
+    var liveSources: [AdminLiveSource]?
+    var giftCards: [AdminGiftCard]?
     var allSources: [AdminSourceOption]
     var stats: AdminStats
+}
+
+struct AdminSupportMessage: Codable, Identifiable, Hashable {
+    var id: String
+    var deviceId: String?
+    var sender: String
+    var text: String
+    var createdAt: String?
+    var readUser: Bool?
+    var readAdmin: Bool?
+}
+
+struct AdminSupportConversation: Codable, Identifiable, Hashable {
+    var deviceId: String
+    var name: String?
+    var nickname: String?
+    var avatarUrl: String?
+    var unreadAdmin: Int?
+    var lastAt: String?
+    var messages: [AdminSupportMessage]?
+    var id: String { deviceId }
 }
 
 struct AdminAPIResponse: Codable {
@@ -257,4 +300,6 @@ struct AdminAPIResponse: Codable {
     let msg: String?
     let error: String?
     let state: AdminState?
+    let conversations: [AdminSupportConversation]?
+    let message: AdminSupportMessage?
 }
