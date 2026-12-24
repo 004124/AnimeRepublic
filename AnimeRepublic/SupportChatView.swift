@@ -19,6 +19,7 @@ struct SupportChatView: View {
     @State private var sending = false
     @State private var errorText = ""
     @State private var lastIDs = Set<String>()
+    @State private var chromeToken = UUID().uuidString
 
     private let endpoint = URL(string: "https://ab.tizkornews.top/remote-config/user_api.php")!
 
@@ -109,6 +110,8 @@ struct SupportChatView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .onAppear { AppChromeState.shared.hideDock(chromeToken) }
+        .onDisappear { AppChromeState.shared.showDock(chromeToken) }
         .task { await pollLoop() }
     }
 

@@ -331,6 +331,9 @@ struct VLCPlayerScreen: View {
                         .lineLimit(1)
                 }
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background { AnimeGlassCapsuleBackground() }
             Text("VLC 解码")
                 .font(AnimeFont.s(size: 10, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.75))
@@ -346,137 +349,147 @@ struct VLCPlayerScreen: View {
 
     private var bottomPanel: some View {
         VStack(spacing: 10) {
-            AnimeSeekBar(value: scrubbing ? scrubValue : controller.currentTime,
-                         total: max(controller.duration, 0.01)) { editing in
-                if editing {
-                    scrubbing = true
-                    scrubValue = controller.currentTime
-                    bump()
-                } else {
-                    scrubbing = false
-                    controller.seek(to: scrubValue)
+            VStack(spacing: 5) {
+                AnimeSeekBar(value: scrubbing ? scrubValue : controller.currentTime,
+                             total: max(controller.duration, 0.01)) { editing in
+                    if editing {
+                        scrubbing = true
+                        scrubValue = controller.currentTime
+                        bump()
+                    } else {
+                        scrubbing = false
+                        controller.seek(to: scrubValue)
+                        bump()
+                    }
+                } onChanged: { newValue in
+                    scrubValue = newValue
                     bump()
                 }
-            } onChanged: { newValue in
-                scrubValue = newValue
-                bump()
+                HStack {
+                    Text(fmtTime(scrubbing ? scrubValue : controller.currentTime))
+                    Spacer()
+                    Text(fmtTime(controller.duration))
+                }
+                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.78))
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background { AnimeGlassCapsuleBackground() }
 
-            HStack {
-                Text(fmtTime(scrubbing ? scrubValue : controller.currentTime))
-                Spacer()
-                Text(fmtTime(controller.duration))
-            }
-            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-            .foregroundStyle(.white.opacity(0.72))
-
-            HStack(spacing: 6) {
-                if hasEpisodes {
-                    Button { switchEpisode(request.currentIndex - 1) } label: {
-                        Image(systemName: "backward.end.fill")
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(request.currentIndex > 0 ? .white : .white.opacity(0.3))
-                            .frame(width: 40, height: 40)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(request.currentIndex <= 0)
-                }
-
-                Button {
-                    controller.togglePlay()
-                    bump()
-                } label: {
-                    Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 21, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 46, height: 40)
-                }
-                .buttonStyle(.plain)
-
-                if hasEpisodes {
-                    Button { switchEpisode(request.currentIndex + 1) } label: {
-                        Image(systemName: "forward.end.fill")
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(request.currentIndex + 1 < request.episodes.count ? .white : .white.opacity(0.3))
-                            .frame(width: 40, height: 40)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(request.currentIndex + 1 >= request.episodes.count)
-                }
-
-                Spacer(minLength: 0)
-
-                Menu {
-                    ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { value in
-                        Button {
-                            controller.setSpeed(value)
-                            bump()
-                        } label: {
-                            if abs(controller.speed - value) < 0.01 {
-                                Label(speedText(value), systemImage: "checkmark")
-                            } else {
-                                Text(speedText(value))
-                            }
+            HStack(spacing: 10) {
+                HStack(spacing: 2) {
+                    if hasEpisodes {
+                        Button { switchEpisode(request.currentIndex - 1) } label: {
+                            Image(systemName: "backward.end.fill")
+                                .font(.system(size: 19, weight: .semibold))
+                                .foregroundStyle(request.currentIndex > 0 ? .white : .white.opacity(0.3))
+                                .frame(width: 42, height: 40)
                         }
+                        .buttonStyle(.plain)
+                        .disabled(request.currentIndex <= 0)
                     }
-                } label: {
-                    Text(speedText(controller.speed))
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8)
-                        .frame(height: 32)
-                        .background(.white.opacity(0.16), in: Capsule())
-                }
 
-                Menu {
-                    ForEach(0..<4, id: \.self) { idx in
-                        Button {
-                            controller.setAspectMode(idx)
-                            bump()
-                        } label: {
-                            if controller.aspectMode == idx {
-                                Label(aspectLabel(idx), systemImage: "checkmark")
-                            } else {
-                                Text(aspectLabel(idx))
-                            }
-                        }
-                    }
-                } label: {
-                    Text(aspectLabel(controller.aspectMode))
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8)
-                        .frame(height: 32)
-                        .background(.white.opacity(0.16), in: Capsule())
-                }
-
-                if hasEpisodes {
                     Button {
-                        showEpisodes = true
+                        controller.togglePlay()
                         bump()
                     } label: {
-                        Image(systemName: "list.bullet")
+                        Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 21, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 46, height: 40)
+                    }
+                    .buttonStyle(.plain)
+
+                    if hasEpisodes {
+                        Button { switchEpisode(request.currentIndex + 1) } label: {
+                            Image(systemName: "forward.end.fill")
+                                .font(.system(size: 19, weight: .semibold))
+                                .foregroundStyle(request.currentIndex + 1 < request.episodes.count ? .white : .white.opacity(0.3))
+                                .frame(width: 42, height: 40)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(request.currentIndex + 1 >= request.episodes.count)
+                    }
+                }
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .background { AnimeGlassCapsuleBackground() }
+
+                Spacer(minLength: 6)
+
+                HStack(spacing: 3) {
+                    Menu {
+                        ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { value in
+                            Button {
+                                controller.setSpeed(value)
+                                bump()
+                            } label: {
+                                if abs(controller.speed - value) < 0.01 {
+                                    Label(speedText(value), systemImage: "checkmark")
+                                } else {
+                                    Text(speedText(value))
+                                }
+                            }
+                        }
+                    } label: {
+                        Text(speedText(controller.speed))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 2)
+                            .frame(height: 34)
+                    }
+
+                    Menu {
+                        ForEach(0..<4, id: \.self) { idx in
+                            Button {
+                                controller.setAspectMode(idx)
+                                bump()
+                            } label: {
+                                if controller.aspectMode == idx {
+                                    Label(aspectLabel(idx), systemImage: "checkmark")
+                                } else {
+                                    Text(aspectLabel(idx))
+                                }
+                            }
+                        }
+                    } label: {
+                        Text(aspectLabel(controller.aspectMode))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 2)
+                            .frame(height: 34)
+                    }
+
+                    if hasEpisodes {
+                        Button {
+                            showEpisodes = true
+                            bump()
+                        } label: {
+                            Image(systemName: "list.bullet")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 34, height: 34)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Button {
+                        landscape.toggle()
+                        AnimeAppDelegate.orientationLock = landscape ? .landscapeRight : .portrait
+                        AnimeOrientation.force(landscape ? .landscapeRight : .portrait)
+                        bump()
+                    } label: {
+                        Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.white)
-                            .frame(width: 36, height: 32)
-                            .background(.white.opacity(0.16), in: Capsule())
+                            .frame(width: 34, height: 34)
                     }
                     .buttonStyle(.plain)
                 }
-
-                Button {
-                    landscape.toggle()
-                    AnimeAppDelegate.orientationLock = landscape ? .landscapeRight : .portrait
-                    AnimeOrientation.force(landscape ? .landscapeRight : .portrait)
-                    bump()
-                } label: {
-                    Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 36, height: 32)
-                        .background(.white.opacity(0.16), in: Capsule())
-                }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background { AnimeGlassCapsuleBackground() }
             }
         }
         .padding(.horizontal, 18)

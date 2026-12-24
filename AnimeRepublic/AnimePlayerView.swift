@@ -945,14 +945,15 @@ struct AnimePlayerView: View {
                     Text(request.isLive ? vm.episodeTitle : request.animeName)
                         .font(AnimeFont.s(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.6), radius: 4, x: 0, y: 1)
                         .lineLimit(1)
                     Text(request.isLive ? "直播 · " + request.source.name : (request.source.quality.isEmpty ? vm.episodeTitle : vm.episodeTitle + " · " + request.source.quality))
                         .font(AnimeFont.s(size: 12))
                         .foregroundStyle(.white.opacity(0.8))
-                        .shadow(color: .black.opacity(0.6), radius: 4, x: 0, y: 1)
                         .lineLimit(1)
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .background { AnimeGlassCapsuleBackground() }
 
                 Spacer(minLength: 0)
             }
@@ -1125,7 +1126,7 @@ struct AnimePlayerView: View {
     }
 
     private var progressSection: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 5) {
             AnimeSeekBar(value: scrubbing ? scrubValue : vm.currentTime,
                          total: max(vm.duration, 0.01)) { editing in
                 if editing {
@@ -1146,171 +1147,173 @@ struct AnimePlayerView: View {
                 Text(timeText(vm.duration))
             }
             .font(AnimeFont.s(size: 11.5, weight: .medium, design: .monospaced))
-            .foregroundStyle(.white.opacity(0.72))
+            .foregroundStyle(.white.opacity(0.78))
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background { AnimeGlassCapsuleBackground() }
     }
 
     private var bottomButtons: some View {
-        HStack(spacing: 6) {
-            Button {
-                vm.previousEpisode()
-                vm.bumpInteraction()
-            } label: {
-                Image(systemName: "backward.end.fill")
-                    .font(AnimeFont.s(size: 19, weight: .semibold))
-                    .foregroundStyle(vm.hasPrevious ? .white : .white.opacity(0.3))
-                    .shadow(color: .black.opacity(0.55), radius: 4, x: 0, y: 1)
-                    .frame(width: 40, height: 40)
+        HStack(spacing: 10) {
+            HStack(spacing: 2) {
+                Button {
+                    vm.previousEpisode()
+                    vm.bumpInteraction()
+                } label: {
+                    Image(systemName: "backward.end.fill")
+                        .font(AnimeFont.s(size: 19, weight: .semibold))
+                        .foregroundStyle(vm.hasPrevious ? .white : .white.opacity(0.3))
+                        .frame(width: 42, height: 40)
+                }
+                .buttonStyle(.plain)
+                .disabled(!vm.hasPrevious)
+
+                Button {
+                    vm.togglePlay()
+                    vm.bumpInteraction()
+                } label: {
+                    Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
+                        .font(AnimeFont.s(size: 21, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 46, height: 40)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    vm.nextEpisode()
+                    vm.bumpInteraction()
+                } label: {
+                    Image(systemName: "forward.end.fill")
+                        .font(AnimeFont.s(size: 19, weight: .semibold))
+                        .foregroundStyle(vm.hasNext ? .white : .white.opacity(0.3))
+                        .frame(width: 42, height: 40)
+                }
+                .buttonStyle(.plain)
+                .disabled(!vm.hasNext)
             }
-            .buttonStyle(.plain)
-            .disabled(!vm.hasPrevious)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background { AnimeGlassCapsuleBackground() }
 
-            Button {
-                vm.togglePlay()
-                vm.bumpInteraction()
-            } label: {
-                Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
-                    .font(AnimeFont.s(size: 21, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.55), radius: 4, x: 0, y: 1)
-                    .frame(width: 42, height: 40)
-            }
-            .buttonStyle(.plain)
+            Spacer(minLength: 6)
 
-            Button {
-                vm.nextEpisode()
-                vm.bumpInteraction()
-            } label: {
-                Image(systemName: "forward.end.fill")
-                    .font(AnimeFont.s(size: 19, weight: .semibold))
-                    .foregroundStyle(vm.hasNext ? .white : .white.opacity(0.3))
-                    .shadow(color: .black.opacity(0.55), radius: 4, x: 0, y: 1)
-                    .frame(width: 40, height: 40)
-            }
-            .buttonStyle(.plain)
-            .disabled(!vm.hasNext)
-
-            Spacer(minLength: 0)
-
-            Menu {
-                ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { value in
-                    Button {
-                        vm.setSpeed(value)
-                        vm.bumpInteraction()
-                    } label: {
-                        if abs(vm.speed - value) < 0.01 {
-                            Label(speedText(value), systemImage: "checkmark")
-                        } else {
-                            Text(speedText(value))
+            HStack(spacing: 3) {
+                Menu {
+                    ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { value in
+                        Button {
+                            vm.setSpeed(value)
+                            vm.bumpInteraction()
+                        } label: {
+                            if abs(vm.speed - value) < 0.01 {
+                                Label(speedText(value), systemImage: "checkmark")
+                            } else {
+                                Text(speedText(value))
+                            }
                         }
                     }
+                } label: {
+                    Text(speedText(vm.speed))
+                        .font(AnimeFont.s(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 2)
+                        .frame(height: 34)
                 }
-            } label: {
-                Text(speedText(vm.speed))
-                    .font(AnimeFont.s(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .frame(height: 32)
-                    .background(.white.opacity(0.16), in: Capsule())
-            }
 
-            Menu {
-                ForEach(0..<4, id: \.self) { idx in
-                    Button {
-                        aspectMode = idx
-                        vm.bumpInteraction()
-                    } label: {
-                        if aspectMode == idx {
-                            Label(aspectLabel(idx), systemImage: "checkmark")
-                        } else {
-                            Text(aspectLabel(idx))
+                Menu {
+                    ForEach(0..<4, id: \.self) { idx in
+                        Button {
+                            aspectMode = idx
+                            vm.bumpInteraction()
+                        } label: {
+                            if aspectMode == idx {
+                                Label(aspectLabel(idx), systemImage: "checkmark")
+                            } else {
+                                Text(aspectLabel(idx))
+                            }
                         }
                     }
+                } label: {
+                    Text(aspectLabel(aspectMode))
+                        .font(AnimeFont.s(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 2)
+                        .frame(height: 34)
                 }
-            } label: {
-                Text(aspectLabel(aspectMode))
-                    .font(AnimeFont.s(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .frame(height: 32)
-                    .background(.white.opacity(0.16), in: Capsule())
-            }
 
-            Menu {
-                Button {} label: {
-                    Label("系统播放器（硬件解码）", systemImage: "checkmark")
+                Menu {
+                    Button {} label: {
+                        Label("系统播放器（硬件解码）", systemImage: "checkmark")
+                    }
+                    .disabled(true)
+
+                    Divider()
+
+                    Button {
+                        showShareSheet = true
+                        vm.bumpInteraction()
+                    } label: {
+                        Label("分享 / 用其他 App 打开", systemImage: "square.and.arrow.up")
+                    }
+
+                    Button {
+                        openExternalPlayer("vlc")
+                        vm.bumpInteraction()
+                    } label: {
+                        Label("VLC 播放", systemImage: "play.rectangle")
+                    }
+
+                    Button {
+                        openExternalPlayer("infuse")
+                        vm.bumpInteraction()
+                    } label: {
+                        Label("Infuse 播放", systemImage: "play.rectangle.fill")
+                    }
+
+                    Button {
+                        openExternalPlayer("nplayer")
+                        vm.bumpInteraction()
+                    } label: {
+                        Label("nPlayer 播放", systemImage: "play.square")
+                    }
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
                 }
-                .disabled(true)
-
-                Divider()
 
                 Button {
-                    showShareSheet = true
+                    showEpisodes = true
                     vm.bumpInteraction()
                 } label: {
-                    Label("分享 / 用其他 App 打开", systemImage: "square.and.arrow.up")
+                    Image(systemName: "list.bullet")
+                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
                 }
+                .buttonStyle(.plain)
+
+                AnimeAirPlayButton()
+                    .frame(width: 34, height: 34)
 
                 Button {
-                    openExternalPlayer("vlc")
+                    landscape.toggle()
+                    AnimeOrientation.force(landscape ? .landscapeRight : .portrait)
                     vm.bumpInteraction()
                 } label: {
-                    Label("VLC 播放", systemImage: "play.rectangle")
+                    Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
                 }
-
-                Button {
-                    openExternalPlayer("infuse")
-                    vm.bumpInteraction()
-                } label: {
-                    Label("Infuse 播放", systemImage: "play.rectangle.fill")
-                }
-
-                Button {
-                    openExternalPlayer("nplayer")
-                    vm.bumpInteraction()
-                } label: {
-                    Label("nPlayer 播放", systemImage: "play.square")
-                }
-            } label: {
-                Image(systemName: "square.and.arrow.up")
-                    .font(AnimeFont.s(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 32)
-                    .background(.white.opacity(0.16), in: Capsule())
+                .buttonStyle(.plain)
             }
-
-            Button {
-                showEpisodes = true
-                vm.bumpInteraction()
-            } label: {
-                Image(systemName: "list.bullet")
-                    .font(AnimeFont.s(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 32)
-                    .background(.white.opacity(0.16), in: Capsule())
-            }
-            .buttonStyle(.plain)
-
-            AnimeAirPlayButton()
-                .frame(width: 36, height: 32)
-                .background(.white.opacity(0.16), in: Capsule())
-
-            Button {
-                landscape.toggle()
-                AnimeOrientation.force(landscape ? .landscapeRight : .portrait)
-                vm.bumpInteraction()
-            } label: {
-                Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                    .font(AnimeFont.s(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 32)
-                    .background(.white.opacity(0.16), in: Capsule())
-            }
-            .buttonStyle(.plain)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background { AnimeGlassCapsuleBackground() }
         }
     }
-
-    // MARK: 选集面板
 
     private var episodeSheet: some View {
         VStack(alignment: .leading, spacing: 12) {

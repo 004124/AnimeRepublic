@@ -394,3 +394,15 @@ struct AnimeNavCircleButton: View {
         .buttonStyle(.plain)
     }
 }
+
+// MARK: - 高斯模糊玻璃胶囊
+
+struct AnimeGlassCapsuleBackground: View {
+    var body: some View {
+        Capsule()
+            .fill(.ultraThinMaterial)
+            .overlay(Capsule().fill(Color.black.opacity(0.12)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8))
+            .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 5)
+    }
+}

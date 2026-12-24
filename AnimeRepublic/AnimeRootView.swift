@@ -103,7 +103,7 @@ struct AnimeRootView: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     ZStack(alignment: .bottomTrailing) {
-                        AnimeTabBar(selection: $tab, hasUnreadNotices: remoteStore.hasUnreadNotice)
+                        AnimeTabBar(selection: $tab, hasUnreadNotices: remoteStore.hasUnreadNotice || remoteStore.remoteSupportUnread > 0)
                             .padding(.horizontal, 12)
                         if music.hasSession && dockState.compact {
                             MusicMiniPlayerCircle(vm: music) {
@@ -158,6 +158,7 @@ struct AnimeRootView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 30_000_000_000)
                 SubscriptionStore.shared.tickVIPClock()
+                SubscriptionStore.shared.refreshRemoteConfig()
             }
         }
         .onAppear {
@@ -255,7 +256,7 @@ struct AnimeTabBar: View {
                 Text(item.title)
                     .font(AnimeFont.s(size: 10.5, weight: isSelected ? .semibold : .medium))
             }
-            .foregroundStyle(isSelected ? Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0) : Color.primary.opacity(0.45))
+            .foregroundStyle(isSelected ? AnimeColor.blue : Color.primary.opacity(0.45))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
             .contentShape(Rectangle())

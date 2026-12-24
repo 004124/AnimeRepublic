@@ -428,7 +428,7 @@ struct AnimeSettingsView: View {
                             Button {
                                 showGiftCard = true
                             } label: {
-                                settingsRow(icon: "gift.fill", color: AnimeColor.orange,
+                                settingsRow(icon: "gift.fill", color: Color(red: 1.0, green: 0.78, blue: 0.22),
                                             title: L("礼品卡兑换"),
                                             detail: L("兑换 VIP 会员"))
                             }
@@ -866,9 +866,10 @@ struct AnimeSettingsView: View {
                     .foregroundStyle(highlighted ? color.opacity(0.85) : Color.primary.opacity(0.42))
                     .lineLimit(1)
             }
-            Image(systemName: "chevron.right")
+            Image(systemName: LangStore.isUg ? "chevron.left" : "chevron.right")
                 .font(AnimeFont.s(size: 11, weight: .semibold))
                 .foregroundStyle(Color.primary.opacity(0.28))
+                .environment(\.layoutDirection, .leftToRight)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 13)

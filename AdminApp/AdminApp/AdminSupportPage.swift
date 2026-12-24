@@ -4,61 +4,56 @@ struct AdminSupportPage: View {
     @EnvironmentObject private var store: AdminStore
     @State private var conversations: [AdminSupportConversation] = []
     @State private var loading = false
+    @State private var selectedConversation: AdminSupportConversation?
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                AdminTheme.background
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        AdminPageHeader(title: "客服消息", subtitle: "查看并回复用户联系客服消息", icon: "bubble.left.and.bubble.right.fill")
-                        if conversations.isEmpty {
-                            Text(loading ? "正在加载客服消息…" : "还没有用户消息。")
-                                .font(.system(size: 12.5)).foregroundStyle(AdminTheme.muted)
-                                .frame(maxWidth: .infinity).padding(22)
-                                .adminCard()
-                        } else {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text("会话列表").font(.system(size: 14, weight: .bold)).foregroundStyle(AdminTheme.text)
-                                ForEach(conversations) { conv in
-                                    NavigationLink {
-                                        AdminSupportChatView(conversation: conv)
-                                            .environmentObject(store)
-                                    } label: {
-                                        HStack(spacing: 8) {
-                                            VStack(alignment: .leading, spacing: 3) {
-                                                Text(conv.nickname?.isEmpty == false ? (conv.nickname ?? "") : (conv.name ?? conv.deviceId))
-                                                    .font(.system(size: 13.5, weight: .bold)).foregroundStyle(AdminTheme.text)
-                                                Text(conv.deviceId).font(.system(size: 10.5)).foregroundStyle(AdminTheme.muted).lineLimit(1)
-                                                Text("最近：\(conv.lastAt ?? "")").font(.system(size: 10.5)).foregroundStyle(AdminTheme.muted)
-                                            }
-                                            Spacer(minLength: 0)
-                                            if let unread = conv.unreadAdmin, unread > 0 {
-                                                Text("\(unread)").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
-                                                    .padding(.horizontal, 7).frame(height: 22)
-                                                    .background(AdminTheme.danger, in: Capsule())
-                                            }
-                                            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(AdminTheme.muted)
-                                        }
-                                        .padding(11)
-                                        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
-                                    }
-                                    .buttonStyle(.plain)
+        VStack(alignment: .leading, spacing: 14) {
+            AdminPageHeader(title: "客服消息", subtitle: "查看并回复用户联系客服消息", icon: "bubble.left.and.bubble.right.fill")
+            if conversations.isEmpty {
+                Text(loading ? "正在加载客服消息…" : "还没有用户消息。")
+                    .font(.system(size: 12.5)).foregroundStyle(AdminTheme.muted)
+                    .frame(maxWidth: .infinity).padding(22)
+                    .adminCard()
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("会话列表").font(.system(size: 14, weight: .bold)).foregroundStyle(AdminTheme.text)
+                    ForEach(conversations) { conv in
+                        Button {
+                            selectedConversation = conv
+                        } label: {
+                            HStack(spacing: 8) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(conv.nickname?.isEmpty == false ? (conv.nickname ?? "") : (conv.name ?? conv.deviceId))
+                                        .font(.system(size: 13.5, weight: .bold)).foregroundStyle(AdminTheme.text)
+                                    Text(conv.deviceId).font(.system(size: 10.5)).foregroundStyle(AdminTheme.muted).lineLimit(1)
+                                    Text("最近：\(conv.lastAt ?? "")").font(.system(size: 10.5)).foregroundStyle(AdminTheme.muted)
                                 }
+                                Spacer(minLength: 0)
+                                if let unread = conv.unreadAdmin, unread > 0 {
+                                    Text("\(unread)").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                                        .padding(.horizontal, 7).frame(height: 22)
+                                        .background(AdminTheme.danger, in: Capsule())
+                                }
+                                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(AdminTheme.muted)
                             }
-                            .adminCard()
+                            .padding(11)
+                            .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
                         }
-                        if let err = store.errorText, !err.isEmpty {
-                            Text(err).font(.system(size: 12)).foregroundStyle(AdminTheme.danger)
-                        }
+                        .buttonStyle(.plain)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-                    .padding(.bottom, 60)
                 }
+                .adminCard()
             }
-            .toolbar(.hidden, for: .navigationBar)
+            if let err = store.errorText, !err.isEmpty {
+                Text(err).font(.system(size: 12)).foregroundStyle(AdminTheme.danger)
+            }
+        }
+        .fullScreenCover(item: $selectedConversation) { conv in
+            NavigationStack {
+                AdminSupportChatView(conversation: conv)
+                    .environmentObject(store)
+            }
         }
         .task { await reload() }
     }
