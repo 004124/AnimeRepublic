@@ -929,30 +929,31 @@ struct AnimePlayerView: View {
     private var controlsOverlay: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Button {
-                    closePlayer()
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(AnimeFont.s(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.6), radius: 4, x: 0, y: 1)
-                        .frame(width: 46, height: 46)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                HStack(spacing: 8) {
+                    Button {
+                        closePlayer()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(AnimeFont.s(size: 17, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 30, height: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(request.isLive ? vm.episodeTitle : request.animeName)
-                        .font(AnimeFont.s(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text(request.isLive ? "直播 · " + request.source.name : (request.source.quality.isEmpty ? vm.episodeTitle : vm.episodeTitle + " · " + request.source.quality))
-                        .font(AnimeFont.s(size: 12))
-                        .foregroundStyle(.white.opacity(0.8))
-                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(request.isLive ? vm.episodeTitle : request.animeName)
+                            .font(AnimeFont.s(size: 15, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Text(request.isLive ? "直播 · " + request.source.name : (request.source.quality.isEmpty ? vm.episodeTitle : vm.episodeTitle + " · " + request.source.quality))
+                            .font(AnimeFont.s(size: 12))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .lineLimit(1)
+                    }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 7)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
                 .background { AnimeGlassCapsuleBackground() }
 
                 Spacer(minLength: 0)
@@ -1126,7 +1127,12 @@ struct AnimePlayerView: View {
     }
 
     private var progressSection: some View {
-        VStack(spacing: 5) {
+        HStack(spacing: 10) {
+            Text(timeText(scrubbing ? scrubValue : vm.currentTime))
+                .font(AnimeFont.s(size: 11.5, weight: .medium, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.82))
+                .frame(minWidth: 42, alignment: .leading)
+
             AnimeSeekBar(value: scrubbing ? scrubValue : vm.currentTime,
                          total: max(vm.duration, 0.01)) { editing in
                 if editing {
@@ -1141,13 +1147,11 @@ struct AnimePlayerView: View {
                 scrubValue = newValue
                 vm.bumpInteraction()
             }
-            HStack {
-                Text(timeText(scrubbing ? scrubValue : vm.currentTime))
-                Spacer()
-                Text(timeText(vm.duration))
-            }
-            .font(AnimeFont.s(size: 11.5, weight: .medium, design: .monospaced))
-            .foregroundStyle(.white.opacity(0.78))
+
+            Text(timeText(vm.duration))
+                .font(AnimeFont.s(size: 11.5, weight: .medium, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.82))
+                .frame(minWidth: 42, alignment: .trailing)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)

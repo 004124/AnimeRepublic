@@ -307,32 +307,34 @@ struct VLCPlayerScreen: View {
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            Button {
-                controller.stop()
-                onClose()
-            } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(Color.white.opacity(0.16), in: Circle())
-            }
-            .buttonStyle(.plain)
+            HStack(spacing: 8) {
+                Button {
+                    controller.stop()
+                    onClose()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(request.title)
-                    .font(AnimeFont.s(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                if hasEpisodes {
-                    Text(episodeTitle + " · " + "\(request.currentIndex + 1)/\(request.episodes.count)")
-                        .font(AnimeFont.s(size: 11))
-                        .foregroundStyle(.white.opacity(0.72))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(request.title)
+                        .font(AnimeFont.s(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
                         .lineLimit(1)
+                    if hasEpisodes {
+                        Text(episodeTitle + " · " + "\(request.currentIndex + 1)/\(request.episodes.count)")
+                            .font(AnimeFont.s(size: 11))
+                            .foregroundStyle(.white.opacity(0.72))
+                            .lineLimit(1)
+                    }
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
             .background { AnimeGlassCapsuleBackground() }
             Text("VLC 解码")
                 .font(AnimeFont.s(size: 10, weight: .semibold))
@@ -349,7 +351,12 @@ struct VLCPlayerScreen: View {
 
     private var bottomPanel: some View {
         VStack(spacing: 10) {
-            VStack(spacing: 5) {
+            HStack(spacing: 10) {
+                Text(fmtTime(scrubbing ? scrubValue : controller.currentTime))
+                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.82))
+                    .frame(minWidth: 42, alignment: .leading)
+
                 AnimeSeekBar(value: scrubbing ? scrubValue : controller.currentTime,
                              total: max(controller.duration, 0.01)) { editing in
                     if editing {
@@ -365,13 +372,11 @@ struct VLCPlayerScreen: View {
                     scrubValue = newValue
                     bump()
                 }
-                HStack {
-                    Text(fmtTime(scrubbing ? scrubValue : controller.currentTime))
-                    Spacer()
-                    Text(fmtTime(controller.duration))
-                }
-                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.78))
+
+                Text(fmtTime(controller.duration))
+                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.82))
+                    .frame(minWidth: 42, alignment: .trailing)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
