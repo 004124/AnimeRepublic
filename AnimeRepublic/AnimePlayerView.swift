@@ -731,27 +731,27 @@ struct AnimePlayerView: View {
             }
             if showLiveChannels && request.isLive {
                 GeometryReader { geo in
-                    ZStack(alignment: .bottom) {
+                    ZStack(alignment: .leading) {
                         Color.black.opacity(0.32)
                             .ignoresSafeArea()
                             .onTapGesture { closeLiveChannels() }
                         liveChannelSheet
-                            .frame(maxWidth: .infinity)
-                            .frame(height: max(210, geo.size.height * 0.52))
+                            .frame(width: min(max(geo.size.width * 0.5, 280), 520))
+                            .frame(maxHeight: .infinity)
                             .background(.ultraThinMaterial)
                             .background(Color.black.opacity(0.24))
-                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                             .overlay(
-                                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
                                     .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8)
                             )
-                            .shadow(color: .black.opacity(0.48), radius: 24, x: 0, y: -6)
-                            .padding(.horizontal, 10)
-                            .padding(.bottom, 8)
+                            .shadow(color: .black.opacity(0.48), radius: 24, x: 8, y: 5)
+                            .padding(.vertical, 12)
+                            .padding(.leading, 10)
                     }
                     .ignoresSafeArea()
                 }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(.move(edge: .leading).combined(with: .opacity))
                 .zIndex(40)
             }
         }
