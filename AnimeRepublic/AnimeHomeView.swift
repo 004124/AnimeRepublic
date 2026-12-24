@@ -178,9 +178,9 @@ struct AnimeHomeView: View {
     }
 
     private func categoryDisplayName(_ name: String) -> String {
-        if name.contains("综艺") { return "节目" }
-        if name.contains("剧集") || name.contains("连续剧") { return "电视剧" }
-        return name
+        if name.contains("综艺") { return LCategory("节目") }
+        if name.contains("剧集") || name.contains("连续剧") { return LCategory("电视剧") }
+        return LCategory(name)
     }
 
     private func topCategoryButton(title: String, active: Bool, action: @escaping () -> Void) -> some View {
@@ -211,7 +211,7 @@ struct AnimeHomeView: View {
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 4) {
-                        topCategoryButton(title: "首页", active: selectedTopCategory == "home") {
+                        topCategoryButton(title: L("首页"), active: selectedTopCategory == "home") {
                             guard selectedTopCategory != "home" else { return }
                             selectedTopCategory = "home"
                             selectedChannelID = channels.first?.id ?? ""
@@ -359,7 +359,7 @@ struct AnimeHomeView: View {
                 .background(AnimeColor.blue.opacity(0.12), in: Capsule())
             }
 
-            Text("切换源")
+            Text(L("切换源"))
                 .font(AnimeFont.s(size: 11))
                 .foregroundStyle(Color.primary.opacity(0.4))
             Spacer(minLength: 0)
@@ -378,7 +378,7 @@ struct AnimeHomeView: View {
                         filters = AnimeFilters()
                         Task { await reload() }
                     } label: {
-                        Text(ch.name)
+                        Text(LCategory(ch.name))
                             .font(AnimeFont.s(size: 13.5, weight: active ? .semibold : .medium))
                             .foregroundStyle(active ? .white : Color.primary.opacity(0.72))
                             .padding(.horizontal, 14)
@@ -395,15 +395,15 @@ struct AnimeHomeView: View {
     private var filterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                filterMenu(title: "类型", current: filters.type, options: selectedChannel?.types ?? []) { value in
+                filterMenu(title: L("类型"), current: filters.type, options: selectedChannel?.types ?? []) { value in
                     filters.type = value
                     Task { await reload() }
                 }
-                filterMenu(title: "地区", current: filters.area, options: selectedChannel?.areas ?? []) { value in
+                filterMenu(title: L("地区"), current: filters.area, options: selectedChannel?.areas ?? []) { value in
                     filters.area = value
                     Task { await reload() }
                 }
-                filterMenu(title: "年份", current: filters.year, options: selectedChannel?.years ?? []) { value in
+                filterMenu(title: L("年份"), current: filters.year, options: selectedChannel?.years ?? []) { value in
                     filters.year = value
                     Task { await reload() }
                 }
@@ -427,10 +427,10 @@ struct AnimeHomeView: View {
 
     private func sortTitle(_ value: String) -> String {
         switch value {
-        case "time": return "最新"
-        case "hits": return "最热"
-        case "score": return "评分"
-        default: return "综合"
+        case "time": return L("最新")
+        case "hits": return L("最热")
+        case "score": return L("评分")
+        default: return L("综合")
         }
     }
 
@@ -669,7 +669,7 @@ struct HomeCarouselSlide: View {
         if !item.year.isEmpty { parts.append(item.year) }
         if !item.area.isEmpty { parts.append(item.area) }
         if !item.remark.isEmpty { parts.append(item.remark) }
-        if !item.score.isEmpty { parts.append("评分 \(item.score)") }
+        if !item.score.isEmpty { parts.append("\(L("评分")) \(item.score)") }
         return parts
     }
 
@@ -723,7 +723,7 @@ struct HomeCarouselSlide: View {
                             .foregroundStyle(.white.opacity(0.88))
                             .lineLimit(1)
                     }
-                    Text("配音")
+                    Text(L("配音"))
                         .font(AnimeFont.s(size: 11, weight: .bold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 8)
@@ -740,12 +740,12 @@ struct HomeCarouselSlide: View {
                     Button {
                         let wasFavorite = library.isFavorite(item.id)
                         library.toggleFavorite(item)
-                        toast.show(wasFavorite ? "已取消收藏" : "已加入收藏")
+                        toast.show(wasFavorite ? L("已取消收藏") : L("已加入收藏"))
                     } label: {
                         VStack(spacing: 3) {
                             Image(systemName: library.isFavorite(item.id) ? "checkmark" : "plus")
                                 .font(AnimeFont.s(size: 15, weight: .bold))
-                            Text("收藏")
+                            Text(L("收藏"))
                                 .font(AnimeFont.s(size: 12, weight: .semibold))
                         }
                         .foregroundStyle(.white)
@@ -761,7 +761,7 @@ struct HomeCarouselSlide: View {
                         HStack(spacing: 7) {
                             Image(systemName: "play.fill")
                                 .font(AnimeFont.s(size: 14, weight: .bold))
-                            Text("观看")
+                            Text(L("观看"))
                                 .font(AnimeFont.s(size: 15, weight: .bold))
                         }
                         .foregroundStyle(Color.black)
@@ -779,7 +779,7 @@ struct HomeCarouselSlide: View {
                         VStack(spacing: 3) {
                             Image(systemName: "info.circle")
                                 .font(AnimeFont.s(size: 16, weight: .semibold))
-                            Text("详细")
+                            Text(L("详细"))
                                 .font(AnimeFont.s(size: 12, weight: .semibold))
                         }
                         .foregroundStyle(.white)
