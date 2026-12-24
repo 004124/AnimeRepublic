@@ -122,6 +122,7 @@ struct SupportChatView: View {
     private func bubble(_ msg: SupportMessage) -> some View {
         let isMe = msg.sender != "admin"
         let recalled = msg.recalled == true
+        let canRecall = isMe && !recalled && withinRecallWindow(msg.createdAt)
         return HStack(alignment: .bottom, spacing: 6) {
             if isMe { Spacer(minLength: 40) }
             VStack(alignment: isMe ? .trailing : .leading, spacing: 3) {
@@ -136,7 +137,7 @@ struct SupportChatView: View {
                         in: RoundedRectangle(cornerRadius: 15, style: .continuous)
                     )
                     .contextMenu {
-                        if isMe && !recalled {
+                        if canRecall {
                             Button {
                                 recallMessage(msg)
                             } label: {
@@ -157,6 +158,19 @@ struct SupportChatView: View {
             }
             if !isMe { Spacer(minLength: 40) }
         }
+    }
+
+    private func withinRecallWindow(_ iso: String?) -> Bool {
+        guard let iso, !iso.isEmpty else { return false }
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var d = f.date(from: iso)
+        if d == nil {
+            f.formatOptions = [.withInternetDateTime]
+            d = f.date(from: iso)
+        }
+        guard let date = d else { return false }
+        return Date().timeIntervalSince(date) <= 120
     }
 
     private func formatTime(_ iso: String) -> String {

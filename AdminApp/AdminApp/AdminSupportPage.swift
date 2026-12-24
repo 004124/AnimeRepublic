@@ -106,7 +106,7 @@ struct AdminSupportChatView: View {
                                 .padding(10)
                                 .background(msg.sender == "admin" ? AdminTheme.accent.opacity(0.38) : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .contextMenu {
-                                    if msg.sender == "admin" && msg.recalled != true {
+                                    if msg.sender == "admin" && msg.recalled != true && withinRecallWindow(msg.createdAt) {
                                         Button {
                                             recallMessage(msg)
                                         } label: {
@@ -201,6 +201,19 @@ struct AdminSupportChatView: View {
             }
             loading = false
         }
+    }
+
+    private func withinRecallWindow(_ iso: String?) -> Bool {
+        guard let iso, !iso.isEmpty else { return false }
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var d = f.date(from: iso)
+        if d == nil {
+            f.formatOptions = [.withInternetDateTime]
+            d = f.date(from: iso)
+        }
+        guard let date = d else { return false }
+        return Date().timeIntervalSince(date) <= 120
     }
 
     private func recallMessage(_ msg: AdminSupportMessage) {
