@@ -257,6 +257,8 @@ struct AdminUserEditView: View {
     @State private var vipEnabled: Bool
     @State private var vipExpireDate: Date
     @State private var longTermGrants: Bool
+    @State private var originalVipDate: Date
+    @State private var initialVipEnabled: Bool
     @State private var saving = false
     @State private var confirmDelete = false
 
@@ -269,7 +271,10 @@ struct AdminUserEditView: View {
         _permissions = State(initialValue: user.permissions)
         _disabled = State(initialValue: Set(user.sourceDisabledKeys))
         _vipEnabled = State(initialValue: user.isVIPActive || user.vipExpireRaw != nil)
-        _vipExpireDate = State(initialValue: user.vipExpireDate ?? user.vipUntil.flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date().addingTimeInterval(30 * 24 * 3600))
+        let initDate = user.vipExpireDate ?? user.vipUntil.flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date().addingTimeInterval(30 * 24 * 3600)
+        _vipExpireDate = State(initialValue: initDate)
+        _originalVipDate = State(initialValue: initDate)
+        _initialVipEnabled = State(initialValue: user.isVIPActive || user.vipExpireRaw != nil)
         _longTermGrants = State(initialValue: (user.longTermGrants ?? false) || user.disabledSources.contains(AdminUserMeta.longTermGrantsMarker))
     }
 
@@ -474,7 +479,9 @@ struct AdminUserEditView: View {
         let payloadDisabled = allKeys.filter { disabled.contains($0) }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime]
-        let manualUntil: String? = (vipEnabled || user.vipExpireRaw != nil) ? iso.string(from: vipExpireDate) : nil
+        let dateChanged = abs(vipExpireDate.timeIntervalSince(originalVipDate)) > 1
+        let shouldSendManual = vipEnabled && (user.vipExpireRaw != nil || dateChanged || !initialVipEnabled)
+        let manualUntil: String? = shouldSendManual ? iso.string(from: vipExpireDate) : nil
         Task {
             let ok = await store.saveUser(id: user.id, name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                                           nickname: nickname.trimmingCharacters(in: .whitespacesAndNewlines),
