@@ -43,6 +43,7 @@ struct SupportChatView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 14)
                 .padding(.bottom, 10)
+                .environment(\.layoutDirection, .leftToRight)
 
                 ScrollViewReader { proxy in
                     ScrollView(showsIndicators: false) {
@@ -139,11 +140,11 @@ struct SupportChatView: View {
                             } label: {
                                 Label(L("撤回"), systemImage: "arrow.uturn.backward")
                             }
-                            Button(role: .destructive) {
-                                deleteMessage(msg)
-                            } label: {
-                                Label(L("删除"), systemImage: "trash")
-                            }
+                        }
+                        Button(role: .destructive) {
+                            deleteMessage(msg)
+                        } label: {
+                            Label(L("删除"), systemImage: "trash")
                         }
                     }
                 if let t = msg.createdAt, t.count >= 16 {

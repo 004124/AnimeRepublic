@@ -1008,14 +1008,21 @@ struct AnimeNoticesPageView: View {
             }
             .hidden()
         )
-        .navigationTitle(L("通知消息"))
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(true)
-        .toolbar(.visible, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+.toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: 10) {
                 AnimeNavCircleButton(icon: "chevron.left") { dismiss() }
+                Spacer()
+                Text(L("通知消息"))
+                    .font(AnimeFont.s(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                Spacer()
+                Color.clear.frame(width: 36, height: 36)
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
+            .environment(\.layoutDirection, .leftToRight)
         }
         .onAppear {
             store.markNoticesRead()
@@ -1126,14 +1133,21 @@ struct AnimeNoticeDetailView: View {
                 .padding(.bottom, 30)
             }
         }
-        .navigationTitle(L("通知详情"))
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(true)
-        .toolbar(.visible, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+.toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: 10) {
                 AnimeNavCircleButton(icon: "chevron.left") { dismiss() }
+                Spacer()
+                Text(L("通知详情"))
+                    .font(AnimeFont.s(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                Spacer()
+                Color.clear.frame(width: 36, height: 36)
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
+            .environment(\.layoutDirection, .leftToRight)
         }
         .onAppear { AppChromeState.shared.hideDock(chromeToken) }
         .onDisappear { AppChromeState.shared.showDock(chromeToken) }

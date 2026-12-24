@@ -105,6 +105,20 @@ struct AdminSupportChatView: View {
                                 }
                                 .padding(10)
                                 .background(msg.sender == "admin" ? AdminTheme.accent.opacity(0.38) : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .contextMenu {
+                                    if msg.sender == "admin" && msg.recalled != true {
+                                        Button {
+                                            recallMessage(msg)
+                                        } label: {
+                                            Label("撤回", systemImage: "arrow.uturn.backward")
+                                        }
+                                    }
+                                    Button(role: .destructive) {
+                                        deleteMessage(msg)
+                                    } label: {
+                                        Label("删除", systemImage: "trash")
+                                    }
+                                }
                                 if msg.sender != "admin" { Spacer(minLength: 36) }
                             }
                         }
@@ -186,6 +200,20 @@ struct AdminSupportChatView: View {
                 messages = conversation.messages ?? []
             }
             loading = false
+        }
+    }
+
+    private func recallMessage(_ msg: AdminSupportMessage) {
+        Task {
+            let ok = await store.recallSupportMessage(id: msg.id)
+            if ok { await loadMessages() }
+        }
+    }
+
+    private func deleteMessage(_ msg: AdminSupportMessage) {
+        Task {
+            let ok = await store.deleteSupportMessage(id: msg.id)
+            if ok { await loadMessages() }
         }
     }
 

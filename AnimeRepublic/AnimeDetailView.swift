@@ -27,6 +27,10 @@ struct AnimeDetailView: View {
     @State private var chromeToken = UUID().uuidString
 
     private let epColumns = [GridItem(.adaptive(minimum: 78), spacing: 8)]
+
+    private var topSafeInset: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.top ?? 47
+    }
     private let fallbackSynopsis = "该影片由第三方公开网站收集并展示，本软件不存储，不参与，不传播工作，影片仅供在本地观看和鉴赏使用 安装软件24小时内删除 若有违规自行承担一切后果 若有侵权请联系GreasyTV删除相关影片 特此声明！"
 
     private var isFav: Bool { library.isFavorite(item.id) }
@@ -136,17 +140,23 @@ struct AnimeDetailView: View {
             .frame(width: geo.size.width)
             .frame(maxHeight: .infinity)
             .clipped()
+
+            VStack {
+                HStack {
+                    AnimeNavCircleButton(icon: "chevron.left") { dismiss() }
+                    Spacer()
+                }
+                .environment(\.layoutDirection, .leftToRight)
+                .padding(.leading, 14)
+                .padding(.trailing, 14)
+                .padding(.top, topSafeInset + 6)
+                Spacer()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .ignoresSafeArea(edges: [.top, .bottom])
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
-        .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                AnimeNavCircleButton(icon: "chevron.left") { dismiss() }
-            }
-        }
+        .toolbar(.hidden, for: .navigationBar)
         .fullScreenCover(item: $playRequest) { req in
             AnimePlayerView(request: req, onClose: { playRequest = nil })
                 .environmentObject(library)
