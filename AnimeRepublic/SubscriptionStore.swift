@@ -339,6 +339,7 @@ final class SubscriptionStore: ObservableObject {
     @Published private(set) var remoteIsVip = false
     @Published private(set) var remoteVipEnabled = true
     @Published private(set) var remoteUsesServerVip = false
+    @Published private(set) var remoteSupportUnread = 0
     @Published private(set) var remoteGiftCards: [RemoteGiftCard] = []
     @Published private(set) var remoteLiveSources: [RemoteLiveSource] = []
     @Published private(set) var giftCardExpireAt: String?
@@ -421,6 +422,10 @@ final class SubscriptionStore: ObservableObject {
         guard remoteVipEnabled else { return false }
         if let d = remoteVIPDate { return d > vipNow }
         return remoteIsVip
+    }
+
+    func clearSupportUnread() {
+        remoteSupportUnread = 0
     }
 
     func tickVIPClock() {
@@ -705,6 +710,7 @@ final class SubscriptionStore: ObservableObject {
                     liveSources = decodedLives
                 }
                 let builtinLive = (obj["builtinLive"] as? Bool) ?? ((obj["builtinLive"] as? NSNumber)?.boolValue ?? true)
+                let supportUnread = (obj["supportUnread"] as? NSNumber)?.intValue ?? (obj["supportUnread"] as? Int) ?? 0
                 if let userObj = obj["user"] as? [String: Any] {
                     serverVipState = userObj["vipUntil"] != nil || userObj["isVip"] != nil || userObj["vipEnabled"] != nil
                     serverVipEnabled = (userObj["vipEnabled"] as? Bool) ?? ((userObj["vipEnabled"] as? NSNumber)?.boolValue ?? true)
@@ -753,7 +759,7 @@ final class SubscriptionStore: ObservableObject {
                     self.applyRemoteConfig(disabled: disabled, names: names, customs: customs, overrides: overrides, notices: notices, blocked: blocked,
                                            userSourcesConfigured: userSourcesConfigured, userDisabled: userDisabled, userDeleted: userDeleted,
                                            vipExpire: vipExpire, giftCards: giftCards, longTermGrants: userLongTermGrants, liveSources: liveSources,
-                                           builtinLive: builtinLive, vipEnabled: serverVipEnabled, isVip: serverIsVip, serverVipState: serverVipState)
+                                           builtinLive: builtinLive, vipEnabled: serverVipEnabled, isVip: serverIsVip, serverVipState: serverVipState, supportUnread: supportUnread)
                 }
             } catch {
                 // 网络失败时保留本地缓存配置
@@ -763,11 +769,11 @@ final class SubscriptionStore: ObservableObject {
 
     private func applyRemoteConfig(disabled: Set<String>, names: [String: String], customs: [RemoteCustomSource], overrides: [String: RemoteBuiltinOverride], notices: [RemoteNotice], blocked: Bool,
                                    userSourcesConfigured: Bool, userDisabled: Set<String>, userDeleted: Bool, vipExpire: String?, giftCards: [RemoteGiftCard], longTermGrants: Bool, liveSources: [RemoteLiveSource],
-                                   builtinLive: Bool, vipEnabled: Bool, isVip: Bool, serverVipState: Bool) {
+                                   builtinLive: Bool, vipEnabled: Bool, isVip: Bool, serverVipState: Bool, supportUnread: Int) {
         let changed = disabled != remoteDisabledBuiltinKeys || names != remoteBuiltinNames || customs != remoteCustomSources || overrides != remoteBuiltinOverrides || blocked != isDeviceBlocked
             || userSourcesConfigured != remoteUserSourcesConfigured || userDisabled != remoteUserDisabledSourceKeys || userDeleted != isRemoteUserDeleted
             || vipExpire != remoteVIPExpireAt || giftCards != remoteGiftCards || longTermGrants != remoteUserLongTermGrants || liveSources != remoteLiveSources
-            || builtinLive != remoteBuiltinLiveAllowed || vipEnabled != remoteVipEnabled || isVip != remoteIsVip || serverVipState != remoteUsesServerVip
+            || builtinLive != remoteBuiltinLiveAllowed || vipEnabled != remoteVipEnabled || isVip != remoteIsVip || serverVipState != remoteUsesServerVip || supportUnread != remoteSupportUnread
         remoteDisabledBuiltinKeys = disabled
         remoteBuiltinNames = names
         remoteCustomSources = customs
@@ -785,6 +791,7 @@ final class SubscriptionStore: ObservableObject {
         remoteVipEnabled = vipEnabled
         remoteIsVip = isVip
         remoteUsesServerVip = serverVipState
+        remoteSupportUnread = supportUnread
         var giftChanged = false
         if serverVipState {
             if giftCardExpireAt != nil { giftCardExpireAt = nil; UserDefaults.standard.removeObject(forKey: Self.giftCardExpireKey); giftChanged = true }

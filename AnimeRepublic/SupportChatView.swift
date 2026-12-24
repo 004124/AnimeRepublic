@@ -11,6 +11,7 @@ struct SupportMessage: Codable, Identifiable, Equatable {
 }
 
 struct SupportChatView: View {
+    @EnvironmentObject private var store: SubscriptionStore
     @Environment(\.dismiss) private var dismiss
     @State private var messages: [SupportMessage] = []
     @State private var input = ""
@@ -25,7 +26,8 @@ struct SupportChatView: View {
         ZStack {
             AnimeBackground()
             VStack(spacing: 0) {
-                HStack {
+                HStack(spacing: 10) {
+                    AnimeNavCircleButton(icon: "chevron.left") { dismiss() }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("联系客服"))
                             .font(AnimeFont.s(size: 18, weight: .bold))
@@ -35,10 +37,6 @@ struct SupportChatView: View {
                             .foregroundStyle(Color.primary.opacity(0.5))
                     }
                     Spacer()
-                    Button(L("关闭")) { dismiss() }
-                        .font(AnimeFont.s(size: 14, weight: .semibold))
-                        .foregroundStyle(AnimeColor.blue)
-                        .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 14)
@@ -110,6 +108,7 @@ struct SupportChatView: View {
                 .background(.ultraThinMaterial.opacity(0.75))
             }
         }
+        .toolbar(.hidden, for: .navigationBar)
         .task { await pollLoop() }
     }
 
@@ -176,6 +175,7 @@ struct SupportChatView: View {
                     messages = list
                     errorText = ""
                     loading = false
+                    store.clearSupportUnread()
                 }
             }
         } catch {

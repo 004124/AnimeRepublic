@@ -392,7 +392,6 @@ struct AnimeSettingsView: View {
     @State private var showLangConfirm = false
     @State private var showEditProfile = false
     @State private var showGiftCard = false
-    @State private var showSupport = false
 
     private var version: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
@@ -548,9 +547,6 @@ struct AnimeSettingsView: View {
                 .environmentObject(store)
                 .environmentObject(toast)
         }
-        .sheet(isPresented: $showSupport) {
-            SupportChatView()
-        }
         .onAppear {
             SubscriptionStore.shared.refreshRemoteConfig(force: true)
             Task { await profile.refresh() }
@@ -631,14 +627,24 @@ struct AnimeSettingsView: View {
 
             Spacer()
 
-            Button {
-                showSupport = true
+            NavigationLink {
+                SupportChatView()
+                    .environmentObject(store)
             } label: {
                 Image(systemName: "message.fill")
                     .font(AnimeFont.s(size: 16, weight: .medium))
                     .foregroundStyle(Color.primary.opacity(0.85))
                     .frame(width: 38, height: 38)
                     .background(Color.primary.opacity(0.06), in: Circle())
+                    .overlay(alignment: .topTrailing) {
+                        if store.remoteSupportUnread > 0 {
+                            Circle()
+                                .fill(Color.red)
+                                .frame(width: 9, height: 9)
+                                .overlay(Circle().strokeBorder(Color(uiColor: .systemGroupedBackground), lineWidth: 1.2))
+                                .offset(x: -2, y: 2)
+                        }
+                    }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L("联系客服"))
