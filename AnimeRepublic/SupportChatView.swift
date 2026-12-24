@@ -72,6 +72,7 @@ struct SupportChatView: View {
                         }
                     }
                 }
+                .environment(\.layoutDirection, .leftToRight)
 
                 if !errorText.isEmpty {
                     Text(errorText)
@@ -109,6 +110,7 @@ struct SupportChatView: View {
                 .padding(.top, 6)
                 .padding(.bottom, 12)
                 .background(.ultraThinMaterial.opacity(0.75))
+                .environment(\.layoutDirection, .leftToRight)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
