@@ -261,6 +261,8 @@ struct AdminUserEditView: View {
     @State private var initialVipEnabled: Bool
     @State private var saving = false
     @State private var confirmDelete = false
+    @State private var adminMessage = ""
+    @State private var sendingMessage = false
 
     init(user: AdminUser) {
         self.user = user
@@ -356,6 +358,31 @@ struct AdminUserEditView: View {
                                 }
                             }
                             .tint(AdminTheme.accent)
+                        }
+                        .adminCard(padding: 14, corner: 16)
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("给该用户发送消息")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(AdminTheme.text)
+                            Text("发送后显示在用户端「我的 → 联系客服」聊天中，并出现未读红点")
+                                .font(.system(size: 11))
+                                .foregroundStyle(AdminTheme.muted)
+                            TextField("输入要发送给用户的消息…", text: $adminMessage, axis: .vertical)
+                                .lineLimit(2...5)
+                                .adminField()
+                            Button {
+                                sendAdminMessage()
+                            } label: {
+                                HStack(spacing: 6) {
+                                    if sendingMessage { ProgressView().tint(.white) }
+                                    Image(systemName: "paperplane.fill")
+                                    Text(sendingMessage ? "发送中…" : "发送消息给用户")
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(AdminPrimaryButtonStyle())
+                            .disabled(sendingMessage || adminMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
                         .adminCard(padding: 14, corner: 16)
 
@@ -471,6 +498,19 @@ struct AdminUserEditView: View {
             .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+
+    private func sendAdminMessage() {
+        let text = adminMessage.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        sendingMessage = true
+        Task {
+            let ok = await store.sendMessageToUser(deviceId: user.id, text: text)
+            await MainActor.run {
+                sendingMessage = false
+                if ok { adminMessage = "" }
+            }
+        }
     }
 
     private func save() {

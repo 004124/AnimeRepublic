@@ -604,6 +604,10 @@ final class AdminStore: ObservableObject {
         return await perform("support_delete_conversation", extra: ["deviceId": deviceId])
     }
 
+    func sendMessageToUser(deviceId: String, text: String) async -> Bool {
+        return await perform("admin_send_message", extra: ["deviceId": deviceId, "text": text])
+    }
+
     func recallSupportMessage(id: String) async -> Bool {
         return await perform("support_recall_message", extra: ["id": id])
     }
