@@ -432,9 +432,6 @@ struct AnimeSettingsView: View {
                                 settingsRow(icon: "gift.fill", color: AnimeColor.orange,
                                             title: L("礼品卡兑换"),
                                             detail: L("兑换 VIP 会员"))
-                                    .background(
-                                        LinearGradient(colors: [AnimeColor.orange.opacity(0.20), AnimeColor.blue.opacity(0.10)], startPoint: .leading, endPoint: .trailing)
-                                    )
                             }
                             .buttonStyle(.plain)
 
