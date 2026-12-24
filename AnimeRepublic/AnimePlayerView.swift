@@ -729,8 +729,34 @@ struct AnimePlayerView: View {
                 .transition(.move(edge: .trailing).combined(with: .opacity))
                 .zIndex(35)
             }
+            if showLiveChannels && request.isLive {
+                GeometryReader { geo in
+                    ZStack(alignment: .bottom) {
+                        Color.black.opacity(0.32)
+                            .ignoresSafeArea()
+                            .onTapGesture { closeLiveChannels() }
+                        liveChannelSheet
+                            .frame(maxWidth: .infinity)
+                            .frame(height: max(210, geo.size.height * 0.52))
+                            .background(.ultraThinMaterial)
+                            .background(Color.black.opacity(0.24))
+                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8)
+                            )
+                            .shadow(color: .black.opacity(0.48), radius: 24, x: 0, y: -6)
+                            .padding(.horizontal, 10)
+                            .padding(.bottom, 8)
+                    }
+                    .ignoresSafeArea()
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .zIndex(40)
+            }
         }
         .animation(.easeInOut(duration: 0.22), value: showEpisodes)
+        .animation(.easeInOut(duration: 0.24), value: showLiveChannels)
         .sheet(isPresented: $showShareSheet) {
             ActivityView(items: shareItems)
         }
@@ -919,9 +945,6 @@ struct AnimePlayerView: View {
             landscape = false
             AnimeOrientation.force(.portrait)
         }
-        .sheet(isPresented: $showLiveChannels) {
-            liveChannelSheet
-        }
     }
 
     // MARK: 控制层
@@ -982,89 +1005,91 @@ struct AnimePlayerView: View {
     }
 
     private var liveChannelSheet: some View {
-        ZStack {
-            AnimeBackground()
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("选择频道")
-                            .font(AnimeFont.s(size: 18, weight: .bold))
-                            .foregroundStyle(Color.primary)
-                        Text("共 \(request.liveChannels.count) 个频道")
-                            .font(AnimeFont.s(size: 12))
-                            .foregroundStyle(Color.primary.opacity(0.5))
-                    }
-                    Spacer()
-                    Button("关闭") { showLiveChannels = false }
-                        .font(AnimeFont.s(size: 14, weight: .semibold))
-                        .foregroundStyle(AnimeColor.blue)
-                        .buttonStyle(.plain)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("选择频道")
+                        .font(AnimeFont.s(size: 17, weight: .bold))
+                        .foregroundStyle(.white)
+                    Text("共 \(request.liveChannels.count) 个频道")
+                        .font(AnimeFont.s(size: 11.5))
+                        .foregroundStyle(.white.opacity(0.6))
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 16)
+                Spacer()
+                Button("关闭") { closeLiveChannels() }
+                    .font(AnimeFont.s(size: 14, weight: .semibold))
+                    .foregroundStyle(AnimeColor.blue)
+                    .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 12)
 
-                ScrollViewReader { proxy in
-                    ScrollView(showsIndicators: false) {
-                        LazyVStack(spacing: 6) {
-                            ForEach(Array(request.liveChannels.enumerated()), id: \.offset) { index, ch in
-                                let active = index == vm.liveIndex
-                                Button {
-                                    vm.switchLive(to: index)
-                                    showLiveChannels = false
-                                } label: {
-                                    HStack(spacing: 10) {
-                                        Text("\(index + 1)")
-                                            .font(AnimeFont.s(size: 11, weight: .semibold, design: .monospaced))
-                                            .foregroundStyle(active ? AnimeColor.blue : Color.primary.opacity(0.35))
-                                            .frame(width: 26, alignment: .leading)
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(ch.name)
-                                                .font(AnimeFont.s(size: 14, weight: active ? .semibold : .medium))
-                                                .foregroundStyle(active ? AnimeColor.blue : Color.primary.opacity(0.88))
+            ScrollViewReader { proxy in
+                ScrollView(showsIndicators: false) {
+                    LazyVStack(spacing: 6) {
+                        ForEach(Array(request.liveChannels.enumerated()), id: \.offset) { index, ch in
+                            let active = index == vm.liveIndex
+                            Button {
+                                vm.switchLive(to: index)
+                                closeLiveChannels()
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Text("\(index + 1)")
+                                        .font(AnimeFont.s(size: 11, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(active ? AnimeColor.blue : Color.white.opacity(0.38))
+                                        .frame(width: 26, alignment: .leading)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(ch.name)
+                                            .font(AnimeFont.s(size: 13.5, weight: active ? .semibold : .medium))
+                                            .foregroundStyle(active ? AnimeColor.blue : Color.white.opacity(0.9))
+                                            .lineLimit(1)
+                                        if !ch.group.isEmpty {
+                                            Text(ch.group)
+                                                .font(AnimeFont.s(size: 10.5))
+                                                .foregroundStyle(Color.white.opacity(0.45))
                                                 .lineLimit(1)
-                                            if !ch.group.isEmpty {
-                                                Text(ch.group)
-                                                    .font(AnimeFont.s(size: 11))
-                                                    .foregroundStyle(Color.primary.opacity(0.42))
-                                                    .lineLimit(1)
-                                            }
-                                        }
-                                        Spacer(minLength: 4)
-                                        if active {
-                                            Image(systemName: "waveform")
-                                                .font(AnimeFont.s(size: 13, weight: .bold))
-                                                .foregroundStyle(AnimeColor.blue)
                                         }
                                     }
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 10)
-                                    .background(active ? AnimeColor.blue.opacity(0.10) : Color.primary.opacity(0.045),
-                                                in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                                    .contentShape(Rectangle())
+                                    Spacer(minLength: 4)
+                                    if active {
+                                        Image(systemName: "waveform")
+                                            .font(AnimeFont.s(size: 13, weight: .bold))
+                                            .foregroundStyle(AnimeColor.blue)
+                                    }
                                 }
-                                .buttonStyle(.plain)
-                                .id(index)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 9)
+                                .background(active ? AnimeColor.blue.opacity(0.16) : Color.white.opacity(0.07),
+                                            in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            .id(index)
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 24)
                     }
-                    .onAppear {
-                        if vm.liveIndex > 0 {
-                            DispatchQueue.main.async {
-                                proxy.scrollTo(vm.liveIndex, anchor: .center)
-                            }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 20)
+                }
+                .onAppear {
+                    if vm.liveIndex > 0 {
+                        DispatchQueue.main.async {
+                            proxy.scrollTo(vm.liveIndex, anchor: .center)
                         }
                     }
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func closeLiveChannels() {
+        withAnimation(.easeInOut(duration: 0.24)) { showLiveChannels = false }
     }
 
     private var liveBottomButtons: some View {
         HStack(spacing: 10) {
             Button {
-                showLiveChannels = true
+                withAnimation(.easeInOut(duration: 0.24)) { showLiveChannels = true }
                 vm.bumpInteraction()
             } label: {
                 HStack(spacing: 5) {

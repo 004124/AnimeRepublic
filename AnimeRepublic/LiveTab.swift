@@ -139,6 +139,10 @@ struct AnimeLiveView: View {
     @AppStorage("anime.liveLastSource") private var lastLiveSourceKey = ""
 
     private var sources: [TVBoxLive] { store.allLiveSources() }
+    private let channelColumns = [
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10)
+    ]
 
     private var groups: [String] {
         var seen = Set<String>()
@@ -361,37 +365,38 @@ struct AnimeLiveView: View {
                 .foregroundStyle(Color.primary.opacity(0.45))
                 .padding(.top, 60)
         } else {
-            LazyVStack(spacing: 8) {
+            LazyVGrid(columns: channelColumns, alignment: .leading, spacing: 10) {
                 ForEach(filtered) { ch in
                     Button {
                         play(ch)
                     } label: {
-                        HStack(spacing: 12) {
+                        HStack(alignment: .center, spacing: 9) {
                             ZStack {
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
                                     .fill(AnimeColor.blue.opacity(0.12))
                                 Image(systemName: "play.tv.fill")
-                                    .font(AnimeFont.s(size: 15, weight: .semibold))
+                                    .font(AnimeFont.s(size: 13, weight: .semibold))
                                     .foregroundStyle(AnimeColor.blue)
                             }
-                            .frame(width: 40, height: 40)
+                            .frame(width: 34, height: 34)
 
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(ch.name)
-                                    .font(AnimeFont.s(size: 14, weight: .semibold))
+                                    .font(AnimeFont.s(size: 13, weight: .semibold))
                                     .foregroundStyle(Color.primary.opacity(0.9))
-                                    .lineLimit(1)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                                    .minimumScaleFactor(0.8)
                                 Text(ch.group)
-                                    .font(AnimeFont.s(size: 11.5))
+                                    .font(AnimeFont.s(size: 10.5))
                                     .foregroundStyle(Color.primary.opacity(0.45))
                                     .lineLimit(1)
                             }
-                            Spacer(minLength: 4)
-                            Image(systemName: "play.circle.fill")
-                                .font(AnimeFont.s(size: 22))
-                                .foregroundStyle(AnimeColor.blue.opacity(0.85))
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .padding(10)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 9)
+                        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
                         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .overlay {
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -402,6 +407,7 @@ struct AnimeLiveView: View {
                     .buttonStyle(.plain)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
