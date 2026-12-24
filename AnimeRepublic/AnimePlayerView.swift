@@ -1217,11 +1217,10 @@ struct AnimePlayerView: View {
                         }
                     }
                 } label: {
-                    Text(speedText(vm.speed))
-                        .font(AnimeFont.s(size: 12, weight: .semibold))
+                    Image(systemName: "speedometer")
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 2)
-                        .frame(height: 34)
+                        .frame(width: 34, height: 34)
                 }
 
                 Menu {
@@ -1238,11 +1237,10 @@ struct AnimePlayerView: View {
                         }
                     }
                 } label: {
-                    Text(aspectLabel(aspectMode))
-                        .font(AnimeFont.s(size: 12, weight: .semibold))
+                    Image(systemName: "aspectratio")
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 2)
-                        .frame(height: 34)
+                        .frame(width: 34, height: 34)
                 }
 
                 Menu {
@@ -1281,8 +1279,8 @@ struct AnimePlayerView: View {
                         Label("nPlayer 播放", systemImage: "play.square")
                     }
                 } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                 }
@@ -1292,7 +1290,7 @@ struct AnimePlayerView: View {
                     vm.bumpInteraction()
                 } label: {
                     Image(systemName: "list.bullet")
-                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                 }
@@ -1307,7 +1305,7 @@ struct AnimePlayerView: View {
                     vm.bumpInteraction()
                 } label: {
                     Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                 }

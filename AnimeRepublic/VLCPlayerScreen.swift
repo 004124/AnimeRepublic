@@ -438,11 +438,10 @@ struct VLCPlayerScreen: View {
                             }
                         }
                     } label: {
-                        Text(speedText(controller.speed))
-                            .font(.system(size: 12, weight: .semibold))
+                        Image(systemName: "speedometer")
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 2)
-                            .frame(height: 34)
+                            .frame(width: 34, height: 34)
                     }
 
                     Menu {
@@ -459,11 +458,10 @@ struct VLCPlayerScreen: View {
                             }
                         }
                     } label: {
-                        Text(aspectLabel(controller.aspectMode))
-                            .font(.system(size: 12, weight: .semibold))
+                        Image(systemName: "aspectratio")
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 2)
-                            .frame(height: 34)
+                            .frame(width: 34, height: 34)
                     }
 
                     if hasEpisodes {
@@ -472,7 +470,7 @@ struct VLCPlayerScreen: View {
                             bump()
                         } label: {
                             Image(systemName: "list.bullet")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .frame(width: 34, height: 34)
                         }
@@ -486,7 +484,7 @@ struct VLCPlayerScreen: View {
                         bump()
                     } label: {
                         Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: 34, height: 34)
                     }
