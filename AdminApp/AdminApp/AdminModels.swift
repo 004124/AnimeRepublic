@@ -1,5 +1,55 @@
 import Foundation
 
+// MARK: - 时间显示（服务端 UTC ISO 时间统一转换为北京时间）
+
+enum AdminTime {
+    private static let isoFractional: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+
+    private static let isoBasic: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f
+    }()
+
+    private static let plainUTC: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return f
+    }()
+
+    private static let beijingDisplay: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.timeZone = TimeZone(identifier: "Asia/Shanghai")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        return f
+    }()
+
+    static func parse(_ raw: String?) -> Date? {
+        guard let raw else { return nil }
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        if let d = isoFractional.date(from: text) { return d }
+        if let d = isoBasic.date(from: text) { return d }
+        return plainUTC.date(from: text)
+    }
+
+    static func format(_ date: Date) -> String {
+        beijingDisplay.string(from: date)
+    }
+
+    static func format(_ raw: String?) -> String? {
+        guard let date = parse(raw) else { return nil }
+        return beijingDisplay.string(from: date)
+    }
+}
+
 struct AdminPermissions: Codable, Hashable {
     var toggleSources: Bool
     var addSources: Bool
@@ -90,10 +140,15 @@ struct AdminUser: Codable, Identifiable, Hashable {
         return iso.date(from: raw)
     }
     private func format(_ d: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "yyyy-MM-dd HH:mm"
-        return f.string(from: d)
+        AdminTime.format(d)
+    }
+
+    var firstSeenLabel: String {
+        AdminTime.format(firstSeen) ?? (firstSeen?.isEmpty == false ? (firstSeen ?? "未知") : "未知")
+    }
+
+    var lastSeenLabel: String {
+        AdminTime.format(lastSeen) ?? (lastSeen?.isEmpty == false ? (lastSeen ?? "从未") : "从未")
     }
 }
 

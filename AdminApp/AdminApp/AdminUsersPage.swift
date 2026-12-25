@@ -176,8 +176,8 @@ struct AdminUsersPage: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 14) {
-                Label("最近：\(user.relLast ?? user.lastSeen ?? "从未")", systemImage: "clock")
-                Label("首次：\(user.firstSeen ?? "未知")", systemImage: "calendar")
+                Label("最近：\(user.relLast ?? user.lastSeenLabel)", systemImage: "clock")
+                Label("首次：\(user.firstSeenLabel)", systemImage: "calendar")
             }
             .font(.system(size: 11.5))
             .foregroundStyle(AdminTheme.muted)
@@ -296,8 +296,8 @@ struct AdminUserEditView: View {
                                 Spacer(minLength: 0)
                             }
                             HStack(spacing: 14) {
-                                Label("首次：\(user.firstSeen ?? "未知")", systemImage: "calendar")
-                                Label("最近：\(user.relLast ?? user.lastSeen ?? "从未")", systemImage: "clock")
+                                Label("首次：\(user.firstSeenLabel)", systemImage: "calendar")
+                                Label("最近：\(user.relLast ?? user.lastSeenLabel)", systemImage: "clock")
                             }
                             .font(.system(size: 11.5))
                             .foregroundStyle(AdminTheme.muted)
