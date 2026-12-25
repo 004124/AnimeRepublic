@@ -9,7 +9,7 @@ struct AdminBuiltinPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            AdminPageHeader(title: "内置源管理", subtitle: "开关与显示名称", icon: "square.stack.3d.up.fill")
+            AdminPageHeader(title: "内置源管理", subtitle: "开关、显示名称与播放器", icon: "square.stack.3d.up.fill")
 
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
@@ -43,6 +43,24 @@ struct AdminBuiltinPage: View {
                             }
                             Text(item.key).font(.system(size: 11)).foregroundStyle(AdminTheme.muted)
                             TextField("显示名称", text: $item.name).adminField()
+                            HStack(spacing: 10) {
+                                Image(systemName: "music.note")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(AdminTheme.accent2)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("音乐播放器播放").font(.system(size: 13, weight: .semibold)).foregroundStyle(AdminTheme.text)
+                                    Text(item.playerMode == "music" ? "已开启：使用音乐播放器" : "已关闭：使用默认视频播放器")
+                                        .font(.system(size: 10.5)).foregroundStyle(AdminTheme.muted)
+                                }
+                                Spacer(minLength: 0)
+                                Toggle("", isOn: musicPlayerSelection($item))
+                                    .labelsHidden()
+                                    .tint(AdminTheme.accent)
+                            }
+                            .padding(.horizontal, 10)
+                            .frame(height: 38)
+                            .background(AdminTheme.field, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
                             Button {
                                 editingSource = item
                             } label: {
@@ -98,6 +116,10 @@ struct AdminBuiltinPage: View {
             _ = await store.saveBuiltin(snapshot)
             await MainActor.run { saving = false }
         }
+    }
+
+    private func musicPlayerSelection(_ item: Binding<BuiltinSource>) -> Binding<Bool> {
+        Binding(get: { item.wrappedValue.playerMode == "music" }, set: { item.wrappedValue.player = $0 ? "music" : "video" })
     }
 }
 
@@ -176,6 +198,7 @@ struct AdminCustomPage: View {
                 Text(cs.name).font(.system(size: 14, weight: .bold)).foregroundStyle(AdminTheme.text).lineLimit(1)
                 AdminBadge(text: cs.enabled ? "启用" : "停用", style: cs.enabled ? .normal : .off)
                 AdminBadge(text: sourceTypeLabel(cs.type), style: cs.type == 2 ? .warn : .off)
+                AdminBadge(text: playerLabel(cs.playerMode), style: cs.playerMode == "music" ? .warn : .off)
                 if cs.expired == true { AdminBadge(text: "已过期", style: .danger) }
                 Spacer(minLength: 0)
             }
@@ -205,6 +228,23 @@ struct AdminCustomPage: View {
             Text(cs.expiryLabel ?? (cs.expiresAt == nil ? "永久有效" : (cs.expiresAt ?? "")))
                 .font(.system(size: 11))
                 .foregroundStyle(cs.expired == true ? AdminTheme.danger : AdminTheme.muted)
+            HStack(spacing: 10) {
+                Image(systemName: "music.note")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(AdminTheme.accent2)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("音乐播放器播放").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(AdminTheme.text)
+                    Text(cs.playerMode == "music" ? "已开启：使用音乐播放器" : "已关闭：使用默认视频播放器")
+                        .font(.system(size: 10.5)).foregroundStyle(AdminTheme.muted)
+                }
+                Spacer(minLength: 0)
+                Toggle("", isOn: Binding(get: { cs.playerMode == "music" }, set: { setMusicPlayer(for: cs, enabled: $0) }))
+                    .labelsHidden()
+                    .tint(AdminTheme.accent)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             HStack(spacing: 8) {
                 Button {
                     editingSource = cs
@@ -236,6 +276,22 @@ struct AdminCustomPage: View {
         }
     }
 
+    private func playerLabel(_ mode: String) -> String {
+        switch mode {
+        case "music": return "音乐播放器"
+        case "video": return "视频播放器"
+        default: return "自动播放器"
+        }
+    }
+
+    private func setMusicPlayer(for cs: CustomSource, enabled: Bool) {
+        Task {
+            _ = await store.saveSource(id: cs.id, name: cs.name, key: cs.key, api: cs.api, ext: cs.ext,
+                                       type: cs.type, searchable: cs.searchable, enabled: cs.enabled,
+                                       duration: "forever", renew: "keep", player: enabled ? "music" : "video")
+        }
+    }
+
     private func isInlineCode(_ cs: CustomSource) -> Bool {
         let value = cs.ext.trimmingCharacters(in: .whitespacesAndNewlines)
         guard cs.type == 2, !value.isEmpty else { return false }
@@ -261,6 +317,7 @@ struct AdminCustomSourceEditor: View {
     @State private var type: Int
     @State private var searchable: Bool
     @State private var enabled: Bool
+    @State private var playerMusic: Bool
     @State private var duration: String
     @State private var renew: String
     @State private var ruleMode: String
@@ -278,6 +335,7 @@ struct AdminCustomSourceEditor: View {
         _type = State(initialValue: source?.type ?? 2)
         _searchable = State(initialValue: source?.searchable ?? true)
         _enabled = State(initialValue: source?.enabled ?? true)
+        _playerMusic = State(initialValue: source?.playerMode == "music")
         _duration = State(initialValue: "month")
         _renew = State(initialValue: "keep")
         _ruleMode = State(initialValue: trimmedExt.isEmpty ? "code" : (looksLikeURL ? "link" : "code"))
@@ -343,6 +401,24 @@ struct AdminCustomSourceEditor: View {
                             field("接口地址 API（苹果CMS JSON / XML 接口）",
                                   placeholder: "https://example.com/api.php/provide/vod/", text: $api, keyboard: .URL)
                             field("扩展 ext（可选）", placeholder: "可留空", text: $ext, keyboard: .URL)
+                        }
+
+                        VStack(alignment: .leading, spacing: 5) {
+                            fieldLabel("播放器")
+                            Toggle(isOn: $playerMusic) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("音乐播放器播放").font(.system(size: 14, weight: .semibold)).foregroundStyle(AdminTheme.text)
+                                    Text(playerMusic ? "已开启：使用音乐播放器" : "已关闭：使用默认视频播放器")
+                                        .font(.system(size: 11)).foregroundStyle(AdminTheme.muted)
+                                }
+                            }
+                            .tint(AdminTheme.accent)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                            .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            Text("音乐类源请开启；普通影视源保持关闭即使用默认视频播放器。")
+                                .font(.system(size: 11))
+                                .foregroundStyle(AdminTheme.muted)
                         }
 
                         if source == nil {
@@ -523,12 +599,13 @@ struct AdminCustomSourceEditor: View {
         let snapshotType = type
         let snapshotSearchable = searchable
         let snapshotEnabled = enabled
+        let snapshotPlayer = playerMusic ? "music" : "video"
         let snapshotDuration = duration
         let snapshotRenew = renew
         Task {
             let ok = await store.saveSource(id: id, name: snapshotName, key: snapshotKey, api: snapshotApi, ext: snapshotExt,
                                             type: snapshotType, searchable: snapshotSearchable, enabled: snapshotEnabled,
-                                            duration: snapshotDuration, renew: snapshotRenew)
+                                            duration: snapshotDuration, renew: snapshotRenew, player: snapshotPlayer)
             await MainActor.run {
                 saving = false
                 if ok { dismiss() }

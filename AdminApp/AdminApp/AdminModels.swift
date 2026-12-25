@@ -160,6 +160,7 @@ struct BuiltinSource: Codable, Identifiable, Hashable {
     let key: String
     var name: String
     var enabled: Bool
+    var player: String?
     var overrideMode: String?
     var overrideName: String?
     var overrideApi: String?
@@ -171,13 +172,18 @@ struct BuiltinSource: Codable, Identifiable, Hashable {
     var id: String { key }
 
     var mode: String { overrideMode ?? "default" }
+    var playerMode: String {
+        let p = (player ?? "auto").lowercased()
+        return (p == "music" || p == "video") ? p : "auto"
+    }
 }
 
 extension BuiltinSource {
-    init(key: String, name: String, enabled: Bool, defaultCode: String?) {
+    init(key: String, name: String, enabled: Bool, defaultCode: String?, player: String? = nil) {
         self.key = key
         self.name = name
         self.enabled = enabled
+        self.player = player
         self.overrideMode = nil
         self.overrideName = nil
         self.overrideApi = nil
@@ -198,10 +204,16 @@ struct CustomSource: Codable, Identifiable, Hashable {
     var type: Int
     var searchable: Bool
     var enabled: Bool
+    var player: String?
     var createdAt: String?
     var expiresAt: String?
     var expired: Bool?
     var expiryLabel: String?
+
+    var playerMode: String {
+        let p = (player ?? "auto").lowercased()
+        return (p == "music" || p == "video") ? p : "auto"
+    }
 }
 
 struct AdminSourceOption: Codable, Identifiable, Hashable {

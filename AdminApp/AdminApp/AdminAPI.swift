@@ -251,6 +251,7 @@ final class AdminStore: ObservableObject {
 
     private let localSinzarEnabledKey = "admin.localBuiltin.sinzar.enabled"
     private let localSinzarNameKey = "admin.localBuiltin.sinzar.name"
+    private let localSinzarPlayerKey = "admin.localBuiltin.sinzar.player"
     private let localBuiltinOverridesKey = "admin.localBuiltin.overrides"
 
     private func loadLocalBuiltinOverrides() -> [String: LocalBuiltinOverride] {
@@ -295,10 +296,12 @@ final class AdminStore: ObservableObject {
         let defaults = UserDefaults.standard
         let enabled = defaults.object(forKey: localSinzarEnabledKey) == nil ? true : defaults.bool(forKey: localSinzarEnabledKey)
         let savedName = (defaults.string(forKey: localSinzarNameKey) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let savedPlayer = defaults.string(forKey: localSinzarPlayerKey) ?? "auto"
         return BuiltinSource(key: "sinzar",
                              name: savedName.isEmpty ? "Sinzar 影视" : savedName,
                              enabled: enabled,
-                             defaultCode: AdminStore.localSinzarDefaultCode)
+                             defaultCode: AdminStore.localSinzarDefaultCode,
+                             player: savedPlayer)
     }
 
     var mergedBuiltinSources: [BuiltinSource] {
@@ -341,8 +344,8 @@ final class AdminStore: ObservableObject {
 
     /// 后台暂不识别 sinzar 这个内置 key，这里用一条隐藏的自定义源配置把
     /// sinzar 的显示名称、启用状态和 JS 覆盖同步到 config.php，前端 App 读取后隐藏该条目并应用设置。
-    private func syncSinzarMetaToServer(name: String, enabled: Bool) async -> Bool {
-        var payload: [String: Any] = ["name": name, "enabled": enabled]
+    private func syncSinzarMetaToServer(name: String, enabled: Bool, player: String) async -> Bool {
+        var payload: [String: Any] = ["name": name, "enabled": enabled, "player": player]
         if let ov = loadLocalBuiltinOverrides()["sinzar"] {
             payload["override"] = [
                 "mode": ov.mode, "name": ov.name, "api": ov.api, "ext": ov.ext,
@@ -398,10 +401,13 @@ final class AdminStore: ObservableObject {
         var hasSinzar = false
         var sinzarName = "Sinzar 影视"
         var sinzarEnabled = true
+        var sinzarPlayer = "auto"
         if let sinzar = items.first(where: { $0.key == "sinzar" }) {
             hasSinzar = true
             sinzarEnabled = sinzar.enabled
+            sinzarPlayer = sinzar.playerMode
             defaults.set(sinzar.enabled, forKey: localSinzarEnabledKey)
+            defaults.set(sinzarPlayer, forKey: localSinzarPlayerKey)
             let n = sinzar.name.trimmingCharacters(in: .whitespacesAndNewlines)
             sinzarName = n.isEmpty ? "Sinzar 影视" : n
             defaults.set(sinzarName, forKey: localSinzarNameKey)
@@ -409,12 +415,12 @@ final class AdminStore: ObservableObject {
         let serverKeys = Set((state?.builtin ?? []).map { $0.key })
         var dict: [String: Any] = [:]
         for item in items where serverKeys.contains(item.key) {
-            dict[item.key] = ["name": item.name, "enabled": item.enabled]
+            dict[item.key] = ["name": item.name, "enabled": item.enabled, "player": item.playerMode]
         }
         // 本地内置源（如 sinzar）后台没有这个 key，不发给后台，避免「未知的内置源」
         if dict.isEmpty {
             if hasSinzar {
-                let metaOK = await syncSinzarMetaToServer(name: sinzarName, enabled: sinzarEnabled)
+                let metaOK = await syncSinzarMetaToServer(name: sinzarName, enabled: sinzarEnabled, player: sinzarPlayer)
                 if !metaOK { return false }
             }
             errorText = nil
@@ -438,14 +444,14 @@ final class AdminStore: ObservableObject {
         }
         if !builtinOK { return false }
         if hasSinzar {
-            let metaOK = await syncSinzarMetaToServer(name: sinzarName, enabled: sinzarEnabled)
+            let metaOK = await syncSinzarMetaToServer(name: sinzarName, enabled: sinzarEnabled, player: sinzarPlayer)
             if !metaOK { return false }
         }
         return true
     }
 
     func saveSource(id: String?, name: String, key: String, api: String, ext: String, type: Int,
-                    searchable: Bool, enabled: Bool, duration: String, renew: String) async -> Bool {
+                    searchable: Bool, enabled: Bool, duration: String, renew: String, player: String = "auto") async -> Bool {
         var normalizedApi = api.trimmingCharacters(in: .whitespacesAndNewlines)
         var normalizedExt = ext.trimmingCharacters(in: .whitespacesAndNewlines)
         if type == 2 {
@@ -459,7 +465,8 @@ final class AdminStore: ObservableObject {
         }
         var extra: [String: Any] = [
             "name": name, "key": key, "api": normalizedApi, "ext": normalizedExt, "type": type,
-            "searchable": searchable, "enabled": enabled, "duration": duration, "renew": renew
+            "searchable": searchable, "enabled": enabled, "player": player,
+            "duration": duration, "renew": renew
         ]
         if let id, !id.isEmpty {
             extra["id"] = id
@@ -498,7 +505,8 @@ final class AdminStore: ObservableObject {
                 let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
                 let effectiveName = trimmedName.isEmpty ? (savedName.isEmpty ? "Sinzar 影视" : savedName) : trimmedName
                 let enabled = defaults.object(forKey: localSinzarEnabledKey) == nil ? true : defaults.bool(forKey: localSinzarEnabledKey)
-                if !(await syncSinzarMetaToServer(name: effectiveName, enabled: enabled)) { return false }
+                let player = defaults.string(forKey: localSinzarPlayerKey) ?? "auto"
+                if !(await syncSinzarMetaToServer(name: effectiveName, enabled: enabled, player: player)) { return false }
             }
             errorText = nil
             showToast("已保存到本机内置源")
@@ -531,7 +539,8 @@ final class AdminStore: ObservableObject {
                 let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
                 let effectiveName = trimmedName.isEmpty ? (savedName.isEmpty ? "Sinzar 影视" : savedName) : trimmedName
                 let enabled = defaults.object(forKey: localSinzarEnabledKey) == nil ? true : defaults.bool(forKey: localSinzarEnabledKey)
-                if !(await syncSinzarMetaToServer(name: effectiveName, enabled: enabled)) { return false }
+                let player = defaults.string(forKey: localSinzarPlayerKey) ?? "auto"
+                if !(await syncSinzarMetaToServer(name: effectiveName, enabled: enabled, player: player)) { return false }
             }
             errorText = nil
             showToast("已保存到本机内置源")
