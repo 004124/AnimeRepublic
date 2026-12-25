@@ -263,17 +263,24 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
     var content: String
     var createdAt: String?
     var official: Bool
+    var url: String
+    var version: String
+    var force: Bool
 
-    init(id: String, title: String, content: String, createdAt: String?, official: Bool = false) {
+    init(id: String, title: String, content: String, createdAt: String?, official: Bool = false,
+         url: String = "", version: String = "", force: Bool = false) {
         self.id = id
         self.title = title
         self.content = content
         self.createdAt = createdAt
         self.official = official
+        self.url = url
+        self.version = version
+        self.force = force
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, content, createdAt, official
+        case id, title, content, createdAt, official, url, version, force
     }
 
     init(from decoder: Decoder) throws {
@@ -283,6 +290,9 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
         content = try c.decodeIfPresent(String.self, forKey: .content) ?? ""
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
         official = try c.decodeIfPresent(Bool.self, forKey: .official) ?? false
+        url = try c.decodeIfPresent(String.self, forKey: .url) ?? ""
+        version = try c.decodeIfPresent(String.self, forKey: .version) ?? ""
+        force = try c.decodeIfPresent(Bool.self, forKey: .force) ?? false
     }
 
     func encode(to encoder: Encoder) throws {
@@ -292,6 +302,9 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
         try c.encode(content, forKey: .content)
         try c.encodeIfPresent(createdAt, forKey: .createdAt)
         try c.encode(official, forKey: .official)
+        try c.encode(url, forKey: .url)
+        try c.encode(version, forKey: .version)
+        try c.encode(force, forKey: .force)
     }
 }
 
@@ -801,7 +814,11 @@ final class SubscriptionStore: ObservableObject {
                             official = true
                             content = String(content[range.upperBound...])
                         }
-                        notices.append(RemoteNotice(id: id, title: title, content: content, createdAt: raw["createdAt"] as? String, official: official))
+                        let url = (raw["url"] as? String) ?? (raw["link"] as? String) ?? ""
+                        let version = (raw["version"] as? String) ?? ""
+                        let force = (raw["force"] as? Bool) ?? ((raw["force"] as? NSNumber)?.boolValue ?? false)
+                        notices.append(RemoteNotice(id: id, title: title, content: content, createdAt: raw["createdAt"] as? String,
+                                                    official: official, url: url, version: version, force: force))
                     }
                 }
                 let blocked = (obj["blocked"] as? Bool) ?? ((obj["blocked"] as? NSNumber)?.boolValue ?? false)

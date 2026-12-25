@@ -260,6 +260,9 @@ struct AdminNotice: Codable, Identifiable, Hashable {
     var active: Bool
     var official: Bool?
     var isOfficial: Bool?
+    var url: String?
+    var version: String?
+    var force: Bool?
 
     var isOfficialNotice: Bool {
         if let official { return official }
@@ -268,11 +271,11 @@ struct AdminNotice: Codable, Identifiable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, content, createdAt, active, official, isOfficial
+        case id, title, content, createdAt, active, official, isOfficial, url, version, force
     }
 
     init(id: String, title: String, content: String, createdAt: String?, active: Bool,
-         official: Bool? = nil, isOfficial: Bool? = nil) {
+         official: Bool? = nil, isOfficial: Bool? = nil, url: String? = nil, version: String? = nil, force: Bool? = nil) {
         self.id = id
         self.title = title
         self.content = content
@@ -280,6 +283,9 @@ struct AdminNotice: Codable, Identifiable, Hashable {
         self.active = active
         self.official = official
         self.isOfficial = isOfficial
+        self.url = url
+        self.version = version
+        self.force = force
     }
 
     init(from decoder: Decoder) throws {
@@ -291,6 +297,9 @@ struct AdminNotice: Codable, Identifiable, Hashable {
         active = try c.decodeIfPresent(Bool.self, forKey: .active) ?? true
         official = Self.flexibleBool(c, key: .official)
         isOfficial = Self.flexibleBool(c, key: .isOfficial)
+        url = try c.decodeIfPresent(String.self, forKey: .url)
+        version = try c.decodeIfPresent(String.self, forKey: .version)
+        force = try c.decodeIfPresent(Bool.self, forKey: .force)
         if let range = decodedContent.range(of: AdminNoticeMarker.official, options: [.anchored]) {
             decodedContent = String(decodedContent[range.upperBound...])
             if official == nil { official = true }
@@ -307,6 +316,9 @@ struct AdminNotice: Codable, Identifiable, Hashable {
         try c.encode(active, forKey: .active)
         try c.encodeIfPresent(official, forKey: .official)
         try c.encodeIfPresent(isOfficial, forKey: .isOfficial)
+        try c.encodeIfPresent(url, forKey: .url)
+        try c.encodeIfPresent(version, forKey: .version)
+        try c.encodeIfPresent(force, forKey: .force)
     }
 
     private static func flexibleBool(_ c: KeyedDecodingContainer<CodingKeys>, key: CodingKeys) -> Bool? {

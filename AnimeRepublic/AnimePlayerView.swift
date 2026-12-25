@@ -154,6 +154,12 @@ final class AnimePlayerViewModel: ObservableObject {
             if auto { save(completed: true); isPlaying = false; controlsVisible = true }
             return
         }
+        if auto && !PlayerPrefs.autoNext {
+            save(completed: false)
+            isPlaying = false
+            controlsVisible = true
+            return
+        }
         save(completed: false)
         currentIndex += 1
         load(index: currentIndex, resume: 0)
@@ -840,14 +846,19 @@ struct AnimePlayerView: View {
                 )
 
             if vm.isLoading {
-                VStack(spacing: 10) {
-                    ProgressView().tint(.white).scaleEffect(1.3)
-                    Text(L("正在解析播放地址…"))
-                        .font(AnimeFont.s(size: 12))
-                        .foregroundStyle(.white.opacity(0.7))
+                if PlayerPrefs.loadingAnimation {
+                    AnimeBufferingView(title: L("正在解析播放地址…"))
+                        .transition(.scale(scale: 0.92).combined(with: .opacity))
+                } else {
+                    VStack(spacing: 10) {
+                        ProgressView().tint(.white).scaleEffect(1.3)
+                        Text(L("正在解析播放地址…"))
+                            .font(AnimeFont.s(size: 12))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                    .padding(20)
+                    .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
-                .padding(20)
-                .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
 
             if let errorText = vm.errorText {
@@ -949,6 +960,11 @@ struct AnimePlayerView: View {
 
     // MARK: 控制层
 
+    private var resolutionBadgeText: String {
+        guard PlayerPrefs.showResolution else { return "" }
+        return PlayerPrefs.resolutionLabel(source: request.source, url: vm.resolvedURL)
+    }
+
     private var controlsOverlay: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
@@ -969,10 +985,20 @@ struct AnimePlayerView: View {
                             .font(AnimeFont.s(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
-                        Text(request.isLive ? "直播 · " + request.source.name : (request.source.quality.isEmpty ? vm.episodeTitle : vm.episodeTitle + " · " + request.source.quality))
-                            .font(AnimeFont.s(size: 12))
-                            .foregroundStyle(.white.opacity(0.8))
-                            .lineLimit(1)
+                        HStack(spacing: 5) {
+                            Text(request.isLive ? "直播 · " + request.source.name : (request.source.quality.isEmpty ? vm.episodeTitle : vm.episodeTitle + " · " + request.source.quality))
+                                .font(AnimeFont.s(size: 12))
+                                .foregroundStyle(.white.opacity(0.8))
+                                .lineLimit(1)
+                            if !resolutionBadgeText.isEmpty {
+                                Text(resolutionBadgeText)
+                                    .font(AnimeFont.s(size: 9.5, weight: .bold))
+                                    .foregroundStyle(.black)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1.5)
+                                    .background(Color.white.opacity(0.9), in: Capsule())
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, 12)

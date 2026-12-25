@@ -392,6 +392,7 @@ struct AnimeSettingsView: View {
     @State private var showLangConfirm = false
     @State private var showEditProfile = false
     @State private var showGiftCard = false
+    @State private var showPlayerSettings = false
 
     private var version: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
@@ -472,6 +473,18 @@ struct AnimeSettingsView: View {
                             .padding(14)
                         }
 
+                        // 播放器设置
+                        settingsCard {
+                            Button {
+                                showPlayerSettings = true
+                            } label: {
+                                settingsRow(icon: "play.rectangle.fill", color: .white,
+                                            title: "播放器设置",
+                                            detail: "分辨率 / 连播 / 加载动画")
+                            }
+                            .buttonStyle(.plain)
+                        }
+
                         // 数据与清理
                         settingsCard {
                             Button {
@@ -546,6 +559,9 @@ struct AnimeSettingsView: View {
             GiftCardRedeemSheet()
                 .environmentObject(store)
                 .environmentObject(toast)
+        }
+        .sheet(isPresented: $showPlayerSettings) {
+            AnimePlayerSettingsView()
         }
         .onAppear {
             SubscriptionStore.shared.refreshRemoteConfig(force: true)
@@ -1044,6 +1060,22 @@ struct AnimeNoticeRow: View {
                 if notice.official {
                     OfficialNoticeBadge()
                 }
+                if !notice.version.isEmpty {
+                    Text("新版本 v\(notice.version)")
+                        .font(AnimeFont.s(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(AnimeColor.blue, in: Capsule())
+                }
+                if notice.force {
+                    Text("强制更新")
+                        .font(AnimeFont.s(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(Color.red.opacity(0.85), in: Capsule())
+                }
                 Text(notice.title.isEmpty ? "通知" : notice.title)
                     .font(AnimeFont.s(size: 15, weight: .bold))
                     .foregroundStyle(Color.primary)
@@ -1102,6 +1134,27 @@ struct AnimeNoticeDetailView: View {
                             Spacer(minLength: 0)
                         }
                     }
+                    if !notice.version.isEmpty || notice.force {
+                        HStack(spacing: 7) {
+                            if !notice.version.isEmpty {
+                                Text("新版本 v\(notice.version)")
+                                    .font(AnimeFont.s(size: 11, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(AnimeColor.blue, in: Capsule())
+                            }
+                            if notice.force {
+                                Text("强制更新")
+                                    .font(AnimeFont.s(size: 11, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Color.red.opacity(0.85), in: Capsule())
+                            }
+                            Spacer(minLength: 0)
+                        }
+                    }
                     Text(notice.title.isEmpty ? "通知" : notice.title)
                         .font(AnimeFont.s(size: 20, weight: .bold))
                         .foregroundStyle(Color.primary)
@@ -1124,6 +1177,23 @@ struct AnimeNoticeDetailView: View {
                         }
                         .foregroundStyle(Color.primary.opacity(0.45))
                         .padding(.top, 4)
+                    }
+                    if !notice.url.isEmpty, let link = URL(string: notice.url) {
+                        Button {
+                            UIApplication.shared.open(link)
+                        } label: {
+                            HStack(spacing: 7) {
+                                Image(systemName: "arrow.down.circle.fill")
+                                Text(notice.version.isEmpty ? "立即更新 / 打开链接" : "立即更新 v\(notice.version)")
+                                    .font(AnimeFont.s(size: 14, weight: .bold))
+                            }
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 46)
+                            .background(AnimeColor.blue, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 8)
                     }
                 }
                 .padding(16)

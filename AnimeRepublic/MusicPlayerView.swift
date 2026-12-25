@@ -381,6 +381,12 @@ final class MusicPlayerViewModel: ObservableObject {
     func next(auto: Bool = false) {
         let count = tracks.count
         guard count > 0 else { return }
+        if auto && !PlayerPrefs.autoNext {
+            saveProgress(completed: true)
+            isPlaying = false
+            updateNowPlayingInfo()
+            return
+        }
         if auto {
             if repeatMode == .one {
                 saveProgress(completed: true)
@@ -697,7 +703,11 @@ struct MusicPlayerView: View {
             }
             Spacer(minLength: 4)
             if vm.isLoading {
-                ProgressView().tint(.white)
+                if PlayerPrefs.loadingAnimation {
+                    AnimeBufferingView(compact: true, boxed: false)
+                } else {
+                    ProgressView().tint(.white)
+                }
             }
         }
     }

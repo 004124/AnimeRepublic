@@ -191,6 +191,7 @@ struct VLCPlayerScreen: View {
     @State private var scrubValue: Double = 0
     @State private var showEpisodes = false
     @State private var landscape = true
+    @State private var hasShownFirstFrame = false
 
     private let hideTimer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
@@ -210,11 +211,26 @@ struct VLCPlayerScreen: View {
         request.episodes.count > 1 && onSelectEpisode != nil
     }
 
+    private var resolutionBadge: String {
+        PlayerPrefs.showResolution ? PlayerPrefs.resolutionLabel(url: request.url) : ""
+    }
+
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             VLCVideoContainer(controller: controller)
                 .ignoresSafeArea()
+
+            if !hasShownFirstFrame && controller.errorText == nil {
+                if PlayerPrefs.loadingAnimation {
+                    AnimeBufferingView(title: "正在加载视频…")
+                } else {
+                    VStack(spacing: 10) {
+                        ProgressView().tint(.white)
+                        Text("正在加载视频…").font(AnimeFont.s(size: 12)).foregroundStyle(.white.opacity(0.75))
+                    }
+                }
+            }
 
             Color.clear
                 .contentShape(Rectangle())
@@ -279,11 +295,15 @@ struct VLCPlayerScreen: View {
         }
         .statusBarHidden(true)
         .onReceive(hideTimer) { _ in autoHideTick() }
+        .onChange(of: controller.isPlaying) { playing in
+            if playing { hasShownFirstFrame = true }
+        }
         .onChange(of: controller.currentTime) { t in
             onProgress(t, controller.duration)
         }
         .onAppear {
             landscape = true
+            if controller.isPlaying { hasShownFirstFrame = true }
             AnimeAppDelegate.orientationLock = .landscapeRight
             AnimeOrientation.force(.landscapeRight)
         }
@@ -342,6 +362,14 @@ struct VLCPlayerScreen: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(Color.white.opacity(0.14), in: Capsule())
+            if !resolutionBadge.isEmpty {
+                Text(resolutionBadge)
+                    .font(AnimeFont.s(size: 10, weight: .bold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(Color.white.opacity(0.9), in: Capsule())
+            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)

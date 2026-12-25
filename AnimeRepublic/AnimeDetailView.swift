@@ -173,7 +173,7 @@ struct AnimeDetailView: View {
                 .environment(\.layoutDirection, .leftToRight)
                 .environmentObject(library)
         }
-        .task {
+        .task(id: item.id) {
             if detail == nil { await load() }
         }
         .task(id: detail?.pic ?? item.pic) {
@@ -596,38 +596,49 @@ struct AnimeDetailView: View {
     private func load() async {
         loading = true
         errorText = nil
-        do {
-            let site = itemSite
-            let d = try await ContentService.detail(id: item.id, site: site)
-            await MainActor.run {
-                detail = d
-                loading = false
-            }
-            buildingSources = true
-            let built = await ContentService.buildSources(detail: d, site: site)
-            await MainActor.run {
-                sources = built
-                buildingSources = false
-                if let rec = library.record(for: item.id),
-                   let idx = built.firstIndex(where: { $0.play == rec.play && $0.quality == rec.quality }) {
-                    sourceIndex = idx
-                } else {
-                    // 默认选择最高画质线路
-                    sourceIndex = bestSourceIndex(in: built)
-                }
-            }
-            if autoResume, !didAutoResume, let rec = library.record(for: item.id) {
-                didAutoResume = true
+        let site = itemSite
+        var lastError: Error?
+        for attempt in 0..<2 {
+            do {
+                let d = try await ContentService.detail(id: item.id, site: site)
                 await MainActor.run {
-                    let idx = built.firstIndex { $0.play == rec.play && $0.quality == rec.quality } ?? sourceIndex
-                    startPlay(sourceIndex: idx, episode: rec.episode)
+                    detail = d
+                    loading = false
+                    errorText = nil
+                }
+                buildingSources = true
+                let built = await ContentService.buildSources(detail: d, site: site)
+                await MainActor.run {
+                    sources = built
+                    buildingSources = false
+                    if let rec = library.record(for: item.id),
+                       let idx = built.firstIndex(where: { $0.play == rec.play && $0.quality == rec.quality }) {
+                        sourceIndex = idx
+                    } else {
+                        // 默认选择最高画质线路
+                        sourceIndex = bestSourceIndex(in: built)
+                    }
+                }
+                if autoResume, !didAutoResume, let rec = library.record(for: item.id) {
+                    didAutoResume = true
+                    await MainActor.run {
+                        let idx = built.firstIndex { $0.play == rec.play && $0.quality == rec.quality } ?? sourceIndex
+                        startPlay(sourceIndex: idx, episode: rec.episode)
+                    }
+                }
+                return
+            } catch {
+                lastError = error
+                if attempt == 0 {
+                    // 部分 drpy / 远程源首次详情请求可能超时，自动重试一次
+                    try? await Task.sleep(nanoseconds: 350_000_000)
                 }
             }
-        } catch {
-            await MainActor.run {
-                loading = false
-                errorText = error.localizedDescription
-            }
+        }
+        await MainActor.run {
+            loading = false
+            buildingSources = false
+            errorText = lastError?.localizedDescription ?? "影片详情加载失败"
         }
     }
 
@@ -667,7 +678,7 @@ struct AnimeDetailView: View {
         }
         if isMusic {
             var musicResume = 0.0
-            if let rec = library.record(for: item.id), rec.episode == episode {
+            if PlayerPrefs.resumeProgress, let rec = library.record(for: item.id), rec.episode == episode {
                 musicResume = rec.position
             }
             let ctx = itemSiteContext
@@ -683,7 +694,7 @@ struct AnimeDetailView: View {
             return
         }
         var resume = 0.0
-        if let rec = library.record(for: item.id), rec.episode == episode, rec.play == source.play {
+        if PlayerPrefs.resumeProgress, let rec = library.record(for: item.id), rec.episode == episode, rec.play == source.play {
             resume = rec.position
         }
         // 播放前先切横屏，避免全屏播放页出现时还竖屏几秒

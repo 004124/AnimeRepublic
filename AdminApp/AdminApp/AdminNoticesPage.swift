@@ -6,6 +6,9 @@ struct AdminNoticesPage: View {
     @State private var content = ""
     @State private var sending = false
     @State private var isOfficial = false
+    @State private var updateURL = ""
+    @State private var updateVersion = ""
+    @State private var forceUpdate = false
     @State private var deleteTarget: AdminNotice?
 
     var body: some View {
@@ -64,6 +67,28 @@ struct AdminNoticesPage: View {
                     Text(isOfficial ? "前端会显示「官方」徽标与「来自官方通知」" : "前端按普通通知显示，不显示官方标识")
                         .font(.system(size: 11))
                         .foregroundStyle(AdminTheme.muted)
+                }
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("更新链接（可选，前端通知详情显示「立即更新」按钮）").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                    TextField("https://example.com/app.ipa", text: $updateURL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .adminField()
+                }
+
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("新版本号（可选）").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                        TextField("例如：1.8.50", text: $updateVersion)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .adminField()
+                    }
+                    Toggle("强制更新", isOn: $forceUpdate)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AdminTheme.text)
+                        .tint(AdminTheme.accent)
                 }
 
                 Button {
@@ -129,6 +154,8 @@ struct AdminNoticesPage: View {
                     .lineLimit(2)
                 AdminBadge(text: notice.active ? "生效中" : "已停用", style: notice.active ? .normal : .off)
                 AdminBadge(text: notice.isOfficialNotice ? "官方通知" : "普通通知", style: notice.isOfficialNotice ? .warn : .off)
+                if let v = notice.version, !v.isEmpty { AdminBadge(text: "版本 \(v)", style: .warn) }
+                if notice.force == true { AdminBadge(text: "强制更新", style: .danger) }
                 Spacer(minLength: 0)
             }
             if let created = notice.createdAt, !created.isEmpty {
@@ -143,6 +170,9 @@ struct AdminNoticesPage: View {
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let url = notice.url, !url.isEmpty {
+                Text(url).font(.system(size: 10.5)).foregroundStyle(AdminTheme.muted).lineLimit(1)
             }
             HStack(spacing: 8) {
                 Button {
@@ -181,12 +211,18 @@ struct AdminNoticesPage: View {
         guard !t.isEmpty || !c.isEmpty else { return }
         sending = true
         Task {
-            let ok = await store.addNotice(title: t.isEmpty ? "通知" : t, content: c, official: isOfficial)
+            let link = updateURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            let ver = updateVersion.trimmingCharacters(in: .whitespacesAndNewlines)
+            let ok = await store.addNotice(title: t.isEmpty ? "通知" : t, content: c, official: isOfficial,
+                                           url: link, version: ver, force: forceUpdate)
             await MainActor.run {
                 sending = false
                 if ok {
                     title = ""
                     content = ""
+                    updateURL = ""
+                    updateVersion = ""
+                    forceUpdate = false
                 }
             }
         }
