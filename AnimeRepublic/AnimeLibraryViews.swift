@@ -802,6 +802,7 @@ struct AnimeSettingsView: View {
                 }
                 .buttonStyle(.plain)
             }
+            .environment(\.layoutDirection, .leftToRight)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animeCard(padding: 14, corner: 20)

@@ -59,6 +59,8 @@ struct RemoteNoticePopupView: View {
         .onAppear {
             withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) { appeared = true }
         }
+        // 维吾尔语/阿拉伯语 RTL 下弹窗也保持中文模式相同的左图右文布局
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     // MARK: 图标
