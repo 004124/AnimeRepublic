@@ -159,37 +159,32 @@ final class AnimeImageLoader {
         guard let primaryURL = urls.first else { return nil }
         let host = primaryURL.host?.lowercased() ?? ""
 
-        // 微信公众号图床（mmbiz.qpic.cn）会按 Referer 返回 1x1 占位图：
-        // 不能带 cinemo 的 Referer，分别带 mp.weixin.qq.com 与不带 Referer 请求，选像素更大的。
-        if host == "mmbiz.qpic.cn" || host.hasSuffix(".mmbiz.qpic.cn") {
-            var best: (image: UIImage, bytes: Int)?
-            for candidate in urls {
-                async let withWeChatReferer = fetch(candidate, referer: "https://mp.weixin.qq.com/")
-                async let withoutReferer = fetch(candidate, referer: nil)
-                let pair = await (withWeChatReferer, withoutReferer)
-                for item in [pair.0, pair.1].compactMap({ $0 }) {
-                    if let current = best {
-                        let currentPixels = Self.pixelCount(current.image)
-                        let newPixels = Self.pixelCount(item.image)
-                        if newPixels > currentPixels || (newPixels == currentPixels && item.bytes > current.bytes) {
-                            best = item
-                        }
-                    } else {
-                        best = item
-                    }
+        // 微信公众平台图床（mmbiz.qpic.cn / *.qpic.cn / *.qlogo.cn 等）会按 Referer 返回
+        // 「此图片来自微信公众平台，未经允许不可引用」占位图，因此必须使用等价于
+        // <meta name="referrer" content="never"> 的无 Referer 请求，并不能用占位图参与比较。
+        let isWeChatHost = host == "mmbiz.qpic.cn"
+            || host.hasSuffix(".mmbiz.qpic.cn")
+            || host == "qpic.cn" || host.hasSuffix(".qpic.cn")
+            || host == "qlogo.cn" || host.hasSuffix(".qlogo.cn")
+        if isWeChatHost {
+            // 先裸请求（无 Referer）拿原图；不带任何站点 Referer
+            for url in urls {
+                if let fetched = await fetch(url, referer: nil) {
+                    return cacheResult(fetched.image, maxPixel: maxPixel, key: cacheKey)
                 }
             }
-            if let best {
-                return cacheResult(best.image, maxPixel: maxPixel, key: cacheKey)
+            // 极少数图床要求微信域 Referer 时再兜底
+            for url in urls {
+                if let fetched = await fetch(url, referer: "https://mp.weixin.qq.com/") {
+                    return cacheResult(fetched.image, maxPixel: maxPixel, key: cacheKey)
+                }
             }
             return nil
         }
 
-        // 其它图床：先带站点 Referer，失败后尝试裸请求 / 同域 Referer（兼容 http 与 https 原始/升级候选）
+        // 其它图床：参考 meta referrer=never，优先无 Referer 裸请求；
+        // 失败后再尝试同域 Referer / 站点 Referer（兼容防盗链图床与 http/https 候选）。
         var attempts: [(URL, String?)] = []
-        for url in urls {
-            attempts.append((url, "https://www.cinemo.fun/"))
-        }
         for url in urls {
             attempts.append((url, nil))
         }
@@ -197,6 +192,9 @@ final class AnimeImageLoader {
             for url in urls {
                 attempts.append((url, "https://\(host)/"))
             }
+        }
+        for url in urls {
+            attempts.append((url, "https://www.cinemo.fun/"))
         }
         for (url, referer) in attempts {
             if let fetched = await fetch(url, referer: referer) {
