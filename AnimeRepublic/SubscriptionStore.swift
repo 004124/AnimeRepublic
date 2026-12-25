@@ -420,7 +420,7 @@ final class SubscriptionStore: ObservableObject {
     }
     var isEffectiveVIPActive: Bool {
         guard remoteVipEnabled else { return false }
-        if let d = remoteVIPDate { return d > vipNow }
+        if let d = effectiveVIPDate { return d > vipNow }
         return remoteIsVip
     }
 
@@ -479,10 +479,13 @@ final class SubscriptionStore: ObservableObject {
             builtin.sites = []
             return builtin
         }
+        // 普通用户只显示默认源（动漫共和国 / comiccity）；开通 VIP（含礼品卡兑换）后才显示其它源
+        let vipActive = isEffectiveVIPActive
         let builtinKeys = Set(builtin.sites.map { $0.key })
         var sites: [TVBoxSite] = []
         // 服务器 config.php 已按默认源 / VIP / 单独授权规则过滤，客户端直接使用结果
         for site in builtin.sites where !remoteDisabledBuiltinKeys.contains(site.key) {
+            if !vipActive && site.key != TVBoxSubscription.builtinSiteKey { continue }
             let customName = remoteBuiltinNames[site.key]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             var effectiveName = customName.isEmpty ? site.name : customName
             var effectiveType = site.type
@@ -510,6 +513,7 @@ final class SubscriptionStore: ObservableObject {
         }
         var seen = builtinKeys
         for cs in remoteCustomSources where cs.enabled {
+            if !vipActive { continue }
             let key = cs.key.trimmingCharacters(in: .whitespacesAndNewlines)
             if key == sinzarMetaSourceKey || key == giftCardSourceKey || key == liveSourceKey { continue }
             let rawApi = cs.api.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -616,7 +620,8 @@ final class SubscriptionStore: ObservableObject {
                                 let metaName = (meta["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                                 if !metaName.isEmpty { names["sinzar"] = metaName }
                                 let metaEnabled = (meta["enabled"] as? Bool) ?? ((meta["enabled"] as? NSNumber)?.boolValue ?? true)
-                                if metaEnabled { disabled.remove("sinzar") } else { disabled.insert("sinzar") }
+                                // 只允许 meta 额外关闭 sinzar，不再用 meta.enabled 覆盖服务器 builtinSources 的普通用户可见性
+                                if !metaEnabled { disabled.insert("sinzar") }
                                 if let ovRaw = meta["override"] as? [String: Any] {
                                     let mode = (ovRaw["mode"] as? String) ?? "default"
                                     if mode == "drpy" || mode == "cms" {
