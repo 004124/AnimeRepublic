@@ -144,11 +144,15 @@ struct AdminUser: Codable, Identifiable, Hashable {
     }
 
     var firstSeenLabel: String {
-        AdminTime.format(firstSeen) ?? (firstSeen?.isEmpty == false ? (firstSeen ?? "未知") : "未知")
+        if let label = AdminTime.format(firstSeen) { return label }
+        if let raw = firstSeen, !raw.isEmpty { return raw }
+        return "未知"
     }
 
     var lastSeenLabel: String {
-        AdminTime.format(lastSeen) ?? (lastSeen?.isEmpty == false ? (lastSeen ?? "从未") : "从未")
+        if let label = AdminTime.format(lastSeen) { return label }
+        if let raw = lastSeen, !raw.isEmpty { return raw }
+        return "从未"
     }
 }
 
@@ -338,6 +342,16 @@ struct AdminSupportMessage: Codable, Identifiable, Hashable {
     var readUser: Bool?
     var readAdmin: Bool?
     var recalled: Bool?
+
+    var timeLabel: String {
+        if let label = AdminTime.format(createdAt) { return label }
+        return createdAt ?? ""
+    }
+
+    var metaLine: String {
+        let who = sender == "admin" ? "客服" : "用户"
+        return who + " · " + timeLabel
+    }
 }
 
 struct AdminSupportConversation: Codable, Identifiable, Hashable {
@@ -349,6 +363,11 @@ struct AdminSupportConversation: Codable, Identifiable, Hashable {
     var lastAt: String?
     var messages: [AdminSupportMessage]?
     var id: String { deviceId }
+
+    var lastAtLabel: String {
+        if let label = AdminTime.format(lastAt) { return label }
+        return lastAt ?? ""
+    }
 }
 
 struct AdminAPIResponse: Codable {

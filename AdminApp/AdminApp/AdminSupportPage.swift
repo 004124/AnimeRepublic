@@ -26,7 +26,7 @@ struct AdminSupportPage: View {
                                     Text(conv.nickname?.isEmpty == false ? (conv.nickname ?? "") : (conv.name ?? conv.deviceId))
                                         .font(.system(size: 13.5, weight: .bold)).foregroundStyle(AdminTheme.text)
                                     Text(conv.deviceId).font(.system(size: 10.5)).foregroundStyle(AdminTheme.muted).lineLimit(1)
-                                    Text("最近：\(AdminTime.format(conv.lastAt) ?? conv.lastAt ?? "")").font(.system(size: 10.5)).foregroundStyle(AdminTheme.muted)
+                                    Text("最近：" + conv.lastAtLabel).font(.system(size: 10.5)).foregroundStyle(AdminTheme.muted)
                                 }
                                 Spacer(minLength: 0)
                                 if let unread = conv.unreadAdmin, unread > 0 {
@@ -100,7 +100,7 @@ struct AdminSupportChatView: View {
                                         .font(.system(size: 13.5))
                                         .italic(msg.recalled == true)
                                         .foregroundStyle((msg.recalled == true) ? Color.white.opacity(0.55) : .white)
-                                    Text((msg.sender == "admin" ? "客服" : "用户") + " · " + (AdminTime.format(msg.createdAt) ?? msg.createdAt ?? ""))
+                                    Text(msg.metaLine)
                                         .font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.45))
                                 }
                                 .padding(10)
