@@ -265,6 +265,15 @@ struct AdminNotice: Codable, Identifiable, Hashable {
     var force: Bool?
     var popup: Bool?
     var style: String?
+    var icon: String?
+    var cancelable: Bool?
+    var showCancel: Bool?
+    var confirmText: String?
+    var confirmAction: String?
+    var confirmValue: String?
+    var cancelText: String?
+    var cancelAction: String?
+    var cancelValue: String?
 
     var isOfficialNotice: Bool {
         if let official { return official }
@@ -274,11 +283,14 @@ struct AdminNotice: Codable, Identifiable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, title, content, createdAt, active, official, isOfficial, url, version, force, popup, style
+        case icon, cancelable, showCancel, confirmText, confirmAction, confirmValue, cancelText, cancelAction, cancelValue
     }
 
     init(id: String, title: String, content: String, createdAt: String?, active: Bool,
          official: Bool? = nil, isOfficial: Bool? = nil, url: String? = nil, version: String? = nil, force: Bool? = nil,
-         popup: Bool? = nil, style: String? = nil) {
+         popup: Bool? = nil, style: String? = nil, icon: String? = nil, cancelable: Bool? = nil, showCancel: Bool? = nil,
+         confirmText: String? = nil, confirmAction: String? = nil, confirmValue: String? = nil,
+         cancelText: String? = nil, cancelAction: String? = nil, cancelValue: String? = nil) {
         self.id = id
         self.title = title
         self.content = content
@@ -291,6 +303,15 @@ struct AdminNotice: Codable, Identifiable, Hashable {
         self.force = force
         self.popup = popup
         self.style = style
+        self.icon = icon
+        self.cancelable = cancelable
+        self.showCancel = showCancel
+        self.confirmText = confirmText
+        self.confirmAction = confirmAction
+        self.confirmValue = confirmValue
+        self.cancelText = cancelText
+        self.cancelAction = cancelAction
+        self.cancelValue = cancelValue
     }
 
     init(from decoder: Decoder) throws {
@@ -307,6 +328,15 @@ struct AdminNotice: Codable, Identifiable, Hashable {
         force = try c.decodeIfPresent(Bool.self, forKey: .force)
         popup = try c.decodeIfPresent(Bool.self, forKey: .popup)
         style = try c.decodeIfPresent(String.self, forKey: .style)
+        icon = try c.decodeIfPresent(String.self, forKey: .icon)
+        cancelable = try c.decodeIfPresent(Bool.self, forKey: .cancelable)
+        showCancel = try c.decodeIfPresent(Bool.self, forKey: .showCancel)
+        confirmText = try c.decodeIfPresent(String.self, forKey: .confirmText)
+        confirmAction = try c.decodeIfPresent(String.self, forKey: .confirmAction)
+        confirmValue = try c.decodeIfPresent(String.self, forKey: .confirmValue)
+        cancelText = try c.decodeIfPresent(String.self, forKey: .cancelText)
+        cancelAction = try c.decodeIfPresent(String.self, forKey: .cancelAction)
+        cancelValue = try c.decodeIfPresent(String.self, forKey: .cancelValue)
         if let range = decodedContent.range(of: AdminNoticeMarker.official, options: [.anchored]) {
             decodedContent = String(decodedContent[range.upperBound...])
             if official == nil { official = true }
@@ -328,6 +358,15 @@ struct AdminNotice: Codable, Identifiable, Hashable {
         try c.encodeIfPresent(force, forKey: .force)
         try c.encodeIfPresent(popup, forKey: .popup)
         try c.encodeIfPresent(style, forKey: .style)
+        try c.encodeIfPresent(icon, forKey: .icon)
+        try c.encodeIfPresent(cancelable, forKey: .cancelable)
+        try c.encodeIfPresent(showCancel, forKey: .showCancel)
+        try c.encodeIfPresent(confirmText, forKey: .confirmText)
+        try c.encodeIfPresent(confirmAction, forKey: .confirmAction)
+        try c.encodeIfPresent(confirmValue, forKey: .confirmValue)
+        try c.encodeIfPresent(cancelText, forKey: .cancelText)
+        try c.encodeIfPresent(cancelAction, forKey: .cancelAction)
+        try c.encodeIfPresent(cancelValue, forKey: .cancelValue)
     }
 
     private static func flexibleBool(_ c: KeyedDecodingContainer<CodingKeys>, key: CodingKeys) -> Bool? {

@@ -355,18 +355,18 @@ struct VLCPlayerScreen: View {
 
     private var bottomPanel: some View {
         VStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .trailing, spacing: 5) {
                 if !resolutionBadge.isEmpty {
                     Text(resolutionBadge)
                         .font(AnimeFont.s(size: 10.5, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.black)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2.5)
-                        .background(AnimeColor.blue.opacity(0.85), in: Capsule())
+                        .background(Color.white, in: Capsule())
                         .overlay {
-                            Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.7)
+                            Capsule().strokeBorder(Color.black.opacity(0.08), lineWidth: 0.7)
                         }
-                        .padding(.leading, 14)
+                        .padding(.trailing, 14)
                 }
 
                 HStack(spacing: 10) {

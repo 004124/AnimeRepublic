@@ -11,6 +11,15 @@ struct AdminNoticesPage: View {
     @State private var forceUpdate = false
     @State private var popupNotice = false
     @State private var popupStyle = "classic"
+    @State private var popupIcon = ""
+    @State private var cancelable = true
+    @State private var showCancel = true
+    @State private var confirmText = "确定"
+    @State private var confirmAction = "none"
+    @State private var confirmValue = ""
+    @State private var cancelText = "取消"
+    @State private var cancelAction = "none"
+    @State private var cancelValue = ""
     @State private var deleteTarget: AdminNotice?
 
     var body: some View {
@@ -99,16 +108,43 @@ struct AdminNoticesPage: View {
                     .tint(AdminTheme.accent)
 
                 if popupNotice {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("弹窗样式").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
-                        Picker("弹窗样式", selection: $popupStyle) {
-                            Text("经典居中弹窗").tag("classic")
-                            Text("玻璃模糊弹窗").tag("glass")
-                            Text("顶部横幅弹窗").tag("banner")
-                            Text("版本更新弹窗").tag("update")
+                    VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("弹窗样式").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                            Picker("弹窗样式", selection: $popupStyle) {
+                                Text("经典居中弹窗").tag("classic")
+                                Text("玻璃模糊弹窗").tag("glass")
+                                Text("顶部横幅弹窗（点击跳转客服）").tag("banner")
+                                Text("版本更新弹窗").tag("update")
+                            }
+                            .pickerStyle(.menu)
+                            .tint(AdminTheme.accent2)
                         }
-                        .pickerStyle(.menu)
-                        .tint(AdminTheme.accent2)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("弹窗图标（图片 URL 或 SF Symbol 名称，可选）").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                            TextField("https://example.com/icon.png 或 megaphone.fill", text: $popupIcon)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .adminField()
+                        }
+                        Toggle("可点击空白处关闭（关闭后点击空白不消失）", isOn: $cancelable)
+                            .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(AdminTheme.text).tint(AdminTheme.accent)
+                        Toggle("显示取消按钮", isOn: $showCancel)
+                            .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(AdminTheme.text).tint(AdminTheme.accent)
+                        HStack(spacing: 8) {
+                            TextField("确认按钮文字", text: $confirmText).adminField()
+                            actionPicker($confirmAction)
+                        }
+                        TextField("确认按钮参数（网址 / QQ群号或链接，可选）", text: $confirmValue)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled().adminField()
+                        if showCancel {
+                            HStack(spacing: 8) {
+                                TextField("取消按钮文字", text: $cancelText).adminField()
+                                actionPicker($cancelAction)
+                            }
+                            TextField("取消按钮参数（网址 / QQ群号或链接，可选）", text: $cancelValue)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled().adminField()
+                        }
                     }
                 }
 
@@ -227,6 +263,19 @@ struct AdminNoticesPage: View {
         return text
     }
 
+    private func actionPicker(_ selection: Binding<String>) -> some View {
+        Picker("事件", selection: selection) {
+            Text("不执行").tag("none")
+            Text("打开网页").tag("url")
+            Text("打开QQ群").tag("qq")
+            Text("打开微信").tag("wechat")
+            Text("打开客服").tag("support")
+            Text("退出软件").tag("exit")
+        }
+        .pickerStyle(.menu)
+        .tint(AdminTheme.accent2)
+    }
+
     private func send() {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let c = content.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -237,7 +286,10 @@ struct AdminNoticesPage: View {
             let ver = updateVersion.trimmingCharacters(in: .whitespacesAndNewlines)
             let ok = await store.addNotice(title: t.isEmpty ? "通知" : t, content: c, official: isOfficial,
                                            url: link, version: ver, force: forceUpdate,
-                                           popup: popupNotice, style: popupStyle)
+                                           popup: popupNotice, style: popupStyle, icon: popupIcon.trimmingCharacters(in: .whitespacesAndNewlines),
+                                           cancelable: cancelable, showCancel: showCancel,
+                                           confirmText: confirmText, confirmAction: confirmAction, confirmValue: confirmValue,
+                                           cancelText: cancelText, cancelAction: cancelAction, cancelValue: cancelValue)
             await MainActor.run {
                 sending = false
                 if ok {
@@ -248,6 +300,15 @@ struct AdminNoticesPage: View {
                     forceUpdate = false
                     popupNotice = false
                     popupStyle = "classic"
+                    popupIcon = ""
+                    cancelable = true
+                    showCancel = true
+                    confirmText = "确定"
+                    confirmAction = "none"
+                    confirmValue = ""
+                    cancelText = "取消"
+                    cancelAction = "none"
+                    cancelValue = ""
                 }
             }
         }

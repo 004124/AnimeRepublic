@@ -268,10 +268,22 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
     var force: Bool
     var popup: Bool
     var style: String
+    var icon: String
+    var cancelable: Bool
+    var showCancel: Bool
+    var confirmText: String
+    var confirmAction: String
+    var confirmValue: String
+    var cancelText: String
+    var cancelAction: String
+    var cancelValue: String
 
     init(id: String, title: String, content: String, createdAt: String?, official: Bool = false,
          url: String = "", version: String = "", force: Bool = false,
-         popup: Bool = false, style: String = "classic") {
+         popup: Bool = false, style: String = "classic", icon: String = "",
+         cancelable: Bool = true, showCancel: Bool = true,
+         confirmText: String = "确定", confirmAction: String = "none", confirmValue: String = "",
+         cancelText: String = "取消", cancelAction: String = "none", cancelValue: String = "") {
         self.id = id
         self.title = title
         self.content = content
@@ -282,10 +294,20 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
         self.force = force
         self.popup = popup
         self.style = style
+        self.icon = icon
+        self.cancelable = cancelable
+        self.showCancel = showCancel
+        self.confirmText = confirmText
+        self.confirmAction = confirmAction
+        self.confirmValue = confirmValue
+        self.cancelText = cancelText
+        self.cancelAction = cancelAction
+        self.cancelValue = cancelValue
     }
 
     enum CodingKeys: String, CodingKey {
         case id, title, content, createdAt, official, url, version, force, popup, style
+        case icon, cancelable, showCancel, confirmText, confirmAction, confirmValue, cancelText, cancelAction, cancelValue
     }
 
     init(from decoder: Decoder) throws {
@@ -300,6 +322,15 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
         force = try c.decodeIfPresent(Bool.self, forKey: .force) ?? false
         popup = try c.decodeIfPresent(Bool.self, forKey: .popup) ?? false
         style = try c.decodeIfPresent(String.self, forKey: .style) ?? "classic"
+        icon = try c.decodeIfPresent(String.self, forKey: .icon) ?? ""
+        cancelable = try c.decodeIfPresent(Bool.self, forKey: .cancelable) ?? true
+        showCancel = try c.decodeIfPresent(Bool.self, forKey: .showCancel) ?? true
+        confirmText = try c.decodeIfPresent(String.self, forKey: .confirmText) ?? "确定"
+        confirmAction = try c.decodeIfPresent(String.self, forKey: .confirmAction) ?? "none"
+        confirmValue = try c.decodeIfPresent(String.self, forKey: .confirmValue) ?? ""
+        cancelText = try c.decodeIfPresent(String.self, forKey: .cancelText) ?? "取消"
+        cancelAction = try c.decodeIfPresent(String.self, forKey: .cancelAction) ?? "none"
+        cancelValue = try c.decodeIfPresent(String.self, forKey: .cancelValue) ?? ""
     }
 
     func encode(to encoder: Encoder) throws {
@@ -314,6 +345,15 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
         try c.encode(force, forKey: .force)
         try c.encode(popup, forKey: .popup)
         try c.encode(style, forKey: .style)
+        try c.encode(icon, forKey: .icon)
+        try c.encode(cancelable, forKey: .cancelable)
+        try c.encode(showCancel, forKey: .showCancel)
+        try c.encode(confirmText, forKey: .confirmText)
+        try c.encode(confirmAction, forKey: .confirmAction)
+        try c.encode(confirmValue, forKey: .confirmValue)
+        try c.encode(cancelText, forKey: .cancelText)
+        try c.encode(cancelAction, forKey: .cancelAction)
+        try c.encode(cancelValue, forKey: .cancelValue)
     }
 }
 
@@ -834,9 +874,21 @@ final class SubscriptionStore: ObservableObject {
                         let force = (raw["force"] as? Bool) ?? ((raw["force"] as? NSNumber)?.boolValue ?? false)
                         let popup = (raw["popup"] as? Bool) ?? ((raw["popup"] as? NSNumber)?.boolValue ?? false)
                         let style = (raw["style"] as? String) ?? "classic"
+                        let icon = (raw["icon"] as? String) ?? ""
+                        let cancelable = (raw["cancelable"] as? Bool) ?? ((raw["cancelable"] as? NSNumber)?.boolValue ?? true)
+                        let showCancel = (raw["showCancel"] as? Bool) ?? ((raw["showCancel"] as? NSNumber)?.boolValue ?? true)
+                        let confirmText = (raw["confirmText"] as? String) ?? "确定"
+                        let confirmAction = (raw["confirmAction"] as? String) ?? "none"
+                        let confirmValue = (raw["confirmValue"] as? String) ?? ""
+                        let cancelText = (raw["cancelText"] as? String) ?? "取消"
+                        let cancelAction = (raw["cancelAction"] as? String) ?? "none"
+                        let cancelValue = (raw["cancelValue"] as? String) ?? ""
                         notices.append(RemoteNotice(id: id, title: title, content: content, createdAt: raw["createdAt"] as? String,
                                                     official: official, url: url, version: version, force: force,
-                                                    popup: popup, style: style))
+                                                    popup: popup, style: style, icon: icon,
+                                                    cancelable: cancelable, showCancel: showCancel,
+                                                    confirmText: confirmText, confirmAction: confirmAction, confirmValue: confirmValue,
+                                                    cancelText: cancelText, cancelAction: cancelAction, cancelValue: cancelValue))
                     }
                 }
                 let blocked = (obj["blocked"] as? Bool) ?? ((obj["blocked"] as? NSNumber)?.boolValue ?? false)

@@ -479,8 +479,8 @@ struct AnimeSettingsView: View {
                                 showPlayerSettings = true
                             } label: {
                                 settingsRow(icon: "play.rectangle.fill", color: .white,
-                                            title: "播放器设置",
-                                            detail: "分辨率 / 连播 / 加载动画")
+                                            title: L("播放器设置"),
+                                            detail: L("分辨率 / 连播 / 进度"))
                             }
                             .buttonStyle(.plain)
                         }

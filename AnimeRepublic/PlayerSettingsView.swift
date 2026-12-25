@@ -56,26 +56,26 @@ struct AnimePlayerSettingsView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 14) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Label("播放器界面", systemImage: "play.rectangle.fill")
+                            Label(L("播放器界面"), systemImage: "play.rectangle.fill")
                                 .font(AnimeFont.s(size: 14, weight: .bold))
                                 .foregroundStyle(Color.primary)
-                            Text("以下设置会即时应用到视频播放器与音乐播放器")
+                            Text(L("以下设置会即时应用到视频播放器与音乐播放器"))
                                 .font(AnimeFont.s(size: 11.5))
                                 .foregroundStyle(Color.primary.opacity(0.45))
                         }
                         .padding(.top, 4)
 
                         VStack(spacing: 0) {
-                            settingRow(icon: "rectangle.badge.4k", title: "显示视频分辨率",
-                                       subtitle: "播放器顶部显示 4K / 1080P / 720P 等分辨率角标",
+                            settingRow(icon: "rectangle.badge.4k", title: L("显示视频分辨率"),
+                                       subtitle: L("进度条右上方显示 4K / 1080P / 720P 等分辨率角标"),
                                        isOn: $showResolution)
                             Divider().padding(.leading, 48)
-                            settingRow(icon: "forward.end.alt.fill", title: "自动播放下一集",
-                                       subtitle: "当前影片播放结束后自动连播下一集",
+                            settingRow(icon: "forward.end.alt.fill", title: L("自动播放下一集"),
+                                       subtitle: L("当前影片播放结束后自动连播下一集"),
                                        isOn: $autoNext)
                             Divider().padding(.leading, 48)
-                            settingRow(icon: "clock.arrow.circlepath", title: "记忆播放进度",
-                                       subtitle: "再次播放同一影片时自动续播上次的位置",
+                            settingRow(icon: "clock.arrow.circlepath", title: L("记忆播放进度"),
+                                       subtitle: L("再次播放同一影片时自动续播上次的位置"),
                                        isOn: $resumeProgress)
                         }
                         .background(Color(uiColor: .secondarySystemGroupedBackground),
@@ -85,7 +85,7 @@ struct AnimePlayerSettingsView: View {
                                 .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
                         }
 
-                        Text("提示：分辨率角标会按当前线路名称与播放地址自动识别，并显示在进度条左上方。")
+                        Text(L("提示：分辨率角标会按当前线路名称与播放地址自动识别，并显示在进度条右上方。"))
                             .font(AnimeFont.s(size: 11.5))
                             .foregroundStyle(Color.primary.opacity(0.42))
                             .lineSpacing(3)
@@ -95,11 +95,11 @@ struct AnimePlayerSettingsView: View {
                     .padding(.bottom, 40)
                 }
             }
-            .navigationTitle("播放器设置")
+            .navigationTitle(L("播放器设置"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button(L("完成")) { dismiss() }
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(AnimeColor.blue)
                 }

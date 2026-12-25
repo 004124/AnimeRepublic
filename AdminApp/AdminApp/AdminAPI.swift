@@ -681,7 +681,10 @@ final class AdminStore: ObservableObject {
         return false
     }
 
-    func addNotice(title: String, content: String, official: Bool = false, url: String = "", version: String = "", force: Bool = false, popup: Bool = false, style: String = "classic") async -> Bool {
+    func addNotice(title: String, content: String, official: Bool = false, url: String = "", version: String = "", force: Bool = false,
+                   popup: Bool = false, style: String = "classic", icon: String = "", cancelable: Bool = true, showCancel: Bool = true,
+                   confirmText: String = "确定", confirmAction: String = "none", confirmValue: String = "",
+                   cancelText: String = "取消", cancelAction: String = "none", cancelValue: String = "") async -> Bool {
         let storedContent = official ? (AdminNoticeMarker.official + content) : content
         return await perform("add_notice", extra: [
             "title": title,
@@ -693,7 +696,16 @@ final class AdminStore: ObservableObject {
             "version": version,
             "force": force,
             "popup": popup,
-            "style": style
+            "style": style,
+            "icon": icon,
+            "cancelable": cancelable,
+            "showCancel": showCancel,
+            "confirmText": confirmText,
+            "confirmAction": confirmAction,
+            "confirmValue": confirmValue,
+            "cancelText": cancelText,
+            "cancelAction": cancelAction,
+            "cancelValue": cancelValue
         ])
     }
 

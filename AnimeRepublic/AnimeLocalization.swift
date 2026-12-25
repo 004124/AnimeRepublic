@@ -236,6 +236,16 @@ let zhEn: [String: String] = [
     "详细": "Details", "详情": "Details", "已取消收藏": "Removed from favorites",
     "已加入收藏": "Added to favorites", "切换源": "Switch source",
     "类型": "Genre", "地区": "Region", "年份": "Year",
+    "播放器设置": "Player Settings", "播放器界面": "Player Interface",
+    "以下设置会即时应用到视频播放器与音乐播放器": "These settings apply immediately to video and music players",
+    "显示视频分辨率": "Show Video Resolution",
+    "进度条右上方显示 4K / 1080P / 720P 等分辨率角标": "Show resolution badge above the right side of the progress bar",
+    "自动播放下一集": "Auto Play Next Episode",
+    "当前影片播放结束后自动连播下一集": "Automatically play the next episode when the current one ends",
+    "记忆播放进度": "Remember Playback Position",
+    "再次播放同一影片时自动续播上次的位置": "Resume from the last position when replaying the same title",
+    "提示：分辨率角标会按当前线路名称与播放地址自动识别，并显示在进度条右上方。": "Tip: the resolution badge is detected from the source name and stream URL and shown above the right side of the progress bar.",
+    "完成": "Done", "分辨率 / 连播 / 进度": "Resolution / Autoplay / Progress",
 ]
 
 let zhUg: [String: String] = [
@@ -374,6 +384,16 @@ let zhUg: [String: String] = [
     "详细": "تەپسىلات", "详情": "تەپسىلات", "已取消收藏": "ياقتۇرۇشتىن ۋاز كېچىلدى",
     "已加入收藏": "ياقتۇرۇلغانلارغا قوشۇلدى", "切换源": "مەنبە ئالماشتۇرۇش",
     "类型": "تۈر", "地区": "رايون", "年份": "يىل",
+    "播放器设置": "قويغۇچ تەڭشىكى", "播放器界面": "قويغۇچ كۆرۈنۈشى",
+    "以下设置会即时应用到视频播放器与音乐播放器": "تۆۋەندىكى تەڭشەكلەر видеو ۋە مۇزىكا قويغۇچقا دەرھال قوللىنىلىدۇ",
+    "显示视频分辨率": "سىن ئېنىقلىقىنى كۆرسىتىش",
+    "进度条右上方显示 4K / 1080P / 720P 等分辨率角标": "ئىلگىرىلەش بالداقىنىڭ ئوڭ ئۈستىدە 4K / 1080P / 720P قاتارلىق ئېنىقلىق بەلگىسىنى كۆرسىتىش",
+    "自动播放下一集": "كېيىنكى بۆلۈمنى ئاپتوماتىك قويۇش",
+    "当前影片播放结束后自动连播下一集": "ھازىرقى فىلىم تۈگىگەندىن كېيىن كېيىنكى بۆلۈمنى ئاپتوماتىك قويۇش",
+    "记忆播放进度": "قويۇش ئىلگىرىلەشىنى ئەسلىش",
+    "再次播放同一影片时自动续播上次的位置": "ئوخشاش فىلىمنى قايتا قويغاندا ئالدىنقى ئورۇندىن داۋاملاشتۇرۇش",
+    "提示：分辨率角标会按当前线路名称与播放地址自动识别，并显示在进度条右上方。": "ئەسكەرتىش: ئېنىقلىق بەلگىسى ھازىرقى لىنىيە ئىسمى ۋە قويۇش ئادرېسىدىن ئاپتوماتىك ئېنىقلىنىپ، ئىلگىرىلەش بالداقىنىڭ ئوڭ ئۈستىدە كۆرسىتىلىدۇ.",
+    "完成": "تامام", "分辨率 / 连播 / 进度": "ئېنىقلىق / ئاپتوماتىك قويۇش / ئىلگىرىلەش",
 ]
 
 // MARK: - 全局字体（维吾尔语使用内置 Uyfonts11.ttf，其余系统字体）
