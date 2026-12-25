@@ -274,6 +274,12 @@ struct AdminNotice: Codable, Identifiable, Hashable {
     var cancelText: String?
     var cancelAction: String?
     var cancelValue: String?
+    var popupFrequency: String?
+    var popupPeriod: String?
+    var morningStart: String?
+    var morningEnd: String?
+    var eveningStart: String?
+    var eveningEnd: String?
 
     var isOfficialNotice: Bool {
         if let official { return official }
@@ -284,13 +290,16 @@ struct AdminNotice: Codable, Identifiable, Hashable {
     enum CodingKeys: String, CodingKey {
         case id, title, content, createdAt, active, official, isOfficial, url, version, force, popup, style
         case icon, cancelable, showCancel, confirmText, confirmAction, confirmValue, cancelText, cancelAction, cancelValue
+        case popupFrequency, popupPeriod, morningStart, morningEnd, eveningStart, eveningEnd
     }
 
     init(id: String, title: String, content: String, createdAt: String?, active: Bool,
          official: Bool? = nil, isOfficial: Bool? = nil, url: String? = nil, version: String? = nil, force: Bool? = nil,
          popup: Bool? = nil, style: String? = nil, icon: String? = nil, cancelable: Bool? = nil, showCancel: Bool? = nil,
          confirmText: String? = nil, confirmAction: String? = nil, confirmValue: String? = nil,
-         cancelText: String? = nil, cancelAction: String? = nil, cancelValue: String? = nil) {
+         cancelText: String? = nil, cancelAction: String? = nil, cancelValue: String? = nil,
+         popupFrequency: String? = nil, popupPeriod: String? = nil,
+         morningStart: String? = nil, morningEnd: String? = nil, eveningStart: String? = nil, eveningEnd: String? = nil) {
         self.id = id
         self.title = title
         self.content = content
@@ -312,6 +321,12 @@ struct AdminNotice: Codable, Identifiable, Hashable {
         self.cancelText = cancelText
         self.cancelAction = cancelAction
         self.cancelValue = cancelValue
+        self.popupFrequency = popupFrequency
+        self.popupPeriod = popupPeriod
+        self.morningStart = morningStart
+        self.morningEnd = morningEnd
+        self.eveningStart = eveningStart
+        self.eveningEnd = eveningEnd
     }
 
     init(from decoder: Decoder) throws {
@@ -337,6 +352,12 @@ struct AdminNotice: Codable, Identifiable, Hashable {
         cancelText = try c.decodeIfPresent(String.self, forKey: .cancelText)
         cancelAction = try c.decodeIfPresent(String.self, forKey: .cancelAction)
         cancelValue = try c.decodeIfPresent(String.self, forKey: .cancelValue)
+        popupFrequency = try c.decodeIfPresent(String.self, forKey: .popupFrequency)
+        popupPeriod = try c.decodeIfPresent(String.self, forKey: .popupPeriod)
+        morningStart = try c.decodeIfPresent(String.self, forKey: .morningStart)
+        morningEnd = try c.decodeIfPresent(String.self, forKey: .morningEnd)
+        eveningStart = try c.decodeIfPresent(String.self, forKey: .eveningStart)
+        eveningEnd = try c.decodeIfPresent(String.self, forKey: .eveningEnd)
         if let range = decodedContent.range(of: AdminNoticeMarker.official, options: [.anchored]) {
             decodedContent = String(decodedContent[range.upperBound...])
             if official == nil { official = true }
@@ -367,6 +388,12 @@ struct AdminNotice: Codable, Identifiable, Hashable {
         try c.encodeIfPresent(cancelText, forKey: .cancelText)
         try c.encodeIfPresent(cancelAction, forKey: .cancelAction)
         try c.encodeIfPresent(cancelValue, forKey: .cancelValue)
+        try c.encodeIfPresent(popupFrequency, forKey: .popupFrequency)
+        try c.encodeIfPresent(popupPeriod, forKey: .popupPeriod)
+        try c.encodeIfPresent(morningStart, forKey: .morningStart)
+        try c.encodeIfPresent(morningEnd, forKey: .morningEnd)
+        try c.encodeIfPresent(eveningStart, forKey: .eveningStart)
+        try c.encodeIfPresent(eveningEnd, forKey: .eveningEnd)
     }
 
     private static func flexibleBool(_ c: KeyedDecodingContainer<CodingKeys>, key: CodingKeys) -> Bool? {

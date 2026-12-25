@@ -277,13 +277,22 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
     var cancelText: String
     var cancelAction: String
     var cancelValue: String
+    var popupFrequency: String
+    var popupPeriod: String
+    var morningStart: String
+    var morningEnd: String
+    var eveningStart: String
+    var eveningEnd: String
 
     init(id: String, title: String, content: String, createdAt: String?, official: Bool = false,
          url: String = "", version: String = "", force: Bool = false,
          popup: Bool = false, style: String = "classic", icon: String = "",
          cancelable: Bool = true, showCancel: Bool = true,
          confirmText: String = "确定", confirmAction: String = "none", confirmValue: String = "",
-         cancelText: String = "取消", cancelAction: String = "none", cancelValue: String = "") {
+         cancelText: String = "取消", cancelAction: String = "none", cancelValue: String = "",
+         popupFrequency: String = "always", popupPeriod: String = "all",
+         morningStart: String = "06:00", morningEnd: String = "12:00",
+         eveningStart: String = "18:00", eveningEnd: String = "23:59") {
         self.id = id
         self.title = title
         self.content = content
@@ -303,11 +312,18 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
         self.cancelText = cancelText
         self.cancelAction = cancelAction
         self.cancelValue = cancelValue
+        self.popupFrequency = popupFrequency
+        self.popupPeriod = popupPeriod
+        self.morningStart = morningStart
+        self.morningEnd = morningEnd
+        self.eveningStart = eveningStart
+        self.eveningEnd = eveningEnd
     }
 
     enum CodingKeys: String, CodingKey {
         case id, title, content, createdAt, official, url, version, force, popup, style
         case icon, cancelable, showCancel, confirmText, confirmAction, confirmValue, cancelText, cancelAction, cancelValue
+        case popupFrequency, popupPeriod, morningStart, morningEnd, eveningStart, eveningEnd
     }
 
     init(from decoder: Decoder) throws {
@@ -331,6 +347,12 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
         cancelText = try c.decodeIfPresent(String.self, forKey: .cancelText) ?? "取消"
         cancelAction = try c.decodeIfPresent(String.self, forKey: .cancelAction) ?? "none"
         cancelValue = try c.decodeIfPresent(String.self, forKey: .cancelValue) ?? ""
+        popupFrequency = try c.decodeIfPresent(String.self, forKey: .popupFrequency) ?? "always"
+        popupPeriod = try c.decodeIfPresent(String.self, forKey: .popupPeriod) ?? "all"
+        morningStart = try c.decodeIfPresent(String.self, forKey: .morningStart) ?? "06:00"
+        morningEnd = try c.decodeIfPresent(String.self, forKey: .morningEnd) ?? "12:00"
+        eveningStart = try c.decodeIfPresent(String.self, forKey: .eveningStart) ?? "18:00"
+        eveningEnd = try c.decodeIfPresent(String.self, forKey: .eveningEnd) ?? "23:59"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -354,6 +376,12 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
         try c.encode(cancelText, forKey: .cancelText)
         try c.encode(cancelAction, forKey: .cancelAction)
         try c.encode(cancelValue, forKey: .cancelValue)
+        try c.encode(popupFrequency, forKey: .popupFrequency)
+        try c.encode(popupPeriod, forKey: .popupPeriod)
+        try c.encode(morningStart, forKey: .morningStart)
+        try c.encode(morningEnd, forKey: .morningEnd)
+        try c.encode(eveningStart, forKey: .eveningStart)
+        try c.encode(eveningEnd, forKey: .eveningEnd)
     }
 }
 
@@ -392,6 +420,8 @@ final class SubscriptionStore: ObservableObject {
     private static let remoteBlockedCacheKey = "anime.remoteBlocked"
     private static let remoteNoticesCacheKey = "anime.remoteNotices"
     private static let popupShownCacheKey = "anime.popupShownNoticeIds"
+    private static let popupDailyCacheKey = "anime.popupDailyShown"
+    private static let popupContentCacheKey = "anime.popupContentShown"
     private static let lastReadNoticeKey = "anime.lastReadNoticeId"
     private static let dismissedNoticesKey = "anime.dismissedNoticeIds"
     private static let giftCardExpireKey = "anime.giftCardVipExpire"
@@ -436,6 +466,9 @@ final class SubscriptionStore: ObservableObject {
     private var lastRemoteFetch = Date.distantPast
     private var hasAppliedRemoteConfig = false
     private var shownPopupNoticeIds: Set<String> = []
+    private var popupDailyShown: [String: String] = [:]
+    private var popupContentShown: [String: String] = [:]
+    private var popupSessionShownIds: Set<String> = []
 
     private static func parseISO8601(_ raw: String?) -> Date? {
         guard let raw, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -556,6 +589,12 @@ final class SubscriptionStore: ObservableObject {
         }
         if let ids = UserDefaults.standard.stringArray(forKey: Self.popupShownCacheKey) {
             shownPopupNoticeIds = Set(ids)
+        }
+        if let map = UserDefaults.standard.dictionary(forKey: Self.popupDailyCacheKey) as? [String: String] {
+            popupDailyShown = map
+        }
+        if let map = UserDefaults.standard.dictionary(forKey: Self.popupContentCacheKey) as? [String: String] {
+            popupContentShown = map
         }
         isDeviceBlocked = UserDefaults.standard.bool(forKey: Self.remoteBlockedCacheKey)
         giftCardExpireAt = UserDefaults.standard.string(forKey: Self.giftCardExpireKey)
@@ -883,12 +922,21 @@ final class SubscriptionStore: ObservableObject {
                         let cancelText = (raw["cancelText"] as? String) ?? "取消"
                         let cancelAction = (raw["cancelAction"] as? String) ?? "none"
                         let cancelValue = (raw["cancelValue"] as? String) ?? ""
+                        let popupFrequency = (raw["popupFrequency"] as? String) ?? "always"
+                        let popupPeriod = (raw["popupPeriod"] as? String) ?? "all"
+                        let morningStart = (raw["morningStart"] as? String) ?? "06:00"
+                        let morningEnd = (raw["morningEnd"] as? String) ?? "12:00"
+                        let eveningStart = (raw["eveningStart"] as? String) ?? "18:00"
+                        let eveningEnd = (raw["eveningEnd"] as? String) ?? "23:59"
                         notices.append(RemoteNotice(id: id, title: title, content: content, createdAt: raw["createdAt"] as? String,
                                                     official: official, url: url, version: version, force: force,
                                                     popup: popup, style: style, icon: icon,
                                                     cancelable: cancelable, showCancel: showCancel,
                                                     confirmText: confirmText, confirmAction: confirmAction, confirmValue: confirmValue,
-                                                    cancelText: cancelText, cancelAction: cancelAction, cancelValue: cancelValue))
+                                                    cancelText: cancelText, cancelAction: cancelAction, cancelValue: cancelValue,
+                                                    popupFrequency: popupFrequency, popupPeriod: popupPeriod,
+                                                    morningStart: morningStart, morningEnd: morningEnd,
+                                                    eveningStart: eveningStart, eveningEnd: eveningEnd))
                     }
                 }
                 let blocked = (obj["blocked"] as? Bool) ?? ((obj["blocked"] as? NSNumber)?.boolValue ?? false)
@@ -961,20 +1009,105 @@ final class SubscriptionStore: ObservableObject {
         } else {
             validateActiveSite()
         }
+        if let active = activePopupNotice {
+            if let latest = remoteNotices.first(where: { $0.id == active.id }), latest.popup {
+                activePopupNotice = latest
+            } else {
+                activePopupNotice = nil
+            }
+        }
         presentPendingPopupIfNeeded()
     }
 
-    /// 检查并展示后台配置的启动弹窗公告（同一公告只自动弹一次）
-    private func presentPendingPopupIfNeeded() {
-        guard !isDeviceBlocked, !isRemoteUserDeleted, activePopupNotice == nil else { return }
-        if let notice = remoteNotices.first(where: { $0.popup && !dismissedNoticeIds.contains($0.id) && !shownPopupNoticeIds.contains($0.id) }) {
-            activePopupNotice = notice
+    private func popupDateKey(_ date: Date = Date()) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    private func popupFingerprint(_ notice: RemoteNotice) -> String {
+        [notice.title, notice.content, notice.version, notice.icon, notice.style, notice.url].joined(separator: "|")
+    }
+
+    private func popupMinutes(_ raw: String, fallback: Int) -> Int {
+        let parts = raw.split(separator: ":").map(String.init)
+        guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]), (0...23).contains(h), (0...59).contains(m) else {
+            return fallback
+        }
+        return h * 60 + m
+    }
+
+    private func popupInRange(nowMinutes: Int, start: String, end: String) -> Bool {
+        let s = popupMinutes(start, fallback: 0)
+        let e = popupMinutes(end, fallback: 23 * 60 + 59)
+        if s <= e { return nowMinutes >= s && nowMinutes <= e }
+        return nowMinutes >= s || nowMinutes <= e
+    }
+
+    private func isPopupPeriodActive(_ notice: RemoteNotice, now: Date = Date()) -> Bool {
+        let comps = Calendar.current.dateComponents([.hour, .minute], from: now)
+        let current = (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
+        switch notice.popupPeriod.lowercased() {
+        case "morning":
+            return popupInRange(nowMinutes: current, start: notice.morningStart, end: notice.morningEnd)
+        case "evening":
+            return popupInRange(nowMinutes: current, start: notice.eveningStart, end: notice.eveningEnd)
+        case "morning_evening":
+            return popupInRange(nowMinutes: current, start: notice.morningStart, end: notice.morningEnd)
+                || popupInRange(nowMinutes: current, start: notice.eveningStart, end: notice.eveningEnd)
+        default:
+            return true
         }
     }
 
+    private func isPopupEligible(_ notice: RemoteNotice) -> Bool {
+        guard notice.popup, !dismissedNoticeIds.contains(notice.id),
+              !popupSessionShownIds.contains(notice.id),
+              isPopupPeriodActive(notice) else { return false }
+        switch notice.popupFrequency.lowercased() {
+        case "once":
+            return !shownPopupNoticeIds.contains(notice.id)
+        case "daily":
+            return popupDailyShown[notice.id] != popupDateKey()
+        case "content":
+            return popupContentShown[notice.id] != popupFingerprint(notice)
+        default:
+            // always：每次打开 App / 回到前台展示，同一前台会话内不重复弹
+            return true
+        }
+    }
+
+    /// 检查并展示后台配置的启动弹窗公告，支持一直展示/只展示一次/每日一次/有新内容展示与展示时段
+    private func presentPendingPopupIfNeeded() {
+        guard !isDeviceBlocked, !isRemoteUserDeleted, activePopupNotice == nil else { return }
+        if let notice = remoteNotices.first(where: { isPopupEligible($0) }) {
+            activePopupNotice = notice
+            popupSessionShownIds.insert(notice.id)
+        }
+    }
+
+    /// App 启动或回到前台时开启新的弹窗会话并立即尝试展示（后续配置刷新再更新内容）
+    func beginPopupSession() {
+        popupSessionShownIds.removeAll()
+        presentPendingPopupIfNeeded()
+    }
+
     func dismissPopupNotice(_ notice: RemoteNotice) {
-        shownPopupNoticeIds.insert(notice.id)
-        UserDefaults.standard.set(Array(shownPopupNoticeIds), forKey: Self.popupShownCacheKey)
+        popupSessionShownIds.insert(notice.id)
+        switch notice.popupFrequency.lowercased() {
+        case "once":
+            shownPopupNoticeIds.insert(notice.id)
+            UserDefaults.standard.set(Array(shownPopupNoticeIds), forKey: Self.popupShownCacheKey)
+        case "daily":
+            popupDailyShown[notice.id] = popupDateKey()
+            UserDefaults.standard.set(popupDailyShown, forKey: Self.popupDailyCacheKey)
+        case "content":
+            popupContentShown[notice.id] = popupFingerprint(notice)
+            UserDefaults.standard.set(popupContentShown, forKey: Self.popupContentCacheKey)
+        default:
+            break
+        }
         if activePopupNotice?.id == notice.id {
             activePopupNotice = nil
         }

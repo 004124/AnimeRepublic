@@ -20,6 +20,12 @@ struct AdminNoticesPage: View {
     @State private var cancelText = "取消"
     @State private var cancelAction = "none"
     @State private var cancelValue = ""
+    @State private var popupFrequency = "always"
+    @State private var popupPeriod = "all"
+    @State private var morningStart = "06:00"
+    @State private var morningEnd = "12:00"
+    @State private var eveningStart = "18:00"
+    @State private var eveningEnd = "23:59"
     @State private var deleteTarget: AdminNotice?
 
     var body: some View {
@@ -131,6 +137,38 @@ struct AdminNoticesPage: View {
                             .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(AdminTheme.text).tint(AdminTheme.accent)
                         Toggle("显示取消按钮", isOn: $showCancel)
                             .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(AdminTheme.text).tint(AdminTheme.accent)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("弹窗展示频率").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                            Picker("弹窗展示频率", selection: $popupFrequency) {
+                                Text("一直展示（每次打开/回前台）").tag("always")
+                                Text("只展示一遍").tag("once")
+                                Text("每天展示一次").tag("daily")
+                                Text("有新内容才展示").tag("content")
+                            }
+                            .pickerStyle(.menu).tint(AdminTheme.accent2)
+                        }
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("展示时段").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                            Picker("展示时段", selection: $popupPeriod) {
+                                Text("一直展示（全天）").tag("all")
+                                Text("仅早上").tag("morning")
+                                Text("仅晚上").tag("evening")
+                                Text("早上 + 晚上").tag("morning_evening")
+                            }
+                            .pickerStyle(.menu).tint(AdminTheme.accent2)
+                        }
+                        if popupPeriod == "morning" || popupPeriod == "morning_evening" || popupPeriod == "all" {
+                            HStack(spacing: 8) {
+                                TextField("早上开始 HH:mm", text: $morningStart).adminField()
+                                TextField("早上结束 HH:mm", text: $morningEnd).adminField()
+                            }
+                        }
+                        if popupPeriod == "evening" || popupPeriod == "morning_evening" || popupPeriod == "all" {
+                            HStack(spacing: 8) {
+                                TextField("晚上开始 HH:mm", text: $eveningStart).adminField()
+                                TextField("晚上结束 HH:mm", text: $eveningEnd).adminField()
+                            }
+                        }
                         HStack(spacing: 8) {
                             TextField("确认按钮文字", text: $confirmText).adminField()
                             actionPicker($confirmAction)
@@ -214,6 +252,9 @@ struct AdminNoticesPage: View {
                 if let v = notice.version, !v.isEmpty { AdminBadge(text: "版本 \(v)", style: .warn) }
                 if notice.force == true { AdminBadge(text: "强制更新", style: .danger) }
                 if notice.popup == true { AdminBadge(text: "启动弹窗", style: .warn) }
+                if notice.popup == true {
+                    AdminBadge(text: notice.popupFrequency == "once" ? "仅一次" : (notice.popupFrequency == "daily" ? "每日一次" : (notice.popupFrequency == "content" ? "新内容展示" : "一直展示")), style: .off)
+                }
                 Spacer(minLength: 0)
             }
             if let created = notice.createdAt, !created.isEmpty {
@@ -289,7 +330,10 @@ struct AdminNoticesPage: View {
                                            popup: popupNotice, style: popupStyle, icon: popupIcon.trimmingCharacters(in: .whitespacesAndNewlines),
                                            cancelable: cancelable, showCancel: showCancel,
                                            confirmText: confirmText, confirmAction: confirmAction, confirmValue: confirmValue,
-                                           cancelText: cancelText, cancelAction: cancelAction, cancelValue: cancelValue)
+                                           cancelText: cancelText, cancelAction: cancelAction, cancelValue: cancelValue,
+                                           popupFrequency: popupFrequency, popupPeriod: popupPeriod,
+                                           morningStart: morningStart, morningEnd: morningEnd,
+                                           eveningStart: eveningStart, eveningEnd: eveningEnd)
             await MainActor.run {
                 sending = false
                 if ok {
@@ -309,6 +353,12 @@ struct AdminNoticesPage: View {
                     cancelText = "取消"
                     cancelAction = "none"
                     cancelValue = ""
+                    popupFrequency = "always"
+                    popupPeriod = "all"
+                    morningStart = "06:00"
+                    morningEnd = "12:00"
+                    eveningStart = "18:00"
+                    eveningEnd = "23:59"
                 }
             }
         }

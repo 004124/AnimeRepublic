@@ -177,10 +177,12 @@ struct AnimeRootView: View {
             }
         }
         .onAppear {
+            SubscriptionStore.shared.beginPopupSession()
             SubscriptionStore.shared.refreshRemoteConfig()
             Task { await UserProfileStore.shared.refresh() }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            SubscriptionStore.shared.beginPopupSession()
             SubscriptionStore.shared.refreshRemoteConfig(force: true)
             Task { await UserProfileStore.shared.refresh() }
         }
