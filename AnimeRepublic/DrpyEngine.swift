@@ -491,6 +491,10 @@ final class DrpyEngine {
             let obj = try self.callJSON(ext: ext, fn: "play", args: [flag, id])
             let url = Self.str(obj["url"])
             guard !url.isEmpty else {
+                let msg = Self.str(obj["msg"]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !msg.isEmpty {
+                    throw AnimeError.message(msg)
+                }
                 throw AnimeError.message("规则[\(Self.ruleLabel(ext))] play 未返回播放地址：\(Self.preview(obj))")
             }
             return url

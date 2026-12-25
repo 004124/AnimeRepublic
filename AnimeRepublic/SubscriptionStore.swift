@@ -84,6 +84,8 @@ struct TVBoxSite: Codable, Hashable, Identifiable {
 
     var isSinzar: Bool { api == "builtin://sinzar" }
 
+    var isKugou: Bool { api == "builtin://kugou" }
+
     /// 是否能按通用 CMS JSON 接口直接请求
     var isGenericPlayable: Bool {
         if isBuiltin { return false }
@@ -142,6 +144,15 @@ struct TVBoxSubscription: Codable, Identifiable, Hashable {
         return ""
     }()
 
+    /// 内置酷狗音乐 drpy2 JS 规则源码（Resources/kugou.js）
+    static let kugouRuleSource: String = {
+        if let path = Bundle.main.path(forResource: "kugou", ofType: "js"),
+           let src = try? String(contentsOfFile: path, encoding: .utf8) {
+            return src
+        }
+        return ""
+    }()
+
     static var builtin: TVBoxSubscription {
         TVBoxSubscription(id: builtinID,
                           name: "Greasy TV 内置源",
@@ -158,6 +169,8 @@ struct TVBoxSubscription: Codable, Identifiable, Hashable {
                                             api: "builtin://basbas", ext: "", searchable: true),
                                   TVBoxSite(key: "hanxiaoquan", name: "酷我音乐", type: nil,
                                             api: "builtin://hanxiaoquan", ext: "", searchable: true),
+                                  TVBoxSite(key: "kugou", name: "酷狗音乐", type: 2,
+                                            api: "builtin://kugou", ext: kugouRuleSource, searchable: true),
                                   TVBoxSite(key: "wangwang", name: "旺旺影视", type: nil,
                                             api: "builtin://wangwang", ext: "", searchable: true),
                                   TVBoxSite(key: "koznak", name: "Koznak", type: nil,
@@ -524,7 +537,7 @@ final class SubscriptionStore: ObservableObject {
                     effectiveSearchable = ov.searchable
                 }
             }
-            let defaultPlayer = site.key == "hanxiaoquan" ? "music" : "auto"
+            let defaultPlayer = (site.key == "hanxiaoquan" || site.key == "kugou") ? "music" : "auto"
             let effectivePlayer = remoteBuiltinPlayers[site.key] ?? defaultPlayer
             sites.append(TVBoxSite(key: site.key, name: effectiveName, type: effectiveType, api: effectiveApi, ext: effectiveExt, searchable: effectiveSearchable, player: effectivePlayer))
         }

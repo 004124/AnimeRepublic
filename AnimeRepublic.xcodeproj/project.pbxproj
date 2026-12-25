@@ -43,20 +43,21 @@
 		000000000000000000000044 /* TSRemuxer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000043 /* TSRemuxer.swift */; };
 		000000000000000000000046 /* UserProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000045 /* UserProfileStore.swift */; };
 		000000000000000000000048 /* VLCPlayerScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000047 /* VLCPlayerScreen.swift */; };
-		000000000000000000000058 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000057 /* Assets.xcassets */; };
-		00000000000000000000005C /* MobileVLCKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005B /* MobileVLCKit.xcframework */; };
-		00000000000000000000005D /* MobileVLCKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005B /* MobileVLCKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		00000000000000000000005A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000059 /* Assets.xcassets */; };
+		00000000000000000000005E /* MobileVLCKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005D /* MobileVLCKit.xcframework */; };
+		00000000000000000000005F /* MobileVLCKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005D /* MobileVLCKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		00000000000000000000004A /* Uyfonts11.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000049 /* Uyfonts11.ttf */; };
 		00000000000000000000004C /* ch.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004B /* ch.ttf */; };
 		00000000000000000000004E /* drpy_all.js in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004D /* drpy_all.js */; };
-		000000000000000000000050 /* logo.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004F /* logo.jpg */; };
-		000000000000000000000052 /* logo.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000051 /* logo.png */; };
-		000000000000000000000054 /* sinzar.js in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000053 /* sinzar.js */; };
-		000000000000000000000056 /* uy.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000055 /* uy.ttf */; };
+		000000000000000000000050 /* kugou.js in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004F /* kugou.js */; };
+		000000000000000000000052 /* logo.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000051 /* logo.jpg */; };
+		000000000000000000000054 /* logo.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000053 /* logo.png */; };
+		000000000000000000000056 /* sinzar.js in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000055 /* sinzar.js */; };
+		000000000000000000000058 /* uy.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000057 /* uy.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		00000000000000000000005A /* AnimeRepublic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AnimeRepublic.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		00000000000000000000005C /* AnimeRepublic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AnimeRepublic.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000001 /* AnimeAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeAPI.swift; sourceTree = "<group>"; };
 		000000000000000000000003 /* AnimeCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeCrypto.swift; sourceTree = "<group>"; };
 		000000000000000000000005 /* AnimeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeDetailView.swift; sourceTree = "<group>"; };
@@ -96,23 +97,24 @@
 		000000000000000000000049 /* Uyfonts11.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/Uyfonts11.ttf; sourceTree = "<group>"; };
 		00000000000000000000004B /* ch.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/ch.ttf; sourceTree = "<group>"; };
 		00000000000000000000004D /* drpy_all.js */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/drpy_all.js; sourceTree = "<group>"; };
-		00000000000000000000004F /* logo.jpg */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/logo.jpg; sourceTree = "<group>"; };
-		000000000000000000000051 /* logo.png */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/logo.png; sourceTree = "<group>"; };
-		000000000000000000000053 /* sinzar.js */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/sinzar.js; sourceTree = "<group>"; };
-		000000000000000000000055 /* uy.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/uy.ttf; sourceTree = "<group>"; };
-		000000000000000000000057 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		000000000000000000000059 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		00000000000000000000005B /* MobileVLCKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MobileVLCKit.xcframework; path = Vendor/MobileVLCKit.xcframework; sourceTree = SOURCE_ROOT; };
+		00000000000000000000004F /* kugou.js */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/kugou.js; sourceTree = "<group>"; };
+		000000000000000000000051 /* logo.jpg */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/logo.jpg; sourceTree = "<group>"; };
+		000000000000000000000053 /* logo.png */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/logo.png; sourceTree = "<group>"; };
+		000000000000000000000055 /* sinzar.js */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/sinzar.js; sourceTree = "<group>"; };
+		000000000000000000000057 /* uy.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/uy.ttf; sourceTree = "<group>"; };
+		000000000000000000000059 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		00000000000000000000005B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		00000000000000000000005D /* MobileVLCKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MobileVLCKit.xcframework; path = Vendor/MobileVLCKit.xcframework; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		000000000000000000000066 /* Embed Frameworks */ = {
+		000000000000000000000068 /* Embed Frameworks */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 10;
 			files = (
-				00000000000000000000005D /* MobileVLCKit.xcframework in Embed Frameworks */,
+				00000000000000000000005F /* MobileVLCKit.xcframework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -120,27 +122,27 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		000000000000000000000064 /* Frameworks */ = {
+		000000000000000000000066 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				00000000000000000000005C /* MobileVLCKit.xcframework in Frameworks */,
+				00000000000000000000005E /* MobileVLCKit.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		00000000000000000000005E = {
+		000000000000000000000060 = {
 			isa = PBXGroup;
 			children = (
-				00000000000000000000005F /* AnimeRepublic */,
-				00000000000000000000005B /* MobileVLCKit.xcframework */,
-				000000000000000000000060 /* Products */,
+				000000000000000000000061 /* AnimeRepublic */,
+				00000000000000000000005D /* MobileVLCKit.xcframework */,
+				000000000000000000000062 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		00000000000000000000005F /* AnimeRepublic */ = {
+		000000000000000000000061 /* AnimeRepublic */ = {
 			isa = PBXGroup;
 			children = (
 				000000000000000000000001 /* AnimeAPI.swift */,
@@ -179,23 +181,24 @@
 				000000000000000000000043 /* TSRemuxer.swift */,
 				000000000000000000000045 /* UserProfileStore.swift */,
 				000000000000000000000047 /* VLCPlayerScreen.swift */,
-				000000000000000000000057 /* Assets.xcassets */,
-				000000000000000000000059 /* Info.plist */,
+				000000000000000000000059 /* Assets.xcassets */,
+				00000000000000000000005B /* Info.plist */,
 				000000000000000000000049 /* Uyfonts11.ttf */,
 				00000000000000000000004B /* ch.ttf */,
 				00000000000000000000004D /* drpy_all.js */,
-				00000000000000000000004F /* logo.jpg */,
-				000000000000000000000051 /* logo.png */,
-				000000000000000000000053 /* sinzar.js */,
-				000000000000000000000055 /* uy.ttf */,
+				00000000000000000000004F /* kugou.js */,
+				000000000000000000000051 /* logo.jpg */,
+				000000000000000000000053 /* logo.png */,
+				000000000000000000000055 /* sinzar.js */,
+				000000000000000000000057 /* uy.ttf */,
 			);
 			path = AnimeRepublic;
 			sourceTree = "<group>";
 		};
-		000000000000000000000060 /* Products */ = {
+		000000000000000000000062 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				00000000000000000000005A /* AnimeRepublic.app */,
+				00000000000000000000005C /* AnimeRepublic.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -203,14 +206,14 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		000000000000000000000061 /* AnimeRepublic */ = {
+		000000000000000000000063 /* AnimeRepublic */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 000000000000000000000068 /* Build configuration list for PBXNativeTarget "AnimeRepublic" */;
+			buildConfigurationList = 00000000000000000000006A /* Build configuration list for PBXNativeTarget "AnimeRepublic" */;
 			buildPhases = (
-				000000000000000000000063 /* Sources */,
-				000000000000000000000064 /* Frameworks */,
-				000000000000000000000066 /* Embed Frameworks */,
-				000000000000000000000065 /* Resources */,
+				000000000000000000000065 /* Sources */,
+				000000000000000000000066 /* Frameworks */,
+				000000000000000000000068 /* Embed Frameworks */,
+				000000000000000000000067 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -218,25 +221,25 @@
 			);
 			name = AnimeRepublic;
 			productName = AnimeRepublic;
-			productReference = 00000000000000000000005A /* AnimeRepublic.app */;
+			productReference = 00000000000000000000005C /* AnimeRepublic.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		000000000000000000000062 /* Project object */ = {
+		000000000000000000000064 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 1500;
 				LastUpgradeCheck = 1500;
 				TargetAttributes = {
-					000000000000000000000061 = {
+					000000000000000000000063 = {
 						CreatedOnToolsVersion = 15.0;
 					};
 				};
 			};
-			buildConfigurationList = 000000000000000000000067 /* Build configuration list for PBXProject "AnimeRepublic" */;
+			buildConfigurationList = 000000000000000000000069 /* Build configuration list for PBXProject "AnimeRepublic" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -245,36 +248,37 @@
 				Base,
 				"zh-Hans",
 			);
-			mainGroup = 00000000000000000000005E;
-			productRefGroup = 000000000000000000000060 /* Products */;
+			mainGroup = 000000000000000000000060;
+			productRefGroup = 000000000000000000000062 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				000000000000000000000061 /* AnimeRepublic */,
+				000000000000000000000063 /* AnimeRepublic */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		000000000000000000000065 /* Resources */ = {
+		000000000000000000000067 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				000000000000000000000058 /* Assets.xcassets in Resources */,
+				00000000000000000000005A /* Assets.xcassets in Resources */,
 				00000000000000000000004A /* Uyfonts11.ttf in Resources */,
 				00000000000000000000004C /* ch.ttf in Resources */,
 				00000000000000000000004E /* drpy_all.js in Resources */,
-				000000000000000000000050 /* logo.jpg in Resources */,
-				000000000000000000000052 /* logo.png in Resources */,
-				000000000000000000000054 /* sinzar.js in Resources */,
-				000000000000000000000056 /* uy.ttf in Resources */,
+				000000000000000000000050 /* kugou.js in Resources */,
+				000000000000000000000052 /* logo.jpg in Resources */,
+				000000000000000000000054 /* logo.png in Resources */,
+				000000000000000000000056 /* sinzar.js in Resources */,
+				000000000000000000000058 /* uy.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		000000000000000000000063 /* Sources */ = {
+		000000000000000000000065 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -320,7 +324,7 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		000000000000000000000069 /* Debug */ = {
+		00000000000000000000006B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -348,7 +352,7 @@
 			};
 			name = Debug;
 		};
-		00000000000000000000006A /* Release */ = {
+		00000000000000000000006C /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -371,13 +375,13 @@
 			};
 			name = Release;
 		};
-		00000000000000000000006B /* Debug */ = {
+		00000000000000000000006D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 117;
+				CURRENT_PROJECT_VERSION = 118;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AnimeRepublic/Info.plist;
@@ -394,7 +398,7 @@
 					"-lxml2",
 					"-liconv",
 				);
-				MARKETING_VERSION = 1.8.48;
+				MARKETING_VERSION = 1.8.49;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -404,13 +408,13 @@
 			};
 			name = Debug;
 		};
-		00000000000000000000006C /* Release */ = {
+		00000000000000000000006E /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 117;
+				CURRENT_PROJECT_VERSION = 118;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AnimeRepublic/Info.plist;
@@ -427,7 +431,7 @@
 					"-lxml2",
 					"-liconv",
 				);
-				MARKETING_VERSION = 1.8.48;
+				MARKETING_VERSION = 1.8.49;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -440,16 +444,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		000000000000000000000067 /* Build configuration list for PBXProject "AnimeRepublic" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				000000000000000000000069 /* Debug */,
-				00000000000000000000006A /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		000000000000000000000068 /* Build configuration list for PBXNativeTarget "AnimeRepublic" */ = {
+		000000000000000000000069 /* Build configuration list for PBXProject "AnimeRepublic" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				00000000000000000000006B /* Debug */,
@@ -458,7 +453,16 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		00000000000000000000006A /* Build configuration list for PBXNativeTarget "AnimeRepublic" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				00000000000000000000006D /* Debug */,
+				00000000000000000000006E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 	};
-	rootObject = 000000000000000000000062 /* Project object */;
+	rootObject = 000000000000000000000064 /* Project object */;
 }

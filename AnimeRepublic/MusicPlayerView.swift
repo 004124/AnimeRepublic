@@ -253,6 +253,11 @@ final class MusicPlayerViewModel: ObservableObject {
                     urlString = try await BuiltinHanxiaoquan.playURL(songId: String(raw.dropFirst(5)))
                 } else if raw.hasPrefix("http") {
                     urlString = raw
+                } else if !request.source.drpyExt.isEmpty {
+                    // 酷狗等 drpy2 音乐源通过规则 play 解析真实播放地址
+                    urlString = try await DrpyEngine.shared.playURL(ext: request.source.drpyExt,
+                                                                    flag: request.source.play,
+                                                                    id: raw)
                 } else {
                     throw AnimeError.message("音乐播放地址无效")
                 }

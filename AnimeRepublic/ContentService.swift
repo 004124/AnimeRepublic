@@ -423,8 +423,8 @@ enum ContentService {
     /// drpy2 JS 规则源（api 是 .js 引擎、ext 是规则 js）
     static func isDrpySite(_ site: TVBoxSite?) -> Bool {
         guard let site else { return false }
-        if site.isSinzar {
-            // 内置 Sinzar 直接执行打包的 sinzar.js 规则；后台若下发 drpy 覆盖则走普通 drpy 路径
+        if site.isSinzar || site.isKugou {
+            // 内置 Sinzar / 酷狗直接执行打包的 JS 规则；后台若下发 drpy 覆盖则走普通 drpy 路径
             return !site.ext.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !site.ext.hasSuffix(".jar")
         }
         guard !site.isBuiltin else { return false }
