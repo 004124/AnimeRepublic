@@ -872,6 +872,7 @@ struct AnimeSearchView: View {
     @State private var failedCount = 0
     @State private var errorText: String?
     @State private var chromeToken = UUID().uuidString
+    @State private var searchToken = 0
 
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
@@ -1165,6 +1166,7 @@ struct AnimeSearchView: View {
     }
 
     private func resetSearch() {
+        searchToken += 1
         groups = []
         selectedGroupID = nil
         searched = false
@@ -1188,9 +1190,20 @@ struct AnimeSearchView: View {
         selectedGroupID = nil
         page = 1
         hasMore = true
+        searchToken += 1
+        let token = searchToken
         Task {
-            let result = await ContentService.aggregateSearch(key: key, page: 1)
+            let result = await ContentService.aggregateSearch(key: key, page: 1) { partial in
+                guard token == searchToken else { return }
+                groups = partial.groups
+                skippedCount = partial.skipped
+                failedCount = partial.failed
+                if partial.groups.contains(where: { !$0.items.isEmpty }) {
+                    loading = false
+                }
+            }
             await MainActor.run {
+                guard token == searchToken else { return }
                 groups = result.groups
                 skippedCount = result.skipped
                 failedCount = result.failed

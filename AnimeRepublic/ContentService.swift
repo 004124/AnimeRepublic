@@ -627,7 +627,8 @@ enum ContentService {
         }
     }
 
-    static func aggregateSearch(key: String, page: Int = 1) async -> GlobalSearchResult {
+    static func aggregateSearch(key: String, page: Int = 1,
+                                onPartial: (@MainActor (GlobalSearchResult) -> Void)? = nil) async -> GlobalSearchResult {
         let all = store.allSites()
         var supported: [(sub: TVBoxSubscription, site: TVBoxSite)] = []
         var skipped = 0
@@ -638,60 +639,62 @@ enum ContentService {
                 skipped += 1
             }
         }
-
-        let outcome: [Int: Result<[AnimeItem], Error>] = await withTaskGroup(of: (Int, Result<[AnimeItem], Error>).self) { group in
+        var groups: [GlobalSearchGroup] = []
+        var failed = 0
+        await withTaskGroup(of: (Int, Result<[AnimeItem], Error>).self) { group in
             for (index, item) in supported.enumerated() {
                 let site = item.site
                 group.addTask {
-                    let result = await runWithTimeout(seconds: 12) {
+                    let result = await runWithTimeout(seconds: 10) {
                         try await ContentService.search(key: key, page: page, site: site)
                     }
                     return (index, result)
                 }
             }
-            var map: [Int: Result<[AnimeItem], Error>] = [:]
+            // 每个源完成就立即回调部分结果，不再等待所有源（包括慢源）全部结束
             for await (index, result) in group {
-                map[index] = result
-            }
-            return map
-        }
-
-        var groups: [GlobalSearchGroup] = []
-        var failed = 0
-        for (index, item) in supported.enumerated() {
-            let groupID = "\(item.sub.id)|\(item.site.key)"
-            switch outcome[index] {
-            case .some(.success(let items)):
-                let annotated = items.map { original -> AnimeItem in
-                    var x = original
-                    x.siteSubID = item.sub.id
-                    x.siteKey = item.site.key
-                    x.siteName = item.site.name
-                    return x
+                let item = supported[index]
+                let groupID = "\(item.sub.id)|\(item.site.key)"
+                switch result {
+                case .success(let items):
+                    let annotated = items.map { original -> AnimeItem in
+                        var x = original
+                        x.siteSubID = item.sub.id
+                        x.siteKey = item.site.key
+                        x.siteName = item.site.name
+                        return x
+                    }
+                    if !annotated.isEmpty {
+                        groups.append(GlobalSearchGroup(id: groupID, subID: item.sub.id, siteKey: item.site.key,
+                                                        siteName: item.site.name, kind: item.site.kindLabel,
+                                                        items: annotated, error: nil))
+                    }
+                case .failure(let error):
+                    failed += 1
+                    let message = error.localizedDescription
+                    if !message.contains("超时") && !message.contains("暂不支持") {
+                        // 单源失败不阻塞其它源；仅在没有任何结果时用于界面提示
+                        groups.append(GlobalSearchGroup(id: groupID, subID: item.sub.id, siteKey: item.site.key,
+                                                        siteName: item.site.name, kind: item.site.kindLabel,
+                                                        items: [], error: message))
+                    }
                 }
-                if !annotated.isEmpty {
-                    groups.append(GlobalSearchGroup(id: groupID, subID: item.sub.id, siteKey: item.site.key,
-                                                    siteName: item.site.name, kind: item.site.kindLabel,
-                                                    items: annotated, error: nil))
+                if let onPartial {
+                    let sorted = Self.sortSearchGroups(groups)
+                    let snapshot = GlobalSearchResult(groups: sorted, skipped: skipped, failed: failed)
+                    await MainActor.run { onPartial(snapshot) }
                 }
-            case .some(.failure(let error)):
-                failed += 1
-                let message = error.localizedDescription
-                if !message.contains("超时") && !message.contains("暂不支持") {
-                    // 单源失败不阻塞其它源；仅在没有任何结果时用于界面提示
-                    groups.append(GlobalSearchGroup(id: groupID, subID: item.sub.id, siteKey: item.site.key,
-                                                    siteName: item.site.name, kind: item.site.kindLabel,
-                                                    items: [], error: message))
-                }
-            case .none:
-                failed += 1
             }
         }
         // 有结果的源排前面，空/失败组仅用于诊断展示
-        groups.sort { a, b in
+        let sortedGroups = Self.sortSearchGroups(groups)
+        return GlobalSearchResult(groups: sortedGroups, skipped: skipped, failed: failed)
+    }
+
+    private static func sortSearchGroups(_ groups: [GlobalSearchGroup]) -> [GlobalSearchGroup] {
+        groups.sorted { a, b in
             if a.items.isEmpty != b.items.isEmpty { return !a.items.isEmpty }
             return a.siteName < b.siteName
         }
-        return GlobalSearchResult(groups: groups, skipped: skipped, failed: failed)
     }
 }
