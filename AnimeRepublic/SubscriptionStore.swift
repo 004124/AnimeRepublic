@@ -45,6 +45,13 @@ struct TVBoxSite: Codable, Hashable, Identifiable {
     let api: String
     let ext: String
     let searchable: Bool
+    var player: String? = nil
+
+    /// 后台指定的播放器类型：auto / music / video
+    var playerMode: String {
+        let p = (player ?? "auto").lowercased()
+        return (p == "music" || p == "video") ? p : "auto"
+    }
 
     /// 类型标签：JS / PY / JAR / JSON / API / 本地
     var kindLabel: String {
@@ -284,6 +291,7 @@ struct RemoteCustomSource: Codable, Equatable {
     var type: Int
     var searchable: Bool
     var enabled: Bool
+    var player: String? = nil
 }
 
 // MARK: - 订阅管理（持久化 + TVBox 解析）
@@ -303,6 +311,7 @@ final class SubscriptionStore: ObservableObject {
     private static let activeKey = "anime.activeSite"
     private static let remoteCacheKey = "anime.remoteDisabledBuiltin"
     private static let remoteNamesCacheKey = "anime.remoteBuiltinNames"
+    private static let remotePlayersCacheKey = "anime.remoteBuiltinPlayers"
     private static let remoteCustomCacheKey = "anime.remoteCustomSources"
     private static let remoteOverridesCacheKey = "anime.remoteBuiltinOverrides"
     private static let remoteBlockedCacheKey = "anime.remoteBlocked"
@@ -324,6 +333,7 @@ final class SubscriptionStore: ObservableObject {
 
     @Published private(set) var remoteDisabledBuiltinKeys: Set<String> = []
     @Published private(set) var remoteBuiltinNames: [String: String] = [:]
+    @Published private(set) var remoteBuiltinPlayers: [String: String] = [:]
     @Published private(set) var remoteCustomSources: [RemoteCustomSource] = []
     @Published private(set) var remoteBuiltinOverrides: [String: RemoteBuiltinOverride] = [:]
     @Published private(set) var remoteNotices: [RemoteNotice] = []
@@ -450,6 +460,10 @@ final class SubscriptionStore: ObservableObject {
            let map = try? JSONDecoder().decode([String: String].self, from: data) {
             remoteBuiltinNames = map
         }
+        if let data = UserDefaults.standard.data(forKey: Self.remotePlayersCacheKey),
+           let map = try? JSONDecoder().decode([String: String].self, from: data) {
+            remoteBuiltinPlayers = map
+        }
         if let data = UserDefaults.standard.data(forKey: Self.remoteCustomCacheKey),
            let list = try? JSONDecoder().decode([RemoteCustomSource].self, from: data) {
             remoteCustomSources = list
@@ -510,7 +524,9 @@ final class SubscriptionStore: ObservableObject {
                     effectiveSearchable = ov.searchable
                 }
             }
-            sites.append(TVBoxSite(key: site.key, name: effectiveName, type: effectiveType, api: effectiveApi, ext: effectiveExt, searchable: effectiveSearchable))
+            let defaultPlayer = site.key == "hanxiaoquan" ? "music" : "auto"
+            let effectivePlayer = remoteBuiltinPlayers[site.key] ?? defaultPlayer
+            sites.append(TVBoxSite(key: site.key, name: effectiveName, type: effectiveType, api: effectiveApi, ext: effectiveExt, searchable: effectiveSearchable, player: effectivePlayer))
         }
         var seen = builtinKeys
         for cs in remoteCustomSources where cs.enabled {
@@ -527,7 +543,8 @@ final class SubscriptionStore: ObservableObject {
                                    type: cs.type,
                                    api: api,
                                    ext: cs.ext,
-                                   searchable: cs.searchable))
+                                   searchable: cs.searchable,
+                                   player: cs.player ?? "auto"))
         }
         builtin.sites = sites
         return builtin
@@ -608,6 +625,12 @@ final class SubscriptionStore: ObservableObject {
                 if let map = obj["builtinNames"] as? [String: String] {
                     names = map
                 }
+                var builtinPlayers: [String: String] = [:]
+                if let map = obj["builtinPlayers"] as? [String: Any] {
+                    for (key, value) in map {
+                        if let s = value as? String, !s.isEmpty { builtinPlayers[key] = s.lowercased() }
+                    }
+                }
                 var customs: [RemoteCustomSource] = []
                 var sinzarMetaOverride: RemoteBuiltinOverride?
                 var giftCards: [RemoteGiftCard] = []
@@ -624,6 +647,9 @@ final class SubscriptionStore: ObservableObject {
                                let meta = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
                                 let metaName = (meta["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                                 if !metaName.isEmpty { names["sinzar"] = metaName }
+                                if let metaPlayer = meta["player"] as? String, !metaPlayer.isEmpty {
+                                    builtinPlayers["sinzar"] = metaPlayer.lowercased()
+                                }
                                 let metaEnabled = (meta["enabled"] as? Bool) ?? ((meta["enabled"] as? NSNumber)?.boolValue ?? true)
                                 // 只允许 meta 额外关闭 sinzar，不再用 meta.enabled 覆盖服务器 builtinSources 的普通用户可见性
                                 if !metaEnabled { disabled.insert("sinzar") }
@@ -684,8 +710,9 @@ final class SubscriptionStore: ObservableObject {
                         guard !key.isEmpty, !api.isEmpty else { continue }
                         let searchable = (raw["searchable"] as? Bool) ?? ((raw["searchable"] as? NSNumber)?.boolValue ?? true)
                         let enabled = (raw["enabled"] as? Bool) ?? ((raw["enabled"] as? NSNumber)?.boolValue ?? true)
+                        let player = ((raw["player"] as? String) ?? "auto").lowercased()
                         customs.append(RemoteCustomSource(id: id, key: key, name: name, api: api, ext: ext,
-                                                          type: type, searchable: searchable, enabled: enabled))
+                                                          type: type, searchable: searchable, enabled: enabled, player: player))
                     }
                 }
                 var overrides: [String: RemoteBuiltinOverride] = [:]
@@ -766,7 +793,7 @@ final class SubscriptionStore: ObservableObject {
                 }
                 let blocked = (obj["blocked"] as? Bool) ?? ((obj["blocked"] as? NSNumber)?.boolValue ?? false)
                 await MainActor.run {
-                    self.applyRemoteConfig(disabled: disabled, names: names, customs: customs, overrides: overrides, notices: notices, blocked: blocked,
+                    self.applyRemoteConfig(disabled: disabled, names: names, builtinPlayers: builtinPlayers, customs: customs, overrides: overrides, notices: notices, blocked: blocked,
                                            userSourcesConfigured: userSourcesConfigured, userDisabled: userDisabled, userDeleted: userDeleted,
                                            vipExpire: vipExpire, giftCards: giftCards, longTermGrants: userLongTermGrants, liveSources: liveSources,
                                            builtinLive: builtinLive, vipEnabled: serverVipEnabled, isVip: serverIsVip, serverVipState: serverVipState, supportUnread: supportUnread)
@@ -777,16 +804,17 @@ final class SubscriptionStore: ObservableObject {
         }
     }
 
-    private func applyRemoteConfig(disabled: Set<String>, names: [String: String], customs: [RemoteCustomSource], overrides: [String: RemoteBuiltinOverride], notices: [RemoteNotice], blocked: Bool,
+    private func applyRemoteConfig(disabled: Set<String>, names: [String: String], builtinPlayers: [String: String], customs: [RemoteCustomSource], overrides: [String: RemoteBuiltinOverride], notices: [RemoteNotice], blocked: Bool,
                                    userSourcesConfigured: Bool, userDisabled: Set<String>, userDeleted: Bool, vipExpire: String?, giftCards: [RemoteGiftCard], longTermGrants: Bool, liveSources: [RemoteLiveSource],
                                    builtinLive: Bool, vipEnabled: Bool, isVip: Bool, serverVipState: Bool, supportUnread: Int) {
         hasAppliedRemoteConfig = true
-        let changed = disabled != remoteDisabledBuiltinKeys || names != remoteBuiltinNames || customs != remoteCustomSources || overrides != remoteBuiltinOverrides || blocked != isDeviceBlocked
+        let changed = disabled != remoteDisabledBuiltinKeys || names != remoteBuiltinNames || builtinPlayers != remoteBuiltinPlayers || customs != remoteCustomSources || overrides != remoteBuiltinOverrides || blocked != isDeviceBlocked
             || userSourcesConfigured != remoteUserSourcesConfigured || userDisabled != remoteUserDisabledSourceKeys || userDeleted != isRemoteUserDeleted
             || vipExpire != remoteVIPExpireAt || giftCards != remoteGiftCards || longTermGrants != remoteUserLongTermGrants || liveSources != remoteLiveSources
             || builtinLive != remoteBuiltinLiveAllowed || vipEnabled != remoteVipEnabled || isVip != remoteIsVip || serverVipState != remoteUsesServerVip || supportUnread != remoteSupportUnread
         remoteDisabledBuiltinKeys = disabled
         remoteBuiltinNames = names
+        remoteBuiltinPlayers = builtinPlayers
         remoteCustomSources = customs
         remoteBuiltinOverrides = overrides
         remoteNotices = notices
@@ -821,6 +849,9 @@ final class SubscriptionStore: ObservableObject {
         UserDefaults.standard.set(Array(disabled).sorted(), forKey: Self.remoteCacheKey)
         if let data = try? JSONEncoder().encode(names) {
             UserDefaults.standard.set(data, forKey: Self.remoteNamesCacheKey)
+        }
+        if let data = try? JSONEncoder().encode(builtinPlayers) {
+            UserDefaults.standard.set(data, forKey: Self.remotePlayersCacheKey)
         }
         if let data = try? JSONEncoder().encode(customs) {
             UserDefaults.standard.set(data, forKey: Self.remoteCustomCacheKey)

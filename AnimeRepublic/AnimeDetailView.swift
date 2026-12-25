@@ -647,8 +647,17 @@ struct AnimeDetailView: View {
         guard sources.indices.contains(idx), let d = detail else { return }
         let source = sources[idx]
         guard source.episodes.indices.contains(episode) || episode >= 0 else { return }
-        // 音乐源（酷我歌手歌曲）走 Apple Music 风格音乐播放器，不切横屏
-        let isMusic = itemSite?.isHanxiaoquan == true || source.directURLs.contains { $0.hasPrefix("kuwo:") }
+        // 后台可指定播放器类型：music=音乐播放器，video=普通视频播放器，auto=按源自动判断
+        let autoMusic = itemSite?.isHanxiaoquan == true || source.directURLs.contains { $0.hasPrefix("kuwo:") }
+        let playerMode = itemSite?.playerMode ?? "auto"
+        let isMusic: Bool
+        if playerMode == "music" {
+            isMusic = true
+        } else if playerMode == "video" {
+            isMusic = false
+        } else {
+            isMusic = autoMusic
+        }
         if isMusic {
             var musicResume = 0.0
             if let rec = library.record(for: item.id), rec.episode == episode {
