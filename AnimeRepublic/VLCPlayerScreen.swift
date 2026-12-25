@@ -191,7 +191,6 @@ struct VLCPlayerScreen: View {
     @State private var scrubValue: Double = 0
     @State private var showEpisodes = false
     @State private var landscape = true
-    @State private var hasShownFirstFrame = false
 
     private let hideTimer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
@@ -220,17 +219,6 @@ struct VLCPlayerScreen: View {
             Color.black.ignoresSafeArea()
             VLCVideoContainer(controller: controller)
                 .ignoresSafeArea()
-
-            if !hasShownFirstFrame && controller.errorText == nil {
-                if PlayerPrefs.loadingAnimation {
-                    AnimeBufferingView(title: "正在加载视频…")
-                } else {
-                    VStack(spacing: 10) {
-                        ProgressView().tint(.white)
-                        Text("正在加载视频…").font(AnimeFont.s(size: 12)).foregroundStyle(.white.opacity(0.75))
-                    }
-                }
-            }
 
             Color.clear
                 .contentShape(Rectangle())
@@ -295,15 +283,11 @@ struct VLCPlayerScreen: View {
         }
         .statusBarHidden(true)
         .onReceive(hideTimer) { _ in autoHideTick() }
-        .onChange(of: controller.isPlaying) { playing in
-            if playing { hasShownFirstFrame = true }
-        }
         .onChange(of: controller.currentTime) { t in
             onProgress(t, controller.duration)
         }
         .onAppear {
             landscape = true
-            if controller.isPlaying { hasShownFirstFrame = true }
             AnimeAppDelegate.orientationLock = .landscapeRight
             AnimeOrientation.force(.landscapeRight)
         }
@@ -362,14 +346,6 @@ struct VLCPlayerScreen: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(Color.white.opacity(0.14), in: Capsule())
-            if !resolutionBadge.isEmpty {
-                Text(resolutionBadge)
-                    .font(AnimeFont.s(size: 10, weight: .bold))
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(Color.white.opacity(0.9), in: Capsule())
-            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)
@@ -379,36 +355,51 @@ struct VLCPlayerScreen: View {
 
     private var bottomPanel: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                Text(fmtTime(scrubbing ? scrubValue : controller.currentTime))
-                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.82))
-                    .frame(minWidth: 42, alignment: .leading)
-
-                AnimeSeekBar(value: scrubbing ? scrubValue : controller.currentTime,
-                             total: max(controller.duration, 0.01)) { editing in
-                    if editing {
-                        scrubbing = true
-                        scrubValue = controller.currentTime
-                        bump()
-                    } else {
-                        scrubbing = false
-                        controller.seek(to: scrubValue)
-                        bump()
-                    }
-                } onChanged: { newValue in
-                    scrubValue = newValue
-                    bump()
+            VStack(alignment: .leading, spacing: 5) {
+                if !resolutionBadge.isEmpty {
+                    Text(resolutionBadge)
+                        .font(AnimeFont.s(size: 10.5, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2.5)
+                        .background(AnimeColor.blue.opacity(0.85), in: Capsule())
+                        .overlay {
+                            Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.7)
+                        }
+                        .padding(.leading, 14)
                 }
 
-                Text(fmtTime(controller.duration))
-                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.82))
-                    .frame(minWidth: 42, alignment: .trailing)
+                HStack(spacing: 10) {
+                    Text(fmtTime(scrubbing ? scrubValue : controller.currentTime))
+                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.82))
+                        .frame(minWidth: 42, alignment: .leading)
+
+                    AnimeSeekBar(value: scrubbing ? scrubValue : controller.currentTime,
+                                 total: max(controller.duration, 0.01)) { editing in
+                        if editing {
+                            scrubbing = true
+                            scrubValue = controller.currentTime
+                            bump()
+                        } else {
+                            scrubbing = false
+                            controller.seek(to: scrubValue)
+                            bump()
+                        }
+                    } onChanged: { newValue in
+                        scrubValue = newValue
+                        bump()
+                    }
+
+                    Text(fmtTime(controller.duration))
+                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.82))
+                        .frame(minWidth: 42, alignment: .trailing)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background { AnimeGlassCapsuleBackground() }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background { AnimeGlassCapsuleBackground() }
 
             HStack(spacing: 10) {
                 HStack(spacing: 2) {

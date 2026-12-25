@@ -681,7 +681,7 @@ final class AdminStore: ObservableObject {
         return false
     }
 
-    func addNotice(title: String, content: String, official: Bool = false, url: String = "", version: String = "", force: Bool = false) async -> Bool {
+    func addNotice(title: String, content: String, official: Bool = false, url: String = "", version: String = "", force: Bool = false, popup: Bool = false, style: String = "classic") async -> Bool {
         let storedContent = official ? (AdminNoticeMarker.official + content) : content
         return await perform("add_notice", extra: [
             "title": title,
@@ -691,7 +691,9 @@ final class AdminStore: ObservableObject {
             "is_official": official,
             "url": url,
             "version": version,
-            "force": force
+            "force": force,
+            "popup": popup,
+            "style": style
         ])
     }
 

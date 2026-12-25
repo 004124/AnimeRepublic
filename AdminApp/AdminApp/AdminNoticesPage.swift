@@ -9,6 +9,8 @@ struct AdminNoticesPage: View {
     @State private var updateURL = ""
     @State private var updateVersion = ""
     @State private var forceUpdate = false
+    @State private var popupNotice = false
+    @State private var popupStyle = "classic"
     @State private var deleteTarget: AdminNotice?
 
     var body: some View {
@@ -91,6 +93,25 @@ struct AdminNoticesPage: View {
                         .tint(AdminTheme.accent)
                 }
 
+                Toggle("启动时弹窗展示公告", isOn: $popupNotice)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(AdminTheme.text)
+                    .tint(AdminTheme.accent)
+
+                if popupNotice {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("弹窗样式").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                        Picker("弹窗样式", selection: $popupStyle) {
+                            Text("经典居中弹窗").tag("classic")
+                            Text("玻璃模糊弹窗").tag("glass")
+                            Text("顶部横幅弹窗").tag("banner")
+                            Text("版本更新弹窗").tag("update")
+                        }
+                        .pickerStyle(.menu)
+                        .tint(AdminTheme.accent2)
+                    }
+                }
+
                 Button {
                     send()
                 } label: {
@@ -156,6 +177,7 @@ struct AdminNoticesPage: View {
                 AdminBadge(text: notice.isOfficialNotice ? "官方通知" : "普通通知", style: notice.isOfficialNotice ? .warn : .off)
                 if let v = notice.version, !v.isEmpty { AdminBadge(text: "版本 \(v)", style: .warn) }
                 if notice.force == true { AdminBadge(text: "强制更新", style: .danger) }
+                if notice.popup == true { AdminBadge(text: "启动弹窗", style: .warn) }
                 Spacer(minLength: 0)
             }
             if let created = notice.createdAt, !created.isEmpty {
@@ -214,7 +236,8 @@ struct AdminNoticesPage: View {
             let link = updateURL.trimmingCharacters(in: .whitespacesAndNewlines)
             let ver = updateVersion.trimmingCharacters(in: .whitespacesAndNewlines)
             let ok = await store.addNotice(title: t.isEmpty ? "通知" : t, content: c, official: isOfficial,
-                                           url: link, version: ver, force: forceUpdate)
+                                           url: link, version: ver, force: forceUpdate,
+                                           popup: popupNotice, style: popupStyle)
             await MainActor.run {
                 sending = false
                 if ok {
@@ -223,6 +246,8 @@ struct AdminNoticesPage: View {
                     updateURL = ""
                     updateVersion = ""
                     forceUpdate = false
+                    popupNotice = false
+                    popupStyle = "classic"
                 }
             }
         }

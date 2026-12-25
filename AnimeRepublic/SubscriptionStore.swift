@@ -266,9 +266,12 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
     var url: String
     var version: String
     var force: Bool
+    var popup: Bool
+    var style: String
 
     init(id: String, title: String, content: String, createdAt: String?, official: Bool = false,
-         url: String = "", version: String = "", force: Bool = false) {
+         url: String = "", version: String = "", force: Bool = false,
+         popup: Bool = false, style: String = "classic") {
         self.id = id
         self.title = title
         self.content = content
@@ -277,10 +280,12 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
         self.url = url
         self.version = version
         self.force = force
+        self.popup = popup
+        self.style = style
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, content, createdAt, official, url, version, force
+        case id, title, content, createdAt, official, url, version, force, popup, style
     }
 
     init(from decoder: Decoder) throws {
@@ -293,6 +298,8 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
         url = try c.decodeIfPresent(String.self, forKey: .url) ?? ""
         version = try c.decodeIfPresent(String.self, forKey: .version) ?? ""
         force = try c.decodeIfPresent(Bool.self, forKey: .force) ?? false
+        popup = try c.decodeIfPresent(Bool.self, forKey: .popup) ?? false
+        style = try c.decodeIfPresent(String.self, forKey: .style) ?? "classic"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -305,6 +312,8 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
         try c.encode(url, forKey: .url)
         try c.encode(version, forKey: .version)
         try c.encode(force, forKey: .force)
+        try c.encode(popup, forKey: .popup)
+        try c.encode(style, forKey: .style)
     }
 }
 
@@ -342,6 +351,7 @@ final class SubscriptionStore: ObservableObject {
     private static let remoteOverridesCacheKey = "anime.remoteBuiltinOverrides"
     private static let remoteBlockedCacheKey = "anime.remoteBlocked"
     private static let remoteNoticesCacheKey = "anime.remoteNotices"
+    private static let popupShownCacheKey = "anime.popupShownNoticeIds"
     private static let lastReadNoticeKey = "anime.lastReadNoticeId"
     private static let dismissedNoticesKey = "anime.dismissedNoticeIds"
     private static let giftCardExpireKey = "anime.giftCardVipExpire"
@@ -363,6 +373,7 @@ final class SubscriptionStore: ObservableObject {
     @Published private(set) var remoteCustomSources: [RemoteCustomSource] = []
     @Published private(set) var remoteBuiltinOverrides: [String: RemoteBuiltinOverride] = [:]
     @Published private(set) var remoteNotices: [RemoteNotice] = []
+    @Published var activePopupNotice: RemoteNotice?
     @Published private(set) var lastReadNoticeId: String = UserDefaults.standard.string(forKey: lastReadNoticeKey) ?? ""
     @Published private(set) var dismissedNoticeIds: Set<String> = Set(UserDefaults.standard.stringArray(forKey: dismissedNoticesKey) ?? [])
     @Published private(set) var isDeviceBlocked = false
@@ -384,6 +395,7 @@ final class SubscriptionStore: ObservableObject {
     @Published private(set) var vipNow = Date()
     private var lastRemoteFetch = Date.distantPast
     private var hasAppliedRemoteConfig = false
+    private var shownPopupNoticeIds: Set<String> = []
 
     private static func parseISO8601(_ raw: String?) -> Date? {
         guard let raw, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -501,6 +513,9 @@ final class SubscriptionStore: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: Self.remoteNoticesCacheKey),
            let list = try? JSONDecoder().decode([RemoteNotice].self, from: data) {
             remoteNotices = list
+        }
+        if let ids = UserDefaults.standard.stringArray(forKey: Self.popupShownCacheKey) {
+            shownPopupNoticeIds = Set(ids)
         }
         isDeviceBlocked = UserDefaults.standard.bool(forKey: Self.remoteBlockedCacheKey)
         giftCardExpireAt = UserDefaults.standard.string(forKey: Self.giftCardExpireKey)
@@ -817,8 +832,11 @@ final class SubscriptionStore: ObservableObject {
                         let url = (raw["url"] as? String) ?? (raw["link"] as? String) ?? ""
                         let version = (raw["version"] as? String) ?? ""
                         let force = (raw["force"] as? Bool) ?? ((raw["force"] as? NSNumber)?.boolValue ?? false)
+                        let popup = (raw["popup"] as? Bool) ?? ((raw["popup"] as? NSNumber)?.boolValue ?? false)
+                        let style = (raw["style"] as? String) ?? "classic"
                         notices.append(RemoteNotice(id: id, title: title, content: content, createdAt: raw["createdAt"] as? String,
-                                                    official: official, url: url, version: version, force: force))
+                                                    official: official, url: url, version: version, force: force,
+                                                    popup: popup, style: style))
                     }
                 }
                 let blocked = (obj["blocked"] as? Bool) ?? ((obj["blocked"] as? NSNumber)?.boolValue ?? false)
@@ -890,6 +908,23 @@ final class SubscriptionStore: ObservableObject {
             load()
         } else {
             validateActiveSite()
+        }
+        presentPendingPopupIfNeeded()
+    }
+
+    /// 检查并展示后台配置的启动弹窗公告（同一公告只自动弹一次）
+    private func presentPendingPopupIfNeeded() {
+        guard !isDeviceBlocked, !isRemoteUserDeleted, activePopupNotice == nil else { return }
+        if let notice = remoteNotices.first(where: { $0.popup && !dismissedNoticeIds.contains($0.id) && !shownPopupNoticeIds.contains($0.id) }) {
+            activePopupNotice = notice
+        }
+    }
+
+    func dismissPopupNotice(_ notice: RemoteNotice) {
+        shownPopupNoticeIds.insert(notice.id)
+        UserDefaults.standard.set(Array(shownPopupNoticeIds), forKey: Self.popupShownCacheKey)
+        if activePopupNotice?.id == notice.id {
+            activePopupNotice = nil
         }
     }
 

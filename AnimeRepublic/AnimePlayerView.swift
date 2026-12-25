@@ -846,19 +846,14 @@ struct AnimePlayerView: View {
                 )
 
             if vm.isLoading {
-                if PlayerPrefs.loadingAnimation {
-                    AnimeBufferingView(title: L("正在解析播放地址…"))
-                        .transition(.scale(scale: 0.92).combined(with: .opacity))
-                } else {
-                    VStack(spacing: 10) {
-                        ProgressView().tint(.white).scaleEffect(1.3)
-                        Text(L("正在解析播放地址…"))
-                            .font(AnimeFont.s(size: 12))
-                            .foregroundStyle(.white.opacity(0.7))
-                    }
-                    .padding(20)
-                    .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                VStack(spacing: 10) {
+                    ProgressView().tint(.white).scaleEffect(1.3)
+                    Text(L("正在解析播放地址…"))
+                        .font(AnimeFont.s(size: 12))
+                        .foregroundStyle(.white.opacity(0.7))
                 }
+                .padding(20)
+                .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
 
             if let errorText = vm.errorText {
@@ -985,20 +980,10 @@ struct AnimePlayerView: View {
                             .font(AnimeFont.s(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
-                        HStack(spacing: 5) {
-                            Text(request.isLive ? "直播 · " + request.source.name : (request.source.quality.isEmpty ? vm.episodeTitle : vm.episodeTitle + " · " + request.source.quality))
-                                .font(AnimeFont.s(size: 12))
-                                .foregroundStyle(.white.opacity(0.8))
-                                .lineLimit(1)
-                            if !resolutionBadgeText.isEmpty {
-                                Text(resolutionBadgeText)
-                                    .font(AnimeFont.s(size: 9.5, weight: .bold))
-                                    .foregroundStyle(.black)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1.5)
-                                    .background(Color.white.opacity(0.9), in: Capsule())
-                            }
-                        }
+                        Text(request.isLive ? "直播 · " + request.source.name : (request.source.quality.isEmpty ? vm.episodeTitle : vm.episodeTitle + " · " + request.source.quality))
+                            .font(AnimeFont.s(size: 12))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .lineLimit(1)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -1178,35 +1163,50 @@ struct AnimePlayerView: View {
     }
 
     private var progressSection: some View {
-        HStack(spacing: 10) {
-            Text(timeText(scrubbing ? scrubValue : vm.currentTime))
-                .font(AnimeFont.s(size: 11.5, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.82))
-                .frame(minWidth: 42, alignment: .leading)
-
-            AnimeSeekBar(value: scrubbing ? scrubValue : vm.currentTime,
-                         total: max(vm.duration, 0.01)) { editing in
-                if editing {
-                    scrubbing = true
-                    scrubValue = vm.currentTime
-                } else {
-                    vm.seek(to: scrubValue)
-                    scrubbing = false
-                    vm.bumpInteraction()
-                }
-            } onChanged: { newValue in
-                scrubValue = newValue
-                vm.bumpInteraction()
+        VStack(alignment: .leading, spacing: 5) {
+            if !resolutionBadgeText.isEmpty {
+                Text(resolutionBadgeText)
+                    .font(AnimeFont.s(size: 10.5, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2.5)
+                    .background(AnimeColor.blue.opacity(0.85), in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.7)
+                    }
+                    .padding(.leading, 14)
             }
 
-            Text(timeText(vm.duration))
-                .font(AnimeFont.s(size: 11.5, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.82))
-                .frame(minWidth: 42, alignment: .trailing)
+            HStack(spacing: 10) {
+                Text(timeText(scrubbing ? scrubValue : vm.currentTime))
+                    .font(AnimeFont.s(size: 11.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.82))
+                    .frame(minWidth: 42, alignment: .leading)
+
+                AnimeSeekBar(value: scrubbing ? scrubValue : vm.currentTime,
+                             total: max(vm.duration, 0.01)) { editing in
+                    if editing {
+                        scrubbing = true
+                        scrubValue = vm.currentTime
+                    } else {
+                        vm.seek(to: scrubValue)
+                        scrubbing = false
+                        vm.bumpInteraction()
+                    }
+                } onChanged: { newValue in
+                    scrubValue = newValue
+                    vm.bumpInteraction()
+                }
+
+                Text(timeText(vm.duration))
+                    .font(AnimeFont.s(size: 11.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.82))
+                    .frame(minWidth: 42, alignment: .trailing)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background { AnimeGlassCapsuleBackground() }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background { AnimeGlassCapsuleBackground() }
     }
 
     private var bottomButtons: some View {

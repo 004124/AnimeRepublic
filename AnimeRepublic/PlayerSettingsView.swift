@@ -5,7 +5,6 @@ import SwiftUI
 enum PlayerPrefs {
     static let showResolutionKey = "anime.player.showResolution"
     static let autoNextKey = "anime.player.autoNext"
-    static let loadingAnimationKey = "anime.player.loadingAnimation"
     static let resumeProgressKey = "anime.player.resumeProgress"
 
     private static func boolValue(_ key: String, defaultValue: Bool) -> Bool {
@@ -18,8 +17,6 @@ enum PlayerPrefs {
     static var showResolution: Bool { boolValue(showResolutionKey, defaultValue: true) }
     /// 播放结束自动播放下一集
     static var autoNext: Bool { boolValue(autoNextKey, defaultValue: true) }
-    /// 加载等待使用动画效果
-    static var loadingAnimation: Bool { boolValue(loadingAnimationKey, defaultValue: true) }
     /// 自动续播上次播放进度
     static var resumeProgress: Bool { boolValue(resumeProgressKey, defaultValue: true) }
 
@@ -44,74 +41,12 @@ enum PlayerPrefs {
     }
 }
 
-// MARK: - 播放器加载等待动画
-
-struct AnimeBufferingView: View {
-    var title: String = "正在解析播放地址…"
-    var compact: Bool = false
-    var boxed: Bool = true
-    @State private var spin = false
-    @State private var pulse = false
-
-    private var ringSize: CGFloat { compact ? 34 : 54 }
-
-    var body: some View {
-        VStack(spacing: compact ? 6 : 12) {
-            ZStack {
-                Circle()
-                    .stroke(Color.white.opacity(0.16), lineWidth: compact ? 3 : 4)
-                Circle()
-                    .trim(from: 0, to: 0.72)
-                    .stroke(
-                        LinearGradient(colors: [AnimeColor.blue, Color.white],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing),
-                        style: StrokeStyle(lineWidth: compact ? 3 : 4, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(spin ? 360 : 0))
-                Image(systemName: "play.fill")
-                    .font(.system(size: compact ? 11 : 16, weight: .bold))
-                    .foregroundStyle(.white)
-                    .scaleEffect(pulse ? 1.12 : 0.86)
-                    .opacity(pulse ? 1 : 0.65)
-            }
-            .frame(width: ringSize, height: ringSize)
-
-            if !compact {
-                Text(title)
-                    .font(AnimeFont.s(size: 12.5, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.86))
-            }
-        }
-        .padding(.horizontal, compact ? 8 : 22)
-        .padding(.vertical, compact ? 8 : 16)
-        .background {
-            if boxed {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(.black.opacity(0.48))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8)
-                    }
-            }
-        }
-        .onAppear {
-            withAnimation(.linear(duration: 1.0).repeatForever(autoreverses: false)) {
-                spin = true
-            }
-            withAnimation(.easeInOut(duration: 0.75).repeatForever(autoreverses: true)) {
-                pulse = true
-            }
-        }
-    }
-}
-
 // MARK: - 我的 → 播放器设置
 
 struct AnimePlayerSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(PlayerPrefs.showResolutionKey) private var showResolution = true
     @AppStorage(PlayerPrefs.autoNextKey) private var autoNext = true
-    @AppStorage(PlayerPrefs.loadingAnimationKey) private var loadingAnimation = true
     @AppStorage(PlayerPrefs.resumeProgressKey) private var resumeProgress = true
 
     var body: some View {
@@ -139,10 +74,6 @@ struct AnimePlayerSettingsView: View {
                                        subtitle: "当前影片播放结束后自动连播下一集",
                                        isOn: $autoNext)
                             Divider().padding(.leading, 48)
-                            settingRow(icon: "wand.and.stars", title: "加载等待动画",
-                                       subtitle: "影片解析与缓冲时显示旋转光圈动画效果",
-                                       isOn: $loadingAnimation)
-                            Divider().padding(.leading, 48)
                             settingRow(icon: "clock.arrow.circlepath", title: "记忆播放进度",
                                        subtitle: "再次播放同一影片时自动续播上次的位置",
                                        isOn: $resumeProgress)
@@ -154,12 +85,7 @@ struct AnimePlayerSettingsView: View {
                                 .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
                         }
 
-                        AnimeBufferingView(title: "播放器加载动画预览")
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 6)
-                            .opacity(loadingAnimation ? 1 : 0.35)
-
-                        Text("提示：关闭“加载等待动画”后，播放器仅显示简洁的加载指示；分辨率角标会按当前线路名称与播放地址自动识别。")
+                        Text("提示：分辨率角标会按当前线路名称与播放地址自动识别，并显示在进度条左上方。")
                             .font(AnimeFont.s(size: 11.5))
                             .foregroundStyle(Color.primary.opacity(0.42))
                             .lineSpacing(3)

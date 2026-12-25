@@ -703,11 +703,7 @@ struct MusicPlayerView: View {
             }
             Spacer(minLength: 4)
             if vm.isLoading {
-                if PlayerPrefs.loadingAnimation {
-                    AnimeBufferingView(compact: true, boxed: false)
-                } else {
-                    ProgressView().tint(.white)
-                }
+                ProgressView().tint(.white)
             }
         }
     }

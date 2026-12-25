@@ -263,6 +263,8 @@ struct AdminNotice: Codable, Identifiable, Hashable {
     var url: String?
     var version: String?
     var force: Bool?
+    var popup: Bool?
+    var style: String?
 
     var isOfficialNotice: Bool {
         if let official { return official }
@@ -271,11 +273,12 @@ struct AdminNotice: Codable, Identifiable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, content, createdAt, active, official, isOfficial, url, version, force
+        case id, title, content, createdAt, active, official, isOfficial, url, version, force, popup, style
     }
 
     init(id: String, title: String, content: String, createdAt: String?, active: Bool,
-         official: Bool? = nil, isOfficial: Bool? = nil, url: String? = nil, version: String? = nil, force: Bool? = nil) {
+         official: Bool? = nil, isOfficial: Bool? = nil, url: String? = nil, version: String? = nil, force: Bool? = nil,
+         popup: Bool? = nil, style: String? = nil) {
         self.id = id
         self.title = title
         self.content = content
@@ -286,6 +289,8 @@ struct AdminNotice: Codable, Identifiable, Hashable {
         self.url = url
         self.version = version
         self.force = force
+        self.popup = popup
+        self.style = style
     }
 
     init(from decoder: Decoder) throws {
@@ -300,6 +305,8 @@ struct AdminNotice: Codable, Identifiable, Hashable {
         url = try c.decodeIfPresent(String.self, forKey: .url)
         version = try c.decodeIfPresent(String.self, forKey: .version)
         force = try c.decodeIfPresent(Bool.self, forKey: .force)
+        popup = try c.decodeIfPresent(Bool.self, forKey: .popup)
+        style = try c.decodeIfPresent(String.self, forKey: .style)
         if let range = decodedContent.range(of: AdminNoticeMarker.official, options: [.anchored]) {
             decodedContent = String(decodedContent[range.upperBound...])
             if official == nil { official = true }
@@ -319,6 +326,8 @@ struct AdminNotice: Codable, Identifiable, Hashable {
         try c.encodeIfPresent(url, forKey: .url)
         try c.encodeIfPresent(version, forKey: .version)
         try c.encodeIfPresent(force, forKey: .force)
+        try c.encodeIfPresent(popup, forKey: .popup)
+        try c.encodeIfPresent(style, forKey: .style)
     }
 
     private static func flexibleBool(_ c: KeyedDecodingContainer<CodingKeys>, key: CodingKeys) -> Bool? {

@@ -129,8 +129,18 @@ struct AnimeRootView: View {
                 blockedDeviceView
             }
         }
+        .overlay {
+            if let notice = remoteStore.activePopupNotice {
+                RemoteNoticePopupView(notice: notice) {
+                    remoteStore.dismissPopupNotice(notice)
+                }
+                .transition(.opacity)
+                .zIndex(100)
+            }
+        }
         .animation(.easeInOut(duration: 0.2), value: chrome.dockHidden)
         .animation(.easeInOut(duration: 0.2), value: remoteStore.isDeviceBlocked)
+        .animation(.easeInOut(duration: 0.25), value: remoteStore.activePopupNotice?.id)
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .onChange(of: tab) { _ in
             if dockState.compact { dockState.compact = false }
