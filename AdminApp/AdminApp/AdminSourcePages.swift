@@ -119,7 +119,10 @@ struct AdminBuiltinPage: View {
     }
 
     private func musicPlayerSelection(_ item: Binding<BuiltinSource>) -> Binding<Bool> {
-        Binding(get: { item.wrappedValue.playerMode == "music" }, set: { item.wrappedValue.player = $0 ? "music" : "video" })
+        Binding(get: { item.wrappedValue.playerMode == "music" }, set: { newValue in
+            item.wrappedValue.player = newValue ? "music" : "video"
+            save()
+        })
     }
 }
 

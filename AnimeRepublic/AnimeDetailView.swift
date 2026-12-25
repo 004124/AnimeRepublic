@@ -37,7 +37,14 @@ struct AnimeDetailView: View {
     private var history: WatchRecord? { library.record(for: item.id) }
     /// 聚合搜索/收藏带过来的源；为空时回退当前首页源
     private var itemSite: TVBoxSite? {
-        store.site(subID: item.siteSubID, key: item.siteKey)
+        if !item.siteKey.isEmpty, let site = store.site(subID: item.siteSubID, key: item.siteKey) {
+            return site
+        }
+        // 首页列表项未携带 siteKey，使用当前选中的源，确保后台播放器设置能生效
+        if let ctx = store.activeSiteContext {
+            return store.site(subID: ctx.subID, key: ctx.key)
+        }
+        return store.activeSite
     }
 
     private var itemSiteContext: (subID: String, key: String, name: String) {
