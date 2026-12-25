@@ -184,7 +184,10 @@ struct RemoteNoticePopupView: View {
 
     private var bannerCard: some View {
         VStack {
-            VStack(alignment: .leading, spacing: 10) {
+            Button {
+                onClose()
+                onOpenSupport()
+            } label: {
                 HStack(alignment: .top, spacing: 12) {
                     iconContent(size: 42)
                         .frame(width: 42, height: 42)
@@ -195,86 +198,36 @@ struct RemoteNoticePopupView: View {
                         )
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-                    Button {
-                        onClose()
-                        onOpenSupport()
-                    } label: {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(notice.title.isEmpty ? "公告通知" : notice.title)
-                                .font(AnimeFont.s(size: 15, weight: .bold))
-                                .foregroundStyle(.white)
-                                .lineLimit(2)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(notice.title.isEmpty ? "公告通知" : notice.title)
+                            .font(AnimeFont.s(size: 15, weight: .bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        badgeRow
+                        if !notice.content.isEmpty {
+                            Text(notice.content)
+                                .font(AnimeFont.s(size: 13))
+                                .foregroundStyle(.white.opacity(0.8))
+                                .lineSpacing(3)
+                                .lineLimit(3)
                                 .multilineTextAlignment(.leading)
-                            badgeRow
-                            if !notice.content.isEmpty {
-                                Text(notice.content)
-                                    .font(AnimeFont.s(size: 13))
-                                    .foregroundStyle(.white.opacity(0.8))
-                                    .lineSpacing(3)
-                                    .lineLimit(3)
-                                    .multilineTextAlignment(.leading)
-                            }
-                            HStack(spacing: 4) {
-                                Image(systemName: "bubble.left.and.bubble.right.fill")
-                                    .font(.system(size: 10, weight: .semibold))
-                                Text("点击横幅进入在线客服")
-                                    .font(AnimeFont.s(size: 11, weight: .semibold))
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 9, weight: .bold))
-                            }
-                            .foregroundStyle(AnimeColor.blue)
-                            .padding(.top, 1)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-
-                    if notice.cancelable {
-                        Button { onClose() } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.white.opacity(0.75))
-                                .frame(width: 26, height: 26)
-                                .background(Color.white.opacity(0.12), in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-
-                HStack(spacing: 8) {
-                    Spacer(minLength: 0)
-                    if notice.showCancel {
-                        Button(notice.cancelText) {
-                            performNoticeAction(notice.cancelAction, value: notice.cancelValue)
-                        }
-                        .font(AnimeFont.s(size: 12.5, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.82))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(Color.white.opacity(0.12), in: Capsule())
-                        .buttonStyle(.plain)
-                    }
-                    Button(notice.confirmText) {
-                        performNoticeAction(notice.confirmAction, value: notice.confirmValue)
-                    }
-                    .font(AnimeFont.s(size: 12.5, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                    .background(AnimeColor.blue, in: Capsule())
-                    .buttonStyle(.plain)
+                .padding(14)
+                .background(.ultraThinMaterial)
+                .background(Color.black.opacity(0.52))
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8)
                 }
+                .shadow(color: .black.opacity(0.45), radius: 22, x: 0, y: 8)
+                .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             }
-            .padding(14)
-            .background(.ultraThinMaterial)
-            .background(Color.black.opacity(0.52))
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8)
-            }
-            .shadow(color: .black.opacity(0.45), radius: 22, x: 0, y: 8)
+            .buttonStyle(.plain)
             .padding(.horizontal, 14)
             .padding(.top, 54)
             Spacer()
