@@ -347,6 +347,7 @@ final class SubscriptionStore: ObservableObject {
     @Published private(set) var lastGiftCardRedeem: GiftCardRedemptionRecord?
     @Published private(set) var vipNow = Date()
     private var lastRemoteFetch = Date.distantPast
+    private var hasAppliedRemoteConfig = false
 
     private static func parseISO8601(_ raw: String?) -> Date? {
         guard let raw, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -555,7 +556,11 @@ final class SubscriptionStore: ObservableObject {
         if !builtin.sites.isEmpty {
             subscriptions.insert(builtin, at: 0)
         }
-        validateActiveSite()
+        // 启动时远程配置/会员状态尚未返回，先保留上次选择的源；等配置应用后再校验，
+        // 避免 VIP/礼品卡用户在冷启动时被误重置为默认源。
+        if hasAppliedRemoteConfig {
+            validateActiveSite()
+        }
         if subscriptions.count > 1 {
             save()
         }
@@ -775,6 +780,7 @@ final class SubscriptionStore: ObservableObject {
     private func applyRemoteConfig(disabled: Set<String>, names: [String: String], customs: [RemoteCustomSource], overrides: [String: RemoteBuiltinOverride], notices: [RemoteNotice], blocked: Bool,
                                    userSourcesConfigured: Bool, userDisabled: Set<String>, userDeleted: Bool, vipExpire: String?, giftCards: [RemoteGiftCard], longTermGrants: Bool, liveSources: [RemoteLiveSource],
                                    builtinLive: Bool, vipEnabled: Bool, isVip: Bool, serverVipState: Bool, supportUnread: Int) {
+        hasAppliedRemoteConfig = true
         let changed = disabled != remoteDisabledBuiltinKeys || names != remoteBuiltinNames || customs != remoteCustomSources || overrides != remoteBuiltinOverrides || blocked != isDeviceBlocked
             || userSourcesConfigured != remoteUserSourcesConfigured || userDisabled != remoteUserDisabledSourceKeys || userDeleted != isRemoteUserDeleted
             || vipExpire != remoteVIPExpireAt || giftCards != remoteGiftCards || longTermGrants != remoteUserLongTermGrants || liveSources != remoteLiveSources
