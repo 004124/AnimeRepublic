@@ -76,23 +76,21 @@ struct AnimeRootView: View {
         ZStack(alignment: .bottom) {
             AnimeBackground()
 
-            ZStack {
+            TabView(selection: $tab) {
                 AnimeHomeView()
-                    .opacity(tab == .home ? 1 : 0)
-                    .allowsHitTesting(tab == .home)
-
-                AnimeLiveView()
-                    .opacity(tab == .live ? 1 : 0)
-                    .allowsHitTesting(tab == .live)
+                    .tag(AnimeTab.home)
 
                 AnimeMoreView()
-                    .opacity(tab == .more ? 1 : 0)
-                    .allowsHitTesting(tab == .more)
+                    .tag(AnimeTab.more)
+
+                AnimeLiveView()
+                    .tag(AnimeTab.live)
 
                 AnimeSettingsView()
-                    .opacity(tab == .settings ? 1 : 0)
-                    .allowsHitTesting(tab == .settings)
+                    .tag(AnimeTab.settings)
             }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .background(Color.clear)
 
             if !chrome.dockHidden {
                 VStack(spacing: 6) {
@@ -252,7 +250,7 @@ struct AnimeTabBar: View {
                     .fill(.clear)
                     .frame(maxWidth: .infinity)
                     .frame(height: barHeight)
-                    .glassEffect(.regular.tint(Color.white.opacity(0.06)), in: .capsule)
+                    .glassEffect(.regular, in: .capsule)
                     .glassEffectID("dock.background", in: dockNamespace)
 
                 // 选中项的玻璃滑块，切换页签时在托盘内融合移动
@@ -263,7 +261,7 @@ struct AnimeTabBar: View {
                     Capsule(style: .continuous)
                         .fill(.clear)
                         .frame(width: slotWidth, height: barHeight - pillInset * 2)
-                        .glassEffect(.regular.tint(AnimeColor.blue.opacity(0.42)).interactive(), in: .capsule)
+                        .glassEffect(.regular.interactive(), in: .capsule)
                         .glassEffectID("dock.selection", in: dockNamespace)
                         .offset(x: pillInset + slotWidth * index, y: pillInset)
                         .animation(.spring(response: 0.34, dampingFraction: 0.78), value: selection)
@@ -277,11 +275,6 @@ struct AnimeTabBar: View {
                 .frame(height: barHeight)
             }
             .frame(height: barHeight)
-            .overlay {
-                Capsule(style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
-                    .allowsHitTesting(false)
-            }
             .shadow(color: Color.black.opacity(0.24), radius: 16, x: 0, y: 8)
         }
         .padding(.bottom, 6)
@@ -294,7 +287,7 @@ struct AnimeTabBar: View {
         let isSelected = selection == item
         Button {
             guard !isSelected else { return }
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.9)) {
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
                 selection = item
             }
         } label: {
@@ -314,7 +307,7 @@ struct AnimeTabBar: View {
                 Text(item.title)
                     .font(AnimeFont.s(size: 10.5, weight: isSelected ? .semibold : .medium))
             }
-            .foregroundStyle(isSelected ? Color.white : Color.primary.opacity(0.55))
+            .foregroundStyle(isSelected ? Color.accentColor : Color.primary.opacity(0.55))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
             .contentShape(Rectangle())

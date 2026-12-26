@@ -384,11 +384,6 @@ extension View {
         if interactive { glass = glass.interactive() }
         return self
             .glassEffect(glass, in: .circle)
-            .overlay {
-                Circle()
-                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
-                    .allowsHitTesting(false)
-            }
             .shadow(color: Color.black.opacity(0.18), radius: 10, x: 0, y: 5)
     }
 }
@@ -419,11 +414,6 @@ struct AnimeGlassCapsuleBackground: View {
         Capsule()
             .fill(.clear)
             .glassEffect(.regular, in: .capsule)
-            .overlay {
-                Capsule()
-                    .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
-                    .allowsHitTesting(false)
-            }
             .shadow(color: Color.black.opacity(0.22), radius: 12, x: 0, y: 5)
     }
 }

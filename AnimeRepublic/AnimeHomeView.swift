@@ -147,9 +147,10 @@ struct AnimeHomeView: View {
                     .font(AnimeFont.s(size: 16, weight: .semibold))
                     .foregroundStyle(AnimeColor.blue)
                     .frame(width: 38, height: 38)
-                    .background(AnimeColor.blue.opacity(0.12), in: Circle())
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .animeGlassCircle()
         }
         .padding(.top, 4)
     }
@@ -241,12 +242,10 @@ struct AnimeHomeView: View {
                         .font(AnimeFont.s(size: 16, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 36, height: 36)
-                        .background(Color.white.opacity(0.10), in: Circle())
-                        .overlay {
-                            Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8)
-                        }
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .animeGlassCircle()
             }
             .padding(.horizontal, 12)
             .frame(height: topBarContentHeight)
@@ -735,25 +734,31 @@ struct HomeCarouselSlide: View {
                 }
                 .padding(.horizontal, 12)
 
-                GlassEffectContainer(spacing: 12) {
-                    HStack(spacing: 10) {
-                        // 左：收藏（液态玻璃圆形按钮）
+                GlassEffectContainer(spacing: 14) {
+                    HStack(spacing: 14) {
+                        // 左：收藏（保持原样式，叠加液态玻璃）
                         Button {
                             let wasFavorite = library.isFavorite(item.id)
                             library.toggleFavorite(item)
                             toast.show(wasFavorite ? L("已取消收藏") : L("已加入收藏"))
                         } label: {
-                            Image(systemName: library.isFavorite(item.id) ? "heart.fill" : "heart")
-                                .font(AnimeFont.s(size: 18, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 48, height: 48)
-                                .contentShape(Circle())
+                            VStack(spacing: 3) {
+                                Image(systemName: library.isFavorite(item.id) ? "checkmark" : "plus")
+                                    .font(AnimeFont.s(size: 15, weight: .bold))
+                                Text(L("收藏"))
+                                    .font(AnimeFont.s(size: 12, weight: .semibold))
+                            }
+                            .foregroundStyle(.white)
+                            .frame(minWidth: 54)
+                            .padding(.vertical, 6)
+                            .padding(.horizontal, 4)
+                            .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .animeGlassCircle(tint: library.isFavorite(item.id) ? AnimeColor.pink.opacity(0.55) : Color.white.opacity(0.12))
+                        .glassEffect(.regular.interactive(), in: .capsule)
                         .accessibilityLabel(library.isFavorite(item.id) ? L("已收藏") : L("收藏"))
 
-                        // 中：播放（原生玻璃主按钮）
+                        // 中：播放（恢复白色胶囊 + 黑色文字，叠加液态玻璃）
                         Button(action: onWatch) {
                             HStack(spacing: 7) {
                                 Image(systemName: "play.fill")
@@ -761,38 +766,34 @@ struct HomeCarouselSlide: View {
                                 Text(L("观看"))
                                     .font(AnimeFont.s(size: 15, weight: .bold))
                             }
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 48)
+                            .foregroundStyle(Color.black)
+                            .frame(width: 142, height: 46)
+                            .background {
+                                Capsule(style: .continuous)
+                                    .fill(Color.white.opacity(0.78))
+                            }
                             .contentShape(Capsule())
                         }
-                        .buttonStyle(.glassProminent)
-                        .tint(AnimeColor.blue)
-                        .buttonBorderShape(.capsule)
-                        .layoutPriority(1)
-
-                        // 播放右侧：分享
-                        ShareLink(item: shareText) {
-                            Image(systemName: "square.and.arrow.up")
-                                .font(AnimeFont.s(size: 17, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 48, height: 48)
-                                .contentShape(Circle())
-                        }
                         .buttonStyle(.plain)
-                        .animeGlassCircle(tint: Color.white.opacity(0.12))
-                        .accessibilityLabel(L("分享"))
+                        .glassEffect(.regular.tint(Color.white.opacity(0.42)).interactive(), in: .capsule)
+                        .shadow(color: Color.black.opacity(0.32), radius: 12, x: 0, y: 6)
 
-                        // 最右：详细
+                        // 右：详细（保持原样式，叠加液态玻璃）
                         Button(action: onDetail) {
-                            Image(systemName: "info.circle")
-                                .font(AnimeFont.s(size: 18, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 48, height: 48)
-                                .contentShape(Circle())
+                            VStack(spacing: 3) {
+                                Image(systemName: "info.circle")
+                                    .font(AnimeFont.s(size: 16, weight: .semibold))
+                                Text(L("详细"))
+                                    .font(AnimeFont.s(size: 12, weight: .semibold))
+                            }
+                            .foregroundStyle(.white)
+                            .frame(minWidth: 54)
+                            .padding(.vertical, 6)
+                            .padding(.horizontal, 4)
+                            .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .animeGlassCircle(tint: Color.white.opacity(0.12))
+                        .glassEffect(.regular.interactive(), in: .capsule)
                         .accessibilityLabel(L("详细"))
                     }
                 }
@@ -813,12 +814,6 @@ struct HomeCarouselSlide: View {
         }
     }
 
-    private var shareText: String {
-        var lines = [item.name]
-        if !meta.isEmpty { lines.append(meta.joined(separator: " · ")) }
-        lines.append("来自 Greasy TV")
-        return lines.joined(separator: "\n")
-    }
 }
 
 struct PressableButtonStyle: ButtonStyle {
@@ -953,9 +948,10 @@ struct AnimeSearchView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
-                    .background(Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0), in: Capsule())
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain)
+            .glassEffect(.regular.tint(AnimeColor.blue.opacity(0.52)).interactive(), in: .capsule)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

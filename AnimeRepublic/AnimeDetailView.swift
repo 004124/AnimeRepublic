@@ -306,7 +306,7 @@ struct AnimeDetailView: View {
                 .animeGlassCircle(tint: isFav ? AnimeColor.pink.opacity(0.55) : nil)
                 .accessibilityLabel(isFav ? "已收藏" : "收藏")
 
-                // 播放按钮：原生玻璃主按钮
+                // 播放按钮：恢复白色胶囊 + 黑色文字，叠加液态玻璃
                 Button {
                     if let rec = history {
                         let idx = sources.firstIndex { $0.play == rec.play && $0.quality == rec.quality } ?? sourceIndex
@@ -321,14 +321,18 @@ struct AnimeDetailView: View {
                         Text("播放")
                             .font(AnimeFont.s(size: 16, weight: .bold))
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.black)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 50)
+                    .frame(height: 48)
+                    .background {
+                        Capsule(style: .continuous)
+                            .fill(Color.white.opacity(0.78))
+                    }
                     .contentShape(Capsule())
                 }
-                .buttonStyle(.glassProminent)
-                .tint(AnimeColor.blue)
-                .buttonBorderShape(.capsule)
+                .buttonStyle(.plain)
+                .glassEffect(.regular.tint(Color.white.opacity(0.42)).interactive(), in: .capsule)
+                .shadow(color: Color.black.opacity(sources.isEmpty ? 0 : 0.28), radius: 12, x: 0, y: 6)
                 .disabled(sources.isEmpty)
                 .opacity(sources.isEmpty ? 0.45 : 1)
                 .layoutPriority(1)

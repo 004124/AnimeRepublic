@@ -1034,7 +1034,7 @@ struct AnimeNoticesPageView: View {
                     .font(AnimeFont.s(size: 17, weight: .semibold))
                     .foregroundStyle(Color.primary)
                 Spacer()
-                Color.clear.frame(width: 36, height: 36)
+                Color.clear.frame(width: 42, height: 42)
             }
             .padding(.horizontal, 16)
             .padding(.top, 6)
@@ -1213,7 +1213,7 @@ struct AnimeNoticeDetailView: View {
                     .font(AnimeFont.s(size: 17, weight: .semibold))
                     .foregroundStyle(Color.primary)
                 Spacer()
-                Color.clear.frame(width: 36, height: 36)
+                Color.clear.frame(width: 42, height: 42)
             }
             .padding(.horizontal, 16)
             .padding(.top, 6)
