@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import AudioToolbox
 
 /// 远程公告启动弹窗，支持 classic / glass / banner / update 四种样式
 struct RemoteNoticePopupView: View {
@@ -57,6 +58,8 @@ struct RemoteNoticePopupView: View {
             iconImage = await AnimeImageLoader.shared.load(url, maxPixel: 360)
         }
         .onAppear {
+            // 公告横幅弹出时播放 iOS 三全音（Tri-tone，系统声音 ID 1007）
+            AudioServicesPlaySystemSound(1007)
             withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) { appeared = true }
         }
         // 维吾尔语/阿拉伯语 RTL 下弹窗也保持中文模式相同的左图右文布局
