@@ -287,71 +287,66 @@ struct AnimeDetailView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func actionButtonBackground(_ color: Color, active: Bool = false) -> some View {
-        Circle()
-            .fill(active ? color.opacity(0.88) : Color.primary.opacity(0.09))
-            .overlay {
-                Circle().strokeBorder(Color.primary.opacity(active ? 0.22 : 0.14), lineWidth: 1)
-            }
-    }
-
     private func actionRow(_ d: AnimeDetail) -> some View {
-        HStack(spacing: 14) {
-            // 收藏
-            Button {
-                let wasFavorite = isFav
-                library.toggleFavorite(item)
-                toast.show(wasFavorite ? "已取消收藏" : "已加入收藏")
-            } label: {
-                Image(systemName: isFav ? "heart.fill" : "heart")
-                    .font(AnimeFont.s(size: 18, weight: .semibold))
-                    .foregroundStyle(isFav ? .white : Color.primary.opacity(0.85))
-                    .frame(width: 48, height: 48)
-                    .background(actionButtonBackground(AnimeColor.pink, active: isFav))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(isFav ? "已收藏" : "收藏")
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 12) {
+                // 收藏（液态玻璃圆形按钮）
+                Button {
+                    let wasFavorite = isFav
+                    library.toggleFavorite(item)
+                    toast.show(wasFavorite ? "已取消收藏" : "已加入收藏")
+                } label: {
+                    Image(systemName: isFav ? "heart.fill" : "heart")
+                        .font(AnimeFont.s(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 50, height: 50)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .animeGlassCircle(tint: isFav ? AnimeColor.pink.opacity(0.55) : nil)
+                .accessibilityLabel(isFav ? "已收藏" : "收藏")
 
-            // 播放按钮：白色背景 + 黑色文字，仅显示「播放」
-            Button {
-                if let rec = history {
-                    let idx = sources.firstIndex { $0.play == rec.play && $0.quality == rec.quality } ?? sourceIndex
-                    startPlay(sourceIndex: idx, episode: rec.episode)
-                } else {
-                    startPlay(sourceIndex: sourceIndex, episode: 0)
+                // 播放按钮：原生玻璃主按钮
+                Button {
+                    if let rec = history {
+                        let idx = sources.firstIndex { $0.play == rec.play && $0.quality == rec.quality } ?? sourceIndex
+                        startPlay(sourceIndex: idx, episode: rec.episode)
+                    } else {
+                        startPlay(sourceIndex: sourceIndex, episode: 0)
+                    }
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "play.fill")
+                            .font(AnimeFont.s(size: 15, weight: .bold))
+                        Text("播放")
+                            .font(AnimeFont.s(size: 16, weight: .bold))
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 50)
+                    .contentShape(Capsule())
                 }
-            } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: "play.fill")
-                        .font(AnimeFont.s(size: 15, weight: .bold))
-                    Text("播放")
-                        .font(AnimeFont.s(size: 16, weight: .bold))
-                }
-                .foregroundStyle(Color.black)
-                .frame(maxWidth: .infinity)
-                .frame(height: 48)
-                .background(Color.white, in: Capsule())
-                .overlay {
-                    Capsule().strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
-                }
-                .shadow(color: Color.black.opacity(sources.isEmpty ? 0 : 0.28), radius: 12, x: 0, y: 6)
-            }
-            .buttonStyle(.plain)
-            .disabled(sources.isEmpty)
-            .opacity(sources.isEmpty ? 0.45 : 1)
+                .buttonStyle(.glassProminent)
+                .tint(AnimeColor.blue)
+                .buttonBorderShape(.capsule)
+                .disabled(sources.isEmpty)
+                .opacity(sources.isEmpty ? 0.45 : 1)
+                .layoutPriority(1)
 
-            // 分享
-            ShareLink(item: shareText(d)) {
-                Image(systemName: "square.and.arrow.up")
-                    .font(AnimeFont.s(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.primary.opacity(0.85))
-                    .frame(width: 48, height: 48)
-                    .background(actionButtonBackground(Color.primary))
+                // 分享（液态玻璃圆形按钮）
+                ShareLink(item: shareText(d)) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(AnimeFont.s(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 50, height: 50)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .animeGlassCircle()
+                .accessibilityLabel("分享")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("分享")
+            .padding(.horizontal, 2)
         }
-        .padding(.horizontal, 2)
     }
 
     private func shareText(_ d: AnimeDetail) -> String {

@@ -374,7 +374,26 @@ struct BlurredPosterBackground: View {
     }
 }
 
-// MARK: - 统一圆形返回 / 关闭按钮（之前的样式）
+// MARK: - iOS 26+ 原生 Liquid Glass 表面
+
+extension View {
+    /// 原生液态玻璃圆形表面（返回 / 关闭 / 收藏 / 分享等图标按钮）
+    func animeGlassCircle(tint: Color? = nil, interactive: Bool = true) -> some View {
+        var glass = Glass.regular
+        if let tint { glass = glass.tint(tint) }
+        if interactive { glass = glass.interactive() }
+        return self
+            .glassEffect(glass, in: .circle)
+            .overlay {
+                Circle()
+                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
+                    .allowsHitTesting(false)
+            }
+            .shadow(color: Color.black.opacity(0.18), radius: 10, x: 0, y: 5)
+    }
+}
+
+// MARK: - 统一圆形返回 / 关闭按钮
 
 struct AnimeNavCircleButton: View {
     let icon: String
@@ -384,23 +403,27 @@ struct AnimeNavCircleButton: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.primary.opacity(0.86))
-                .frame(width: 36, height: 36)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.8))
+                .foregroundStyle(Color.primary.opacity(0.92))
+                .frame(width: 42, height: 42)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .animeGlassCircle()
     }
 }
 
-// MARK: - 高斯模糊玻璃胶囊
+// MARK: - 液态玻璃胶囊（播放器控制层等）
 
 struct AnimeGlassCapsuleBackground: View {
     var body: some View {
         Capsule()
-            .fill(.ultraThinMaterial)
-            .overlay(Capsule().fill(Color.black.opacity(0.12)))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8))
-            .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 5)
+            .fill(.clear)
+            .glassEffect(.regular, in: .capsule)
+            .overlay {
+                Capsule()
+                    .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
+                    .allowsHitTesting(false)
+            }
+            .shadow(color: Color.black.opacity(0.22), radius: 12, x: 0, y: 5)
     }
 }

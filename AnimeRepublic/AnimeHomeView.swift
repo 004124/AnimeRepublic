@@ -735,60 +735,66 @@ struct HomeCarouselSlide: View {
                 }
                 .padding(.horizontal, 12)
 
-                HStack(spacing: 18) {
-                    // 左：收藏（透明背景，白色线性加号 + 文字）
-                    Button {
-                        let wasFavorite = library.isFavorite(item.id)
-                        library.toggleFavorite(item)
-                        toast.show(wasFavorite ? L("已取消收藏") : L("已加入收藏"))
-                    } label: {
-                        VStack(spacing: 3) {
-                            Image(systemName: library.isFavorite(item.id) ? "checkmark" : "plus")
-                                .font(AnimeFont.s(size: 15, weight: .bold))
-                            Text(L("收藏"))
-                                .font(AnimeFont.s(size: 12, weight: .semibold))
+                GlassEffectContainer(spacing: 12) {
+                    HStack(spacing: 10) {
+                        // 左：收藏（液态玻璃圆形按钮）
+                        Button {
+                            let wasFavorite = library.isFavorite(item.id)
+                            library.toggleFavorite(item)
+                            toast.show(wasFavorite ? L("已取消收藏") : L("已加入收藏"))
+                        } label: {
+                            Image(systemName: library.isFavorite(item.id) ? "heart.fill" : "heart")
+                                .font(AnimeFont.s(size: 18, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 48, height: 48)
+                                .contentShape(Circle())
                         }
-                        .foregroundStyle(.white)
-                        .frame(minWidth: 54)
-                        .padding(.vertical, 6)
-                        .contentShape(Rectangle())
-                        .shadow(color: .black.opacity(0.45), radius: 5, x: 0, y: 2)
-                    }
-                    .buttonStyle(PressableButtonStyle())
+                        .buttonStyle(.plain)
+                        .animeGlassCircle(tint: library.isFavorite(item.id) ? AnimeColor.pink.opacity(0.55) : Color.white.opacity(0.12))
+                        .accessibilityLabel(library.isFavorite(item.id) ? L("已收藏") : L("收藏"))
 
-                    // 中：播放（白色圆角胶囊）
-                    Button(action: onWatch) {
-                        HStack(spacing: 7) {
-                            Image(systemName: "play.fill")
-                                .font(AnimeFont.s(size: 14, weight: .bold))
-                            Text(L("观看"))
-                                .font(AnimeFont.s(size: 15, weight: .bold))
+                        // 中：播放（原生玻璃主按钮）
+                        Button(action: onWatch) {
+                            HStack(spacing: 7) {
+                                Image(systemName: "play.fill")
+                                    .font(AnimeFont.s(size: 14, weight: .bold))
+                                Text(L("观看"))
+                                    .font(AnimeFont.s(size: 15, weight: .bold))
+                            }
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 48)
+                            .contentShape(Capsule())
                         }
-                        .foregroundStyle(Color.black)
-                        .frame(width: 142, height: 46)
-                        .background(Color.white, in: Capsule())
-                        .overlay {
-                            Capsule().strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
-                        }
-                        .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 6)
-                    }
-                    .buttonStyle(PressableButtonStyle())
+                        .buttonStyle(.glassProminent)
+                        .tint(AnimeColor.blue)
+                        .buttonBorderShape(.capsule)
+                        .layoutPriority(1)
 
-                    // 右：详细（透明背景，白色线性信息图标 + 文字）
-                    Button(action: onDetail) {
-                        VStack(spacing: 3) {
+                        // 播放右侧：分享
+                        ShareLink(item: shareText) {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(AnimeFont.s(size: 17, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 48, height: 48)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .animeGlassCircle(tint: Color.white.opacity(0.12))
+                        .accessibilityLabel(L("分享"))
+
+                        // 最右：详细
+                        Button(action: onDetail) {
                             Image(systemName: "info.circle")
-                                .font(AnimeFont.s(size: 16, weight: .semibold))
-                            Text(L("详细"))
-                                .font(AnimeFont.s(size: 12, weight: .semibold))
+                                .font(AnimeFont.s(size: 18, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 48, height: 48)
+                                .contentShape(Circle())
                         }
-                        .foregroundStyle(.white)
-                        .frame(minWidth: 54)
-                        .padding(.vertical, 6)
-                        .contentShape(Rectangle())
-                        .shadow(color: .black.opacity(0.45), radius: 5, x: 0, y: 2)
+                        .buttonStyle(.plain)
+                        .animeGlassCircle(tint: Color.white.opacity(0.12))
+                        .accessibilityLabel(L("详细"))
                     }
-                    .buttonStyle(PressableButtonStyle())
                 }
                 .padding(.top, 2)
                 .environment(\.layoutDirection, .leftToRight)
@@ -805,6 +811,13 @@ struct HomeCarouselSlide: View {
             }
             image = await AnimeImageLoader.shared.load(item.pic, maxPixel: 1200)
         }
+    }
+
+    private var shareText: String {
+        var lines = [item.name]
+        if !meta.isEmpty { lines.append(meta.joined(separator: " · ")) }
+        lines.append("来自 Greasy TV")
+        return lines.joined(separator: "\n")
     }
 }
 

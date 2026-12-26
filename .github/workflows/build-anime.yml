@@ -9,9 +9,14 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+
+      - name: 检查 Xcode 与 iOS SDK
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: 构建动漫共和国（未签名 IPA）
         run: |
