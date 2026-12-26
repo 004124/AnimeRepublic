@@ -76,21 +76,23 @@ struct AnimeRootView: View {
         ZStack(alignment: .bottom) {
             AnimeBackground()
 
-            TabView(selection: $tab) {
+            ZStack {
                 AnimeHomeView()
-                    .tag(AnimeTab.home)
-
-                AnimeMoreView()
-                    .tag(AnimeTab.more)
+                    .opacity(tab == .home ? 1 : 0)
+                    .allowsHitTesting(tab == .home)
 
                 AnimeLiveView()
-                    .tag(AnimeTab.live)
+                    .opacity(tab == .live ? 1 : 0)
+                    .allowsHitTesting(tab == .live)
+
+                AnimeMoreView()
+                    .opacity(tab == .more ? 1 : 0)
+                    .allowsHitTesting(tab == .more)
 
                 AnimeSettingsView()
-                    .tag(AnimeTab.settings)
+                    .opacity(tab == .settings ? 1 : 0)
+                    .allowsHitTesting(tab == .settings)
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .background(Color.clear)
 
             if !chrome.dockHidden {
                 VStack(spacing: 6) {
@@ -241,6 +243,9 @@ struct AnimeTabBar: View {
 
     private let barHeight: CGFloat = 64
     private let pillInset: CGFloat = 6
+    @State private var dockWidth: CGFloat = 0
+    @State private var dragStartIndex: CGFloat?
+    @State private var dragTranslation: CGFloat = 0
 
     var body: some View {
         GlassEffectContainer(spacing: 16) {
@@ -255,16 +260,37 @@ struct AnimeTabBar: View {
 
                 // 选中项的玻璃滑块，切换页签时在托盘内融合移动
                 GeometryReader { proxy in
-                    let count = CGFloat(max(AnimeTab.allCases.count, 1))
-                    let slotWidth = (proxy.size.width - pillInset * 2) / count
+                    let tabCount = CGFloat(max(AnimeTab.allCases.count, 1))
+                    let slotWidth = max((proxy.size.width - pillInset * 2) / tabCount, 1)
                     let index = CGFloat(AnimeTab.allCases.firstIndex(of: selection) ?? 0)
+                    let baseIndex = dragStartIndex ?? index
+                    let overscroll = 0.18
+                    let minTranslation = -slotWidth * baseIndex
+                    let maxTranslation = slotWidth * (tabCount - 1 - baseIndex)
+                    let rawTranslation = dragStartIndex == nil ? 0 : dragTranslation
+                    let resolvedTranslation: CGFloat = {
+                        if rawTranslation < minTranslation {
+                            return minTranslation + (rawTranslation - minTranslation) * overscroll
+                        }
+                        if rawTranslation > maxTranslation {
+                            return maxTranslation + (rawTranslation - maxTranslation) * overscroll
+                        }
+                        return rawTranslation
+                    }()
                     Capsule(style: .continuous)
                         .fill(.clear)
                         .frame(width: slotWidth, height: barHeight - pillInset * 2)
-                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .glassEffect(.regular.tint(Color.white.opacity(0.20)).interactive(), in: .capsule)
                         .glassEffectID("dock.selection", in: dockNamespace)
-                        .offset(x: pillInset + slotWidth * index, y: pillInset)
-                        .animation(.spring(response: 0.34, dampingFraction: 0.78), value: selection)
+                        .offset(x: pillInset + slotWidth * baseIndex + resolvedTranslation, y: pillInset)
+                        .animation(
+                            dragStartIndex == nil
+                                ? .spring(response: 0.34, dampingFraction: 0.76)
+                                : .interactiveSpring(response: 0.24, dampingFraction: 0.86),
+                            value: selection
+                        )
+                        .onAppear { dockWidth = proxy.size.width }
+                        .onChange(of: proxy.size.width) { _, newWidth in dockWidth = newWidth }
                 }
 
                 HStack(spacing: 0) {
@@ -276,10 +302,60 @@ struct AnimeTabBar: View {
             }
             .frame(height: barHeight)
             .shadow(color: Color.black.opacity(0.24), radius: 16, x: 0, y: 8)
+            .contentShape(Capsule(style: .continuous))
+            .simultaneousGesture(dockDragGesture)
         }
         .padding(.bottom, 6)
         // 维吾尔语 RTL 下仍保持 Dock 按钮位置不变（首页/发现/直播/设置）
         .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private var dockDragGesture: some Gesture {
+        LongPressGesture(minimumDuration: 0.18)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
+            .onChanged { value in
+                switch value {
+                case .first(true):
+                    beginDockDrag()
+                case .second(true, let drag?):
+                    beginDockDrag()
+                    dragTranslation = drag.translation.width
+                    updateSelectionWhileDragging()
+                default:
+                    break
+                }
+            }
+            .onEnded { value in
+                if case .second(true, let drag?) = value {
+                    beginDockDrag()
+                    dragTranslation = drag.translation.width
+                    updateSelectionWhileDragging()
+                }
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.74)) {
+                    dragStartIndex = nil
+                    dragTranslation = 0
+                }
+            }
+    }
+
+    private func beginDockDrag() {
+        guard dragStartIndex == nil else { return }
+        dragStartIndex = CGFloat(AnimeTab.allCases.firstIndex(of: selection) ?? 0)
+        dragTranslation = 0
+    }
+
+    private func updateSelectionWhileDragging() {
+        guard let baseIndex = dragStartIndex, dockWidth > 0 else { return }
+        let count = CGFloat(max(AnimeTab.allCases.count, 1))
+        let slotWidth = max((dockWidth - pillInset * 2) / count, 1)
+        let target = Int((baseIndex + dragTranslation / slotWidth).rounded())
+        let clamped = min(max(target, 0), AnimeTab.allCases.count - 1)
+        let newTab = AnimeTab.allCases[clamped]
+        if newTab != selection {
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+                selection = newTab
+            }
+        }
     }
 
     @ViewBuilder

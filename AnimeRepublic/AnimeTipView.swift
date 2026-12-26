@@ -141,7 +141,14 @@ struct AnimeTipSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    AnimeNavCircleButton(icon: "xmark") { dismiss() }
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.primary.opacity(0.92))
+                    }
+                    .accessibilityLabel(L("关闭"))
                 }
             }
         }
