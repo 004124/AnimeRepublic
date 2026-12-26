@@ -240,40 +240,21 @@ struct AnimeTabBar: View {
     @Binding var selection: AnimeTab
     var hasUnreadNotices: Bool = false
 
-    private let barHeight: CGFloat = 64
-    private let pillInset: CGFloat = 6
-
     var body: some View {
-        ZStack(alignment: .leading) {
-            // 托盘：按 apple-todo-ui-glass 的 GlassPanel 方案（纯 .regular 玻璃 + 轻阴影）
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(.clear)
-                .frame(maxWidth: .infinity)
-                .frame(height: barHeight)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .shadow(color: Color.black.opacity(0.06), radius: 16, x: 0, y: 7)
-
-            // 选中项玻璃背景（仅随点击切换移动）
-            GeometryReader { proxy in
-                let count = CGFloat(max(AnimeTab.allCases.count, 1))
-                let slotWidth = max((proxy.size.width - pillInset * 2) / count, 1)
-                let index = CGFloat(AnimeTab.allCases.firstIndex(of: selection) ?? 0)
-                Capsule(style: .continuous)
-                    .fill(.clear)
-                    .frame(width: slotWidth, height: barHeight - pillInset * 2)
-                    .glassEffect(.regular.tint(Color.white.opacity(0.20)), in: .capsule)
-                    .offset(x: pillInset + slotWidth * index, y: pillInset)
-                    .animation(.spring(response: 0.32, dampingFraction: 0.82), value: selection)
+        HStack(spacing: 0) {
+            ForEach(AnimeTab.allCases) { item in
+                tabButton(item)
             }
-
-            HStack(spacing: 0) {
-                ForEach(AnimeTab.allCases) { item in
-                    tabButton(item)
-                }
-            }
-            .frame(height: barHeight)
         }
-        .frame(height: barHeight)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 5)
+        .background {
+            Capsule().fill(.regularMaterial)
+        }
+        .overlay {
+            Capsule().strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+        }
+        .shadow(color: Color.black.opacity(0.22), radius: 12, x: 0, y: 6)
         .padding(.bottom, 6)
         // 维吾尔语 RTL 下仍保持 Dock 按钮位置不变（首页/发现/直播/设置）
         .environment(\.layoutDirection, .leftToRight)
@@ -284,7 +265,7 @@ struct AnimeTabBar: View {
         let isSelected = selection == item
         Button {
             guard !isSelected else { return }
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.9)) {
                 selection = item
             }
         } label: {
@@ -297,16 +278,16 @@ struct AnimeTabBar: View {
                         Circle()
                             .fill(Color.red)
                             .frame(width: 8, height: 8)
-                            .overlay(Circle().strokeBorder(Color.black.opacity(0.45), lineWidth: 1))
+                            .overlay(Circle().strokeBorder(Color(uiColor: .systemGroupedBackground), lineWidth: 1))
                             .offset(x: 2, y: -2)
                     }
                 }
                 Text(item.title)
                     .font(AnimeFont.s(size: 10.5, weight: isSelected ? .semibold : .medium))
             }
-            .foregroundStyle(isSelected ? Color.accentColor : Color.primary.opacity(0.55))
+            .foregroundStyle(isSelected ? AnimeColor.blue : Color.primary.opacity(0.45))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
+            .padding(.vertical, 6)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
