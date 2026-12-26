@@ -681,7 +681,7 @@ final class AdminStore: ObservableObject {
         return false
     }
 
-    func addNotice(title: String, content: String, official: Bool = false, url: String = "", version: String = "", force: Bool = false,
+    func addNotice(id: String? = nil, title: String, content: String, official: Bool = false, url: String = "", version: String = "", force: Bool = false,
                    popup: Bool = false, style: String = "classic", icon: String = "", cancelable: Bool = true, showCancel: Bool = true,
                    confirmText: String = "确定", confirmAction: String = "none", confirmValue: String = "",
                    cancelText: String = "取消", cancelAction: String = "none", cancelValue: String = "",
@@ -689,7 +689,7 @@ final class AdminStore: ObservableObject {
                    morningStart: String = "06:00", morningEnd: String = "12:00",
                    eveningStart: String = "18:00", eveningEnd: String = "23:59") async -> Bool {
         let storedContent = official ? (AdminNoticeMarker.official + content) : content
-        return await perform("add_notice", extra: [
+        var extra: [String: Any] = [
             "title": title,
             "content": storedContent,
             "official": official,
@@ -715,7 +715,12 @@ final class AdminStore: ObservableObject {
             "morningEnd": morningEnd,
             "eveningStart": eveningStart,
             "eveningEnd": eveningEnd
-        ])
+        ]
+        if let id, !id.isEmpty {
+            extra["id"] = id
+            return await perform("update_notice", extra: extra)
+        }
+        return await perform("add_notice", extra: extra)
     }
 
     func deleteNotice(id: String) async -> Bool {

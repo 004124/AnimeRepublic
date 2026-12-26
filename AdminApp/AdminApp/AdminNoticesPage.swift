@@ -27,6 +27,7 @@ struct AdminNoticesPage: View {
     @State private var eveningStart = "18:00"
     @State private var eveningEnd = "23:59"
     @State private var deleteTarget: AdminNotice?
+    @State private var editingNotice: AdminNotice?
 
     var body: some View {
         let notices = store.state?.notices ?? []
@@ -36,11 +37,18 @@ struct AdminNoticesPage: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("发送新通知").font(.system(size: 15, weight: .bold)).foregroundStyle(AdminTheme.text)
+                    Text(editingNotice == nil ? "发送新通知" : "编辑通知").font(.system(size: 15, weight: .bold)).foregroundStyle(AdminTheme.text)
                     Spacer()
-                    Text("发布后前端 App 自动拉取")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(AdminTheme.muted)
+                    if editingNotice != nil {
+                        Button("取消编辑") { resetForm() }
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(AdminTheme.accent2)
+                            .buttonStyle(.plain)
+                    } else {
+                        Text("发布后前端 App 自动拉取")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(AdminTheme.muted)
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 5) {
@@ -191,7 +199,7 @@ struct AdminNoticesPage: View {
                 } label: {
                     HStack(spacing: 6) {
                         if sending { ProgressView().tint(.white) }
-                        Text("发送通知")
+                        Text(editingNotice == nil ? "发送通知" : "保存修改")
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -275,6 +283,13 @@ struct AdminNoticesPage: View {
             }
             HStack(spacing: 8) {
                 Button {
+                    beginEdit(notice)
+                } label: {
+                    Text("编辑")
+                }
+                .buttonStyle(AdminSmallButtonStyle())
+
+                Button {
                     Task { _ = await store.toggleNotice(id: notice.id) }
                 } label: {
                     Text(notice.active ? "停用" : "启用")
@@ -317,6 +332,60 @@ struct AdminNoticesPage: View {
         .tint(AdminTheme.accent2)
     }
 
+    private func beginEdit(_ notice: AdminNotice) {
+        editingNotice = notice
+        title = notice.title
+        content = notice.content
+        isOfficial = notice.isOfficialNotice
+        updateURL = notice.url ?? ""
+        updateVersion = notice.version ?? ""
+        forceUpdate = notice.force == true
+        popupNotice = notice.popup == true
+        popupStyle = notice.style ?? "classic"
+        popupIcon = notice.icon ?? ""
+        cancelable = notice.cancelable ?? true
+        showCancel = notice.showCancel ?? true
+        confirmText = notice.confirmText ?? "确定"
+        confirmAction = notice.confirmAction ?? "none"
+        confirmValue = notice.confirmValue ?? ""
+        cancelText = notice.cancelText ?? "取消"
+        cancelAction = notice.cancelAction ?? "none"
+        cancelValue = notice.cancelValue ?? ""
+        popupFrequency = notice.popupFrequency ?? "always"
+        popupPeriod = notice.popupPeriod ?? "all"
+        morningStart = notice.morningStart ?? "06:00"
+        morningEnd = notice.morningEnd ?? "12:00"
+        eveningStart = notice.eveningStart ?? "18:00"
+        eveningEnd = notice.eveningEnd ?? "23:59"
+    }
+
+    private func resetForm() {
+        editingNotice = nil
+        title = ""
+        content = ""
+        isOfficial = false
+        updateURL = ""
+        updateVersion = ""
+        forceUpdate = false
+        popupNotice = false
+        popupStyle = "classic"
+        popupIcon = ""
+        cancelable = true
+        showCancel = true
+        confirmText = "确定"
+        confirmAction = "none"
+        confirmValue = ""
+        cancelText = "取消"
+        cancelAction = "none"
+        cancelValue = ""
+        popupFrequency = "always"
+        popupPeriod = "all"
+        morningStart = "06:00"
+        morningEnd = "12:00"
+        eveningStart = "18:00"
+        eveningEnd = "23:59"
+    }
+
     private func send() {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let c = content.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -325,7 +394,7 @@ struct AdminNoticesPage: View {
         Task {
             let link = updateURL.trimmingCharacters(in: .whitespacesAndNewlines)
             let ver = updateVersion.trimmingCharacters(in: .whitespacesAndNewlines)
-            let ok = await store.addNotice(title: t.isEmpty ? "通知" : t, content: c, official: isOfficial,
+            let ok = await store.addNotice(id: editingNotice?.id, title: t.isEmpty ? "通知" : t, content: c, official: isOfficial,
                                            url: link, version: ver, force: forceUpdate,
                                            popup: popupNotice, style: popupStyle, icon: popupIcon.trimmingCharacters(in: .whitespacesAndNewlines),
                                            cancelable: cancelable, showCancel: showCancel,
@@ -337,28 +406,7 @@ struct AdminNoticesPage: View {
             await MainActor.run {
                 sending = false
                 if ok {
-                    title = ""
-                    content = ""
-                    updateURL = ""
-                    updateVersion = ""
-                    forceUpdate = false
-                    popupNotice = false
-                    popupStyle = "classic"
-                    popupIcon = ""
-                    cancelable = true
-                    showCancel = true
-                    confirmText = "确定"
-                    confirmAction = "none"
-                    confirmValue = ""
-                    cancelText = "取消"
-                    cancelAction = "none"
-                    cancelValue = ""
-                    popupFrequency = "always"
-                    popupPeriod = "all"
-                    morningStart = "06:00"
-                    morningEnd = "12:00"
-                    eveningStart = "18:00"
-                    eveningEnd = "23:59"
+                    resetForm()
                 }
             }
         }
