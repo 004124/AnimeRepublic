@@ -60,7 +60,7 @@ struct AnimeRootView: View {
     @State private var tab: AnimeTab = .home
     @State private var keyboardShown = false
     @State private var showMusicPlayer = false
-    @State private var showSupportFromPopup = false
+    @State private var showNoticesFromPopup = false
     @ObservedObject private var music = MusicPlayerViewModel.shared
     @ObservedObject private var dockState = MusicDockState.shared
     @ObservedObject private var chrome = AppChromeState.shared
@@ -135,7 +135,7 @@ struct AnimeRootView: View {
             if launchState.splashFinished, let notice = remoteStore.activePopupNotice {
                 RemoteNoticePopupView(notice: notice,
                                       onClose: { remoteStore.dismissPopupNotice(notice) },
-                                      onOpenSupport: { showSupportFromPopup = true })
+                                      onOpenSupport: { showNoticesFromPopup = true })
                 .transition(.opacity)
                 .zIndex(100)
             }
@@ -159,9 +159,11 @@ struct AnimeRootView: View {
                 }
             }
         }
-        .fullScreenCover(isPresented: $showSupportFromPopup) {
-            SupportChatView()
-                .environmentObject(SubscriptionStore.shared)
+        .fullScreenCover(isPresented: $showNoticesFromPopup) {
+            NavigationStack {
+                AnimeNoticesPageView()
+                    .environmentObject(SubscriptionStore.shared)
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             withAnimation(.easeOut(duration: 0.18)) { keyboardShown = true }
