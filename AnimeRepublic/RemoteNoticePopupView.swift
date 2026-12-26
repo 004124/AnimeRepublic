@@ -440,7 +440,7 @@ final class NoticeSoundPlayer {
     private var cachedData: Data?
 
     func playTriTone() {
-        if cachedData == nil { cachedData = Self.makeTriToneWAV() }
+        if cachedData == nil { cachedData = Self.loadSystemTriTone() ?? Self.makeTriToneWAV() }
         guard let data = cachedData else { return }
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
@@ -448,6 +448,26 @@ final class NoticeSoundPlayer {
         player = p
         p.prepareToPlay()
         p.play()
+    }
+
+    /// 优先读取 iOS 系统三全音（sms-received1.caf = Tri-tone），用 AVAudioPlayer 纯音频播放，
+    /// 不调用系统提示音 API，因此不会触发震动；读取不到时回退到内置合成的三全音。
+    private static func loadSystemTriTone() -> Data? {
+        let candidates = [
+            "/System/Library/Audio/UISounds/sms-received1.caf",
+            "/System/Library/Audio/UISounds/New/sms-received1.caf",
+            "/System/Library/Audio/UISounds/Modern/sms-received1.caf",
+            "/System/Library/Audio/UISounds/ReceivedMessage.caf",
+            "/System/Library/Audio/UISounds/tritone.caf",
+            "/System/Library/Audio/UISounds/New/ReceivedMessage.caf"
+        ]
+        for path in candidates {
+            guard FileManager.default.fileExists(atPath: path) else { continue }
+            if let data = try? Data(contentsOf: URL(fileURLWithPath: path)), !data.isEmpty {
+                return data
+            }
+        }
+        return nil
     }
 
     private static func appendU32(_ value: UInt32, to data: inout Data) {
