@@ -1,6 +1,6 @@
 import SwiftUI
 import UIKit
-import AudioToolbox
+import AVFoundation
 
 /// 远程公告启动弹窗，支持 classic / glass / banner / update 四种样式
 struct RemoteNoticePopupView: View {
@@ -58,8 +58,8 @@ struct RemoteNoticePopupView: View {
             iconImage = await AnimeImageLoader.shared.load(url, maxPixel: 360)
         }
         .onAppear {
-            // 公告横幅弹出时播放 iOS 三全音（Tri-tone，系统声音 ID 1007）
-            AudioServicesPlaySystemSound(1007)
+            // 弹窗真正出现时才播放三全音铃声（纯音频播放，不触发震动）
+            NoticeSoundPlayer.shared.playTriTone()
             withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) { appeared = true }
         }
         // 维吾尔语/阿拉伯语 RTL 下弹窗也保持中文模式相同的左图右文布局
@@ -430,5 +430,79 @@ struct RemoteNoticePopupView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
             exit(0)
         }
+    }
+}
+
+/// 三全音通知铃声播放器：合成三连音 WAV 用 AVAudioPlayer 播放，避免系统震动
+final class NoticeSoundPlayer {
+    static let shared = NoticeSoundPlayer()
+    private var player: AVAudioPlayer?
+    private var cachedData: Data?
+
+    func playTriTone() {
+        if cachedData == nil { cachedData = Self.makeTriToneWAV() }
+        guard let data = cachedData else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+        guard let p = try? AVAudioPlayer(data: data) else { return }
+        player = p
+        p.prepareToPlay()
+        p.play()
+    }
+
+    private static func appendU32(_ value: UInt32, to data: inout Data) {
+        var v = value.littleEndian
+        withUnsafeBytes(of: &v) { data.append(contentsOf: $0) }
+    }
+
+    private static func appendU16(_ value: UInt16, to data: inout Data) {
+        var v = value.littleEndian
+        withUnsafeBytes(of: &v) { data.append(contentsOf: $0) }
+    }
+
+    /// 生成经典三全音（Tri-tone）三连音：E6 → G6 → C7，带短包络
+    private static func makeTriToneWAV() -> Data {
+        let sampleRate = 44100.0
+        let notes: [(freq: Double, duration: Double)] = [
+            (1318.51, 0.13), (1567.98, 0.13), (2093.00, 0.26)
+        ]
+        var samples: [Int16] = []
+        for (idx, note) in notes.enumerated() {
+            let total = Int(note.duration * sampleRate)
+            let attack = max(1, Int(0.008 * sampleRate))
+            let release = max(1, Int(0.035 * sampleRate))
+            for i in 0..<total {
+                let t = Double(i) / sampleRate
+                var env = 1.0
+                if i < attack { env *= Double(i) / Double(attack) }
+                if i > total - release { env *= Double(total - i) / Double(release) }
+                let f = note.freq
+                let wave = sin(2.0 * Double.pi * f * t) + 0.22 * sin(4.0 * Double.pi * f * t)
+                let value = max(-1.0, min(1.0, wave * env * 0.55))
+                samples.append(Int16(value * 32767.0))
+            }
+            if idx < notes.count - 1 {
+                samples.append(contentsOf: Array(repeating: 0, count: Int(0.035 * sampleRate)))
+            }
+        }
+        let dataSize = samples.count * 2
+        var data = Data()
+        data.append(contentsOf: Array("RIFF".utf8))
+        appendU32(UInt32(36 + dataSize), to: &data)
+        data.append(contentsOf: Array("WAVEfmt ".utf8))
+        appendU32(16, to: &data)
+        appendU16(1, to: &data)                            // PCM
+        appendU16(1, to: &data)                            // mono
+        appendU32(UInt32(sampleRate), to: &data)
+        appendU32(UInt32(sampleRate) * 2, to: &data)
+        appendU16(2, to: &data)
+        appendU16(16, to: &data)
+        data.append(contentsOf: Array("data".utf8))
+        appendU32(UInt32(dataSize), to: &data)
+        for sample in samples {
+            var s = sample.littleEndian
+            withUnsafeBytes(of: &s) { data.append(contentsOf: $0) }
+        }
+        return data
     }
 }
