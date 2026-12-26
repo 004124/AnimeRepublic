@@ -245,15 +245,15 @@ struct AnimeTabBar: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            // 托盘：按 apple-todo-ui-glass 的 GlassPanel 方案（纯 .regular 玻璃 + 轻阴影）
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            // 托盘：胶囊弧度，使用原选中胶囊的白色 tint 玻璃材质
+            Capsule(style: .continuous)
                 .fill(.clear)
                 .frame(maxWidth: .infinity)
                 .frame(height: barHeight)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .glassEffect(.regular.tint(Color.white.opacity(0.20)), in: .capsule)
                 .shadow(color: Color.black.opacity(0.06), radius: 16, x: 0, y: 7)
 
-            // 选中项玻璃背景（仅随点击切换移动）
+            // 选中项胶囊：使用原托盘的无 tint 玻璃材质（仅随点击切换移动）
             GeometryReader { proxy in
                 let count = CGFloat(max(AnimeTab.allCases.count, 1))
                 let slotWidth = max((proxy.size.width - pillInset * 2) / count, 1)
@@ -261,7 +261,7 @@ struct AnimeTabBar: View {
                 Capsule(style: .continuous)
                     .fill(.clear)
                     .frame(width: slotWidth, height: barHeight - pillInset * 2)
-                    .glassEffect(.regular.tint(Color.white.opacity(0.20)), in: .capsule)
+                    .glassEffect(.regular, in: .capsule)
                     .offset(x: pillInset + slotWidth * index, y: pillInset)
                     .animation(.spring(response: 0.32, dampingFraction: 0.82), value: selection)
             }
@@ -304,7 +304,7 @@ struct AnimeTabBar: View {
                 Text(item.title)
                     .font(AnimeFont.s(size: 10.5, weight: isSelected ? .semibold : .medium))
             }
-            .foregroundStyle(isSelected ? Color.accentColor : Color.primary.opacity(0.55))
+            .foregroundStyle(isSelected ? AnimeColor.blue : Color.primary.opacity(0.55))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
             .contentShape(Rectangle())
