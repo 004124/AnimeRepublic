@@ -67,7 +67,7 @@ struct AnimeHomeView: View {
                         }
                         .frame(height: 0)
                         LazyVStack(spacing: 0) {
-                            if !items.isEmpty { carouselSection }
+                            if !items.isEmpty { carouselSection(width: geo.size.width) }
                             content
                                 .padding(.horizontal, 16)
                                 .padding(.top, items.isEmpty ? barHeight + 12 : 16)
@@ -278,15 +278,16 @@ struct AnimeHomeView: View {
 
     private var carouselItems: [AnimeItem] { Array(items.prefix(5)) }
 
-    private var bannerHeight: CGFloat {
-        max(560, UIScreen.main.bounds.height * 0.68)
+    private func bannerHeight(for width: CGFloat) -> CGFloat {
+        max(560, width * 1.47)
     }
 
-    private var carouselSection: some View {
-        ZStack(alignment: .bottom) {
+    private func carouselSection(width: CGFloat) -> some View {
+        let height = bannerHeight(for: width)
+        return ZStack(alignment: .bottom) {
             TabView(selection: $carouselIndex) {
                 ForEach(Array(carouselItems.enumerated()), id: \.element.id) { index, item in
-                    HomeCarouselSlide(item: item, height: bannerHeight, onWatch: {
+                    HomeCarouselSlide(item: item, width: width, height: height, onWatch: {
                         path.append(.detail(item))
                     }, onDetail: {
                         path.append(.detail(item))
@@ -295,7 +296,7 @@ struct AnimeHomeView: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(width: UIScreen.main.bounds.width, height: bannerHeight)
+            .frame(width: width, height: height)
             .clipped()
             .task(id: carouselItems.map(\.id).joined(separator: "|")) {
                 guard carouselItems.count > 1 else { return }
@@ -320,7 +321,7 @@ struct AnimeHomeView: View {
             }
             .padding(.bottom, 14)
         }
-        .frame(width: UIScreen.main.bounds.width, height: bannerHeight)
+        .frame(width: width, height: height)
     }
 
     private var sourceBar: some View {
@@ -656,6 +657,7 @@ struct AnimeHomeView: View {
 
 struct HomeCarouselSlide: View {
     let item: AnimeItem
+    let width: CGFloat
     let height: CGFloat
     let onWatch: () -> Void
     let onDetail: () -> Void
@@ -686,7 +688,7 @@ struct HomeCarouselSlide: View {
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
                 }
             }
-            .frame(width: UIScreen.main.bounds.width, height: height, alignment: .top)
+            .frame(width: width, height: height, alignment: .top)
             .clipped()
 
             // 底部由透明自然渐变到系统内容区背景色，与下方内容区无缝衔接
@@ -797,7 +799,7 @@ struct HomeCarouselSlide: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 44)
         }
-        .frame(width: UIScreen.main.bounds.width, height: height)
+        .frame(width: width, height: height)
         .clipped()
         .task(id: item.pic) {
             if let cached = AnimeImageLoader.shared.cached(item.pic) {
