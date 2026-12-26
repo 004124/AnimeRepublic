@@ -734,68 +734,62 @@ struct HomeCarouselSlide: View {
                 }
                 .padding(.horizontal, 12)
 
-                GlassEffectContainer(spacing: 14) {
-                    HStack(spacing: 14) {
-                        // 左：收藏（保持原样式，叠加液态玻璃）
-                        Button {
-                            let wasFavorite = library.isFavorite(item.id)
-                            library.toggleFavorite(item)
-                            toast.show(wasFavorite ? L("已取消收藏") : L("已加入收藏"))
-                        } label: {
-                            VStack(spacing: 3) {
-                                Image(systemName: library.isFavorite(item.id) ? "checkmark" : "plus")
-                                    .font(AnimeFont.s(size: 15, weight: .bold))
-                                Text(L("收藏"))
-                                    .font(AnimeFont.s(size: 12, weight: .semibold))
-                            }
-                            .foregroundStyle(.white)
-                            .frame(minWidth: 54)
-                            .padding(.vertical, 6)
-                            .padding(.horizontal, 4)
-                            .contentShape(Capsule())
+                HStack(spacing: 18) {
+                    // 左：收藏（透明背景，白色线性加号 + 文字）
+                    Button {
+                        let wasFavorite = library.isFavorite(item.id)
+                        library.toggleFavorite(item)
+                        toast.show(wasFavorite ? L("已取消收藏") : L("已加入收藏"))
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: library.isFavorite(item.id) ? "checkmark" : "plus")
+                                .font(AnimeFont.s(size: 15, weight: .bold))
+                            Text(L("收藏"))
+                                .font(AnimeFont.s(size: 12, weight: .semibold))
                         }
-                        .buttonStyle(.plain)
-                        .glassEffect(.regular.interactive(), in: .capsule)
-                        .accessibilityLabel(library.isFavorite(item.id) ? L("已收藏") : L("收藏"))
-
-                        // 中：播放（恢复白色胶囊 + 黑色文字，叠加液态玻璃）
-                        Button(action: onWatch) {
-                            HStack(spacing: 7) {
-                                Image(systemName: "play.fill")
-                                    .font(AnimeFont.s(size: 14, weight: .bold))
-                                Text(L("观看"))
-                                    .font(AnimeFont.s(size: 15, weight: .bold))
-                            }
-                            .foregroundStyle(Color.black)
-                            .frame(width: 142, height: 46)
-                            .background {
-                                Capsule(style: .continuous)
-                                    .fill(Color.white.opacity(0.78))
-                            }
-                            .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .glassEffect(.regular.tint(Color.white.opacity(0.42)).interactive(), in: .capsule)
-                        .shadow(color: Color.black.opacity(0.32), radius: 12, x: 0, y: 6)
-
-                        // 右：详细（保持原样式，叠加液态玻璃）
-                        Button(action: onDetail) {
-                            VStack(spacing: 3) {
-                                Image(systemName: "info.circle")
-                                    .font(AnimeFont.s(size: 16, weight: .semibold))
-                                Text(L("详细"))
-                                    .font(AnimeFont.s(size: 12, weight: .semibold))
-                            }
-                            .foregroundStyle(.white)
-                            .frame(minWidth: 54)
-                            .padding(.vertical, 6)
-                            .padding(.horizontal, 4)
-                            .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .glassEffect(.regular.interactive(), in: .capsule)
-                        .accessibilityLabel(L("详细"))
+                        .foregroundStyle(.white)
+                        .frame(minWidth: 54)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                        .shadow(color: .black.opacity(0.45), radius: 5, x: 0, y: 2)
                     }
+                    .buttonStyle(PressableButtonStyle())
+
+                    // 中：播放（白色圆角胶囊 + 黑色文字，叠加液态玻璃）
+                    Button(action: onWatch) {
+                        HStack(spacing: 7) {
+                            Image(systemName: "play.fill")
+                                .font(AnimeFont.s(size: 14, weight: .bold))
+                            Text(L("观看"))
+                                .font(AnimeFont.s(size: 15, weight: .bold))
+                        }
+                        .foregroundStyle(Color.black)
+                        .frame(width: 142, height: 46)
+                        .background {
+                            Capsule(style: .continuous)
+                                .fill(Color.white.opacity(0.78))
+                        }
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular.tint(Color.white.opacity(0.42)).interactive(), in: .capsule)
+                    .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 6)
+
+                    // 右：详细（透明背景，白色线性信息图标 + 文字）
+                    Button(action: onDetail) {
+                        VStack(spacing: 3) {
+                            Image(systemName: "info.circle")
+                                .font(AnimeFont.s(size: 16, weight: .semibold))
+                            Text(L("详细"))
+                                .font(AnimeFont.s(size: 12, weight: .semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(minWidth: 54)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                        .shadow(color: .black.opacity(0.45), radius: 5, x: 0, y: 2)
+                    }
+                    .buttonStyle(PressableButtonStyle())
                 }
                 .padding(.top, 2)
                 .environment(\.layoutDirection, .leftToRight)
