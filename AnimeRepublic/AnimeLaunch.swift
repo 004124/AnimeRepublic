@@ -2,6 +2,11 @@ import SwiftUI
 
 // MARK: - 开屏动画
 
+final class AppLaunchState: ObservableObject {
+    static let shared = AppLaunchState()
+    @Published var splashFinished = false
+}
+
 struct AnimeSplashView: View {
     var onFinished: () -> Void
 
@@ -127,6 +132,10 @@ struct AnimeLaunchContainer: View {
             if showSplash {
                 AnimeSplashView {
                     withAnimation(.easeOut(duration: 0.45)) { showSplash = false }
+                    // 开屏动画完全淡出后再允许启动弹窗出现与响铃
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        AppLaunchState.shared.splashFinished = true
+                    }
                 }
                 .transition(.opacity)
                 .zIndex(10)

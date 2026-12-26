@@ -65,6 +65,7 @@ struct AnimeRootView: View {
     @ObservedObject private var dockState = MusicDockState.shared
     @ObservedObject private var chrome = AppChromeState.shared
     @ObservedObject private var remoteStore = SubscriptionStore.shared
+    @ObservedObject private var launchState = AppLaunchState.shared
     @AppStorage("anime.lang") private var langRaw = "zh"
 
     private var language: AppLanguage { AppLanguage(rawValue: langRaw) ?? .zh }
@@ -131,7 +132,7 @@ struct AnimeRootView: View {
             }
         }
         .overlay {
-            if let notice = remoteStore.activePopupNotice {
+            if launchState.splashFinished, let notice = remoteStore.activePopupNotice {
                 RemoteNoticePopupView(notice: notice,
                                       onClose: { remoteStore.dismissPopupNotice(notice) },
                                       onOpenSupport: { showSupportFromPopup = true })
@@ -177,12 +178,21 @@ struct AnimeRootView: View {
             }
         }
         .onAppear {
-            SubscriptionStore.shared.beginPopupSession()
+            if launchState.splashFinished {
+                SubscriptionStore.shared.beginPopupSession()
+            }
             SubscriptionStore.shared.refreshRemoteConfig()
             Task { await UserProfileStore.shared.refresh() }
         }
+        .onChange(of: launchState.splashFinished) { finished in
+            if finished {
+                SubscriptionStore.shared.beginPopupSession()
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
-            SubscriptionStore.shared.beginPopupSession()
+            if launchState.splashFinished {
+                SubscriptionStore.shared.beginPopupSession()
+            }
             SubscriptionStore.shared.refreshRemoteConfig(force: true)
             Task { await UserProfileStore.shared.refresh() }
         }
