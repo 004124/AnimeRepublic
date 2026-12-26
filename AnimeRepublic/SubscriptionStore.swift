@@ -419,6 +419,10 @@ final class SubscriptionStore: ObservableObject {
     private static let remoteOverridesCacheKey = "anime.remoteBuiltinOverrides"
     private static let remoteBlockedCacheKey = "anime.remoteBlocked"
     private static let remoteNoticesCacheKey = "anime.remoteNotices"
+    private static let remoteVipExpireCacheKey = "anime.remoteVipExpireAt"
+    private static let remoteIsVipCacheKey = "anime.remoteIsVip"
+    private static let remoteVipEnabledCacheKey = "anime.remoteVipEnabled"
+    private static let remoteUsesServerVipCacheKey = "anime.remoteUsesServerVip"
     private static let popupShownCacheKey = "anime.popupShownNoticeIds"
     private static let popupDailyCacheKey = "anime.popupDailyShown"
     private static let popupContentCacheKey = "anime.popupContentShown"
@@ -602,10 +606,28 @@ final class SubscriptionStore: ObservableObject {
            let list = try? JSONDecoder().decode([GiftCardRedemptionRecord].self, from: data) {
             giftCardLedger = list
         }
+        // 冷启动先恢复上次的会员/VIP 源可用状态，避免远程配置返回前内置源被裁剪导致选中源回退到默认源
+        remoteVIPExpireAt = UserDefaults.standard.string(forKey: Self.remoteVipExpireCacheKey)
+        remoteIsVip = UserDefaults.standard.bool(forKey: Self.remoteIsVipCacheKey)
+        if let cachedVipEnabled = UserDefaults.standard.object(forKey: Self.remoteVipEnabledCacheKey) as? Bool {
+            remoteVipEnabled = cachedVipEnabled
+        }
+        remoteUsesServerVip = UserDefaults.standard.bool(forKey: Self.remoteUsesServerVipCacheKey)
         let savedActive = UserDefaults.standard.string(forKey: Self.activeKey)
         activeSiteKey = savedActive ?? "\(TVBoxSubscription.builtinID)|\(TVBoxSubscription.builtinSiteKey)"
         load()
         refreshRemoteConfig(force: true)
+    }
+
+    private func persistRemoteVIPState() {
+        if let remoteVIPExpireAt, !remoteVIPExpireAt.isEmpty {
+            UserDefaults.standard.set(remoteVIPExpireAt, forKey: Self.remoteVipExpireCacheKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: Self.remoteVipExpireCacheKey)
+        }
+        UserDefaults.standard.set(remoteIsVip, forKey: Self.remoteIsVipCacheKey)
+        UserDefaults.standard.set(remoteVipEnabled, forKey: Self.remoteVipEnabledCacheKey)
+        UserDefaults.standard.set(remoteUsesServerVip, forKey: Self.remoteUsesServerVipCacheKey)
     }
 
     private func makeBuiltinSubscription() -> TVBoxSubscription {
@@ -979,6 +1001,7 @@ final class SubscriptionStore: ObservableObject {
         remoteIsVip = isVip
         remoteUsesServerVip = serverVipState
         remoteSupportUnread = supportUnread
+        persistRemoteVIPState()
         var giftChanged = false
         if serverVipState {
             if giftCardExpireAt != nil { giftCardExpireAt = nil; UserDefaults.standard.removeObject(forKey: Self.giftCardExpireKey); giftChanged = true }
@@ -1313,6 +1336,7 @@ final class SubscriptionStore: ObservableObject {
                     self.remoteVIPExpireAt = vipUntil
                     self.remoteIsVip = isVip
                     self.remoteVipEnabled = vipEnabled
+                    self.persistRemoteVIPState()
                     self.giftCardExpireAt = nil
                     self.vipNow = Date()
                     self.remoteUserLongTermGrants = (profile["longTermGrants"] as? Bool) ?? self.remoteUserLongTermGrants

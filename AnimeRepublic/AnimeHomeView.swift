@@ -46,11 +46,33 @@ struct AnimeHomeView: View {
     @State private var selectedTopCategory = "home"
     @State private var topBarScrolled = false
     @State private var path: [HomeRoute] = []
+    @State private var loadedSiteIdentity = ""
 
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
     private var selectedChannel: AnimeChannel? {
         channels.first { $0.id == selectedChannelID }
+    }
+
+    private var currentSiteIdentity: String {
+        "\(store.activeSiteKey)|\(store.activeSite?.key ?? "")|\(store.activeSite?.api ?? "")"
+    }
+
+    private func resetToActiveSite() {
+        Task {
+            await MainActor.run {
+                channels = []
+                selectedChannelID = ""
+                items = []
+                total = 0
+                filters = AnimeFilters()
+                selectedTopCategory = "home"
+                carouselIndex = 0
+                errorText = nil
+                loading = true
+            }
+            await initialLoad()
+        }
     }
 
     var body: some View {
@@ -120,20 +142,11 @@ struct AnimeHomeView: View {
             }
         }
         .onChange(of: store.activeSiteKey) { _ in
-            Task {
-                await MainActor.run {
-                    channels = []
-                    selectedChannelID = ""
-                    items = []
-                    total = 0
-                    filters = AnimeFilters()
-                    selectedTopCategory = "home"
-                    carouselIndex = 0
-                    errorText = nil
-                    loading = true
-                }
-                await initialLoad()
-            }
+            resetToActiveSite()
+        }
+        .onReceive(store.$subscriptions) { _ in
+            guard initialized, !loading, currentSiteIdentity != loadedSiteIdentity else { return }
+            resetToActiveSite()
         }
     }
 
@@ -574,7 +587,12 @@ struct AnimeHomeView: View {
     private func reload() async {
         let channel = selectedChannelID
         guard !channel.isEmpty else { return }
-        await MainActor.run { loading = true; errorText = nil }
+        let siteIdentity = currentSiteIdentity
+        await MainActor.run {
+            loading = true
+            errorText = nil
+            loadedSiteIdentity = siteIdentity
+        }
         do {
             let result = try await ContentService.videos(channel: channel, page: 1, filters: filters)
             let site = ContentService.activeSite
@@ -586,11 +604,18 @@ struct AnimeHomeView: View {
                 errorText = nil
                 if carouselIndex >= max(1, min(5, result.items.count)) { carouselIndex = 0 }
             }
+            if currentSiteIdentity != siteIdentity {
+                resetToActiveSite()
+                return
+            }
             await enrichBannerMetadata(site: site)
         } catch {
             await MainActor.run {
                 loading = false
                 errorText = error.localizedDescription
+            }
+            if currentSiteIdentity != siteIdentity {
+                resetToActiveSite()
             }
         }
     }
