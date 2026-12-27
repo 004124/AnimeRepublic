@@ -160,9 +160,11 @@ struct AnimeHomeView: View {
                     .font(AnimeFont.s(size: 16, weight: .semibold))
                     .foregroundStyle(AnimeColor.blue)
                     .frame(width: 38, height: 38)
-                    .background(AnimeColor.blue.opacity(0.12), in: Circle())
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .shadow(color: Color.black.opacity(0.18), radius: 10, x: 0, y: 5)
         }
         .padding(.top, 4)
     }
@@ -254,12 +256,11 @@ struct AnimeHomeView: View {
                         .font(AnimeFont.s(size: 16, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 36, height: 36)
-                        .background(Color.white.opacity(0.10), in: Circle())
-                        .overlay {
-                            Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8)
-                        }
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .shadow(color: Color.black.opacity(0.18), radius: 10, x: 0, y: 5)
             }
             .padding(.horizontal, 12)
             .frame(height: topBarContentHeight)

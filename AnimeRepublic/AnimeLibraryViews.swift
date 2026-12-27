@@ -1210,7 +1210,7 @@ struct AnimeNoticeDetailView: View {
 .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 10) {
-                AnimeNavCircleButton(icon: "chevron.left") { dismiss() }
+                AnimeNavCircleButton(icon: "chevron.left", liquidGlass: true) { dismiss() }
                 Spacer()
                 Text(L("通知详情"))
                     .font(AnimeFont.s(size: 17, weight: .semibold))

@@ -150,7 +150,7 @@ struct AnimeDetailView: View {
 
             VStack {
                 HStack {
-                    AnimeNavCircleButton(icon: "chevron.left") { dismiss() }
+                    AnimeNavCircleButton(icon: "chevron.left", liquidGlass: true) { dismiss() }
                     Spacer()
                 }
                 .environment(\.layoutDirection, .leftToRight)
