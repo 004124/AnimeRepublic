@@ -1046,12 +1046,8 @@ struct MusicMiniPlayerView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
-        }
-        .shadow(color: .black.opacity(0.20), radius: 12, x: 0, y: 5)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .shadow(color: .black.opacity(0.06), radius: 16, x: 0, y: 7)
         .environment(\.layoutDirection, .leftToRight)
         .task(id: vm.request.pic) {
             artwork = nil
