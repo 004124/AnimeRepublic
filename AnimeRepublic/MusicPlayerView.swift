@@ -1020,6 +1020,7 @@ struct MusicMiniPlayerView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color.primary.opacity(0.75))
                     .frame(width: 28, height: 36)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
@@ -1030,6 +1031,7 @@ struct MusicMiniPlayerView: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(Color.primary.opacity(0.88))
                     .frame(width: 36, height: 36)
+                    .contentShape(Circle())
                     .background(Color.primary.opacity(0.07), in: Circle())
             }
             .buttonStyle(.plain)
@@ -1041,11 +1043,13 @@ struct MusicMiniPlayerView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color.primary.opacity(0.75))
                     .frame(width: 28, height: 36)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
+        .contentShape(Capsule(style: .continuous))
         .glassEffect(.regular, in: Capsule(style: .continuous))
         .shadow(color: .black.opacity(0.06), radius: 16, x: 0, y: 7)
         .environment(\.layoutDirection, .leftToRight)
