@@ -769,10 +769,15 @@ struct NeteaseLoginSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var mode = 0
-    @State private var phone = ""
+    @State private var phone = "19042959942"
     @State private var password = ""
+    @State private var captcha = ""
     @State private var loading = false
     @State private var errorText: String?
+    @State private var sendingCode = false
+    @State private var countdown = 0
+    @State private var countdownTask: Task<Void, Never>?
+    @State private var codeHint: String?
 
     @State private var qrKey = ""
     @State private var qrImage: UIImage?
@@ -786,12 +791,15 @@ struct NeteaseLoginSheet: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 16) {
                         Picker("登录方式", selection: $mode) {
-                            Text("手机号登录").tag(0)
-                            Text("扫码登录").tag(1)
+                            Text("验证码").tag(0)
+                            Text("密码").tag(1)
+                            Text("扫码").tag(2)
                         }
                         .pickerStyle(.segmented)
 
                         if mode == 0 {
+                            captchaLoginForm
+                        } else if mode == 1 {
                             phoneLoginForm
                         } else {
                             qrLoginPanel
@@ -803,6 +811,41 @@ struct NeteaseLoginSheet: View {
                                 .foregroundStyle(Color.red.opacity(0.85))
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal, 8)
+                        }
+
+                        if let verifyURL = session.pendingVerifyURL, let url = URL(string: verifyURL) {
+                            VStack(spacing: 8) {
+                                Text("当前网络触发网易云安全验证，可在官方页面完成验证后返回重试")
+                                    .font(AnimeFont.s(size: 12, weight: .semibold))
+                                    .foregroundStyle(Color.primary.opacity(0.78))
+                                    .multilineTextAlignment(.center)
+                                Button {
+                                    UIApplication.shared.open(url)
+                                } label: {
+                                    Label("打开安全验证页面", systemImage: "safari")
+                                        .font(AnimeFont.s(size: 13.5, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 42)
+                                        .background(AnimeColor.blue, in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                Button("我已完成验证，重试登录") {
+                                    if mode == 0 {
+                                        loginWithCaptcha()
+                                    } else if mode == 1 {
+                                        loginPhone()
+                                    } else {
+                                        startQR()
+                                    }
+                                }
+                                .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                                .foregroundStyle(AnimeColor.blue)
+                                .buttonStyle(.plain)
+                            }
+                            .padding(14)
+                            .frame(maxWidth: .infinity)
+                            .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
                     }
                     .padding(20)
@@ -819,7 +862,8 @@ struct NeteaseLoginSheet: View {
             }
             .onChange(of: mode) { _, newValue in
                 errorText = nil
-                if newValue == 1 {
+                codeHint = nil
+                if newValue == 2 {
                     startQR()
                 } else {
                     qrTask?.cancel()
@@ -829,9 +873,82 @@ struct NeteaseLoginSheet: View {
             .onDisappear {
                 qrTask?.cancel()
                 qrTask = nil
+                countdownTask?.cancel()
+                countdownTask = nil
             }
         }
         .presentationDetents([.large])
+    }
+
+    private var captchaLoginForm: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "iphone")
+                    .foregroundStyle(AnimeColor.blue)
+                TextField("手机号", text: $phone)
+                    .keyboardType(.numberPad)
+                    .textContentType(.telephoneNumber)
+                    .font(AnimeFont.s(size: 14))
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 48)
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            HStack(spacing: 8) {
+                Image(systemName: "message")
+                    .foregroundStyle(AnimeColor.blue)
+                TextField("短信验证码", text: $captcha)
+                    .keyboardType(.numberPad)
+                    .textContentType(.oneTimeCode)
+                    .font(AnimeFont.s(size: 14))
+                Button {
+                    sendCaptchaCode()
+                } label: {
+                    Text(sendingCode ? "发送中…" : (countdown > 0 ? "\(countdown)s 后重发" : "获取验证码"))
+                        .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                        .foregroundStyle(countdown > 0 || sendingCode ? Color.primary.opacity(0.35) : AnimeColor.blue)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(AnimeColor.blue.opacity(countdown > 0 || sendingCode ? 0.06 : 0.12), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(sendingCode || countdown > 0 || phone.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 48)
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            if let codeHint {
+                Text(codeHint)
+                    .font(AnimeFont.s(size: 11.5))
+                    .foregroundStyle(AnimeColor.blue)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Button {
+                loginWithCaptcha()
+            } label: {
+                HStack(spacing: 8) {
+                    if loading { ProgressView().tint(.white) }
+                    Text(loading ? "正在登录…" : "验证码登录")
+                        .font(AnimeFont.s(size: 15, weight: .bold))
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .background(AnimeColor.blue.opacity(loading ? 0.6 : 1), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(loading || phone.trimmingCharacters(in: .whitespaces).isEmpty || captcha.trimmingCharacters(in: .whitespaces).isEmpty)
+
+            Text("验证码将发送到上方手机号，仅用于网易云音乐登录；若提示安全验证请稍后重试或切换网络。")
+                .font(AnimeFont.s(size: 11))
+                .foregroundStyle(Color.primary.opacity(0.4))
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+        }
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private var phoneLoginForm: some View {
@@ -944,6 +1061,64 @@ struct NeteaseLoginSheet: View {
         }
     }
 
+    private func sendCaptchaCode() {
+        let p = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !p.isEmpty else {
+            errorText = "请输入手机号"
+            return
+        }
+        errorText = nil
+        codeHint = nil
+        sendingCode = true
+        Task {
+            do {
+                try await session.sendCaptcha(phone: p)
+                await MainActor.run {
+                    sendingCode = false
+                    codeHint = "验证码已发送至 \(p)"
+                    countdown = 60
+                    countdownTask?.cancel()
+                    countdownTask = Task {
+                        for _ in 0..<60 {
+                            if Task.isCancelled { return }
+                            try? await Task.sleep(nanoseconds: 1_000_000_000)
+                            if Task.isCancelled { return }
+                            await MainActor.run {
+                                countdown = max(0, countdown - 1)
+                            }
+                        }
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    sendingCode = false
+                    errorText = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func loginWithCaptcha() {
+        let p = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        let c = captcha.trimmingCharacters(in: .whitespacesAndNewlines)
+        errorText = nil
+        loading = true
+        Task {
+            do {
+                try await session.loginCellphoneCaptcha(phone: p, captcha: c)
+                await MainActor.run {
+                    loading = false
+                    dismiss()
+                }
+            } catch {
+                await MainActor.run {
+                    loading = false
+                    errorText = error.localizedDescription
+                }
+            }
+        }
+    }
+
     private func startQR() {
         qrTask?.cancel()
         errorText = nil
@@ -990,6 +1165,13 @@ struct NeteaseLoginSheet: View {
                     await MainActor.run {
                         qrStatus = "登录成功"
                         dismiss()
+                    }
+                    return
+                case -462:
+                    await MainActor.run {
+                        qrStatus = "网易云要求安全验证，请切换到「验证码」登录"
+                        errorText = "当前网络触发网易云安全验证，请改用验证码登录"
+                        qrImage = nil
                     }
                     return
                 default:

@@ -69,6 +69,7 @@ final class NeteaseSession: ObservableObject {
 
     @Published private(set) var profile: NeteaseProfile?
     @Published private(set) var isLoggedIn: Bool = false
+    @Published private(set) var pendingVerifyURL: String?
 
     private var cookies: [String: String] = [:]
     private let deviceId: String
@@ -252,19 +253,18 @@ final class NeteaseSession: ObservableObject {
         guard let obj = try? JSONSerialization.jsonObject(with: responseData) as? [String: Any] else {
             throw AnimeError.message("网易云返回数据格式异常")
         }
-        let code = ncmInt(obj["code"])
-        if code == 301 {
-            throw AnimeError.message("网易云需要登录账号")
-        }
-        if code == -462 {
-            throw AnimeError.message("网易云触发安全验证，请改用扫码登录或在官方 App 完成验证后重试")
-        }
         return obj
     }
 
     private static func checkCode(_ obj: [String: Any], fallback: String) throws {
         let code = ncmInt(obj["code"])
         if code != 200 {
+            if code == 301 { throw AnimeError.message("网易云需要登录账号") }
+            if code == -462 {
+                let block = ((obj["data"] as? [String: Any])?["blockText"] as? String)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                throw AnimeError.message(block.isEmpty ? "网易云触发安全验证，请尝试验证码登录或稍后重试" : block)
+            }
             var message = ncmStr(obj["message"])
             if message.isEmpty { message = ncmStr(obj["msg"]) }
             if message.isEmpty, let data = obj["data"] as? [String: Any] {
@@ -273,6 +273,27 @@ final class NeteaseSession: ObservableObject {
             }
             if message.isEmpty { message = "\(fallback)（code \(code)）" }
             throw AnimeError.message(message)
+        }
+    }
+
+    private func captureVerifyURL(_ obj: [String: Any]) {
+        let data = obj["data"] as? [String: Any] ?? [:]
+        var url = ncmStr(data["url"])
+        if url.isEmpty {
+            let verifyId = ncmStr(data["verifyId"])
+            let verifyType = ncmStr(data["verifyType"])
+            let token = ncmStr(data["verifyToken"])
+            let params = data["params"] as? [String: Any] ?? [:]
+            let eventId = ncmStr(params["event_id"])
+            let sign = ncmStr(params["sign"])
+            if !verifyId.isEmpty, !token.isEmpty {
+                let p = "{\"sign\":\"\(sign)\",\"event_id\":\"\(eventId)\"}"
+                let encoded = p.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? p
+                url = "https://st.music.163.com/encrypt-pages?params=\(encoded)&verifyType=\(verifyType)&verifyId=\(verifyId)&verifyToken=\(token)"
+            }
+        }
+        DispatchQueue.main.async { [weak self] in
+            self?.pendingVerifyURL = url.isEmpty ? nil : url
         }
     }
 
@@ -361,6 +382,7 @@ final class NeteaseSession: ObservableObject {
             "level": chosen,
             "encodeType": "flac"
         ])
+        try Self.checkCode(obj, fallback: "获取播放地址失败")
         let rows = obj["data"] as? [[String: Any]] ?? []
         guard let first = rows.first else { throw AnimeError.message("网易云未返回播放地址") }
         let url = ncmStr(first["url"])
@@ -375,6 +397,7 @@ final class NeteaseSession: ObservableObject {
 
     func lyrics(songId: String) async throws -> [MusicLyricLine] {
         let obj = try await post("/api/song/lyric", ["id": songId, "lv": 1, "kv": 1, "tv": -1])
+        try Self.checkCode(obj, fallback: "获取歌词失败")
         let lrc = obj["lrc"] as? [String: Any] ?? [:]
         let raw = ncmStr(lrc["lyric"])
         return Self.parseLRC(raw)
@@ -449,7 +472,72 @@ final class NeteaseSession: ObservableObject {
             "remember": "true",
             "secureCaptcha": ""
         ])
+        if ncmInt(obj["code"]) == -462 {
+            captureVerifyURL(obj)
+            throw AnimeError.message("网易云触发安全验证，请改用验证码登录或稍后重试")
+        }
         try Self.checkCode(obj, fallback: "登录失败")
+        DispatchQueue.main.async { [weak self] in self?.pendingVerifyURL = nil }
+        guard cookies["MUSIC_U"] != nil else {
+            throw AnimeError.message("登录成功但未收到 MUSIC_U Cookie，请尝试扫码登录")
+        }
+        if let p = obj["profile"] as? [String: Any] {
+            let data = NeteaseProfile(userId: ncmStr(p["userId"]),
+                                      nickname: ncmStr(p["nickname"]),
+                                      avatarUrl: ncmHTTPS(ncmStr(p["avatarUrl"])))
+            saveProfile(data)
+        } else {
+            await refreshProfile()
+        }
+    }
+
+    /// 发送短信验证码（验证码登录）
+    func sendCaptcha(phone: String) async throws {
+        let trimmedPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedPhone.isEmpty else { throw AnimeError.message("请输入手机号") }
+        let base: [String: Any] = [
+            "ctcode": "86",
+            "secrete": "music_middleuser_pclogin",
+            "cellphone": trimmedPhone
+        ]
+        do {
+            let obj = try await post("/api/middle/captcha/sent/v1", base.merging(["scene": "0"]) { _, new in new })
+            try Self.checkCode(obj, fallback: "验证码发送失败")
+        } catch {
+            let primaryError = error
+            // 旧版发送接口兜底
+            do {
+                let obj = try await post("/api/sms/captcha/sent", base)
+                try Self.checkCode(obj, fallback: "验证码发送失败")
+            } catch {
+                throw primaryError
+            }
+        }
+    }
+
+    /// 手机号 + 短信验证码登录
+    func loginCellphoneCaptcha(phone: String, captcha: String) async throws {
+        let trimmedPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedCode = captcha.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedPhone.isEmpty else { throw AnimeError.message("请输入手机号") }
+        guard !trimmedCode.isEmpty else { throw AnimeError.message("请输入短信验证码") }
+        let obj = try await post("/api/w/login/cellphone", [
+            "type": "1",
+            "https": "true",
+            "phone": trimmedPhone,
+            "countrycode": "86",
+            "captcha": trimmedCode,
+            "remember": "true",
+            "secureCaptcha": ""
+        ])
+        if ncmInt(obj["code"]) == -462 {
+            captureVerifyURL(obj)
+            let block = ((obj["data"] as? [String: Any])?["blockText"] as? String)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            throw AnimeError.message(block.isEmpty ? "网易云触发安全验证，请稍后重试或更换网络" : block)
+        }
+        try Self.checkCode(obj, fallback: "验证码登录失败")
+        DispatchQueue.main.async { [weak self] in self?.pendingVerifyURL = nil }
         guard cookies["MUSIC_U"] != nil else {
             throw AnimeError.message("登录成功但未收到 MUSIC_U Cookie，请尝试扫码登录")
         }
@@ -474,7 +562,10 @@ final class NeteaseSession: ObservableObject {
     func qrCheck(key: String) async throws -> (code: Int, message: String) {
         let obj = try await post("/api/login/qrcode/client/login", ["key": key, "type": 1])
         let code = ncmInt(obj["code"])
-        let message = ncmStr(obj["message"]).isEmpty ? ncmStr(obj["msg"]) : ncmStr(obj["message"])
+        var message = ncmStr(obj["message"]).isEmpty ? ncmStr(obj["msg"]) : ncmStr(obj["message"])
+        if code == -462 && message.isEmpty {
+            message = ((obj["data"] as? [String: Any])?["blockText"] as? String) ?? "触发安全验证"
+        }
         if code == 803 {
             await refreshProfile()
         }
