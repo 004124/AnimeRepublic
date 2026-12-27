@@ -76,55 +76,13 @@ struct AnimeRootView: View {
         ZStack(alignment: .bottom) {
             AnimeBackground()
 
-            ZStack {
-                AnimeHomeView()
-                    .opacity(tab == .home ? 1 : 0)
-                    .allowsHitTesting(tab == .home)
-
-                AnimeLiveView()
-                    .opacity(tab == .live ? 1 : 0)
-                    .allowsHitTesting(tab == .live)
-
-                AnimeMoreView()
-                    .opacity(tab == .more ? 1 : 0)
-                    .allowsHitTesting(tab == .more)
-
-                AnimeSettingsView()
-                    .opacity(tab == .settings ? 1 : 0)
-                    .allowsHitTesting(tab == .settings)
+            TabView(selection: $tab) {
+                tabPage(.home) { AnimeHomeView() }
+                tabPage(.more) { AnimeMoreView() }
+                tabPage(.live) { AnimeLiveView() }
+                tabPage(.settings) { AnimeSettingsView() }
             }
-
-            if !chrome.dockHidden {
-                VStack(spacing: 6) {
-                    if music.hasSession && !dockState.compact {
-                        MusicMiniPlayerView(vm: music) {
-                            showMusicPlayer = true
-                        }
-                        .environment(\.layoutDirection, .leftToRight)
-                        .padding(.horizontal, 12)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-                    ZStack(alignment: .bottomTrailing) {
-                        AnimeTabBar(selection: $tab, hasUnreadNotices: remoteStore.hasUnreadNotice || remoteStore.remoteSupportUnread > 0)
-                            .padding(.horizontal, 12)
-                        if music.hasSession && dockState.compact {
-                            MusicMiniPlayerCircle(vm: music) {
-                                showMusicPlayer = true
-                            }
-                            .padding(.trailing, 18)
-                            .padding(.bottom, 12)
-                            .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
-                        }
-                    }
-                    .environment(\.layoutDirection, .leftToRight)
-                }
-                .environment(\.layoutDirection, .leftToRight)
-                .opacity(keyboardShown ? 0 : 1)
-                .ignoresSafeArea(.keyboard, edges: .bottom)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-                .animation(.spring(response: 0.32, dampingFraction: 0.86), value: music.hasSession)
-                .animation(.spring(response: 0.30, dampingFraction: 0.86), value: dockState.compact)
-            }
+            .tint(AnimeColor.blue)
         }
         .overlay {
             if remoteStore.isDeviceBlocked {
@@ -206,6 +164,48 @@ struct AnimeRootView: View {
         .environmentObject(toast)
         .environmentObject(SubscriptionStore.shared)
     }
+
+    @ViewBuilder
+    private func tabPage<Content: View>(_ item: AnimeTab, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .tabItem {
+                Label(item.title, systemImage: item.icon)
+            }
+            .tag(item)
+            .badge(item == .settings && (remoteStore.hasUnreadNotice || remoteStore.remoteSupportUnread > 0) ? 1 : 0)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                musicDockInset
+            }
+    }
+
+    @ViewBuilder
+    private var musicDockInset: some View {
+        if !chrome.dockHidden && !keyboardShown && music.hasSession {
+            Group {
+                if dockState.compact {
+                    HStack {
+                        Spacer(minLength: 0)
+                        MusicMiniPlayerCircle(vm: music) {
+                            showMusicPlayer = true
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 6)
+                    .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+                } else {
+                    MusicMiniPlayerView(vm: music) {
+                        showMusicPlayer = true
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 6)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            .animation(.spring(response: 0.32, dampingFraction: 0.86), value: music.hasSession)
+            .animation(.spring(response: 0.30, dampingFraction: 0.86), value: dockState.compact)
+        }
+    }
 }
 
 extension AnimeRootView {
@@ -233,83 +233,5 @@ extension AnimeRootView {
         }
         .transition(.opacity)
         .zIndex(999)
-    }
-}
-
-struct AnimeTabBar: View {
-    @Binding var selection: AnimeTab
-    var hasUnreadNotices: Bool = false
-
-    private let barHeight: CGFloat = 64
-    private let pillInset: CGFloat = 6
-
-    var body: some View {
-        ZStack(alignment: .leading) {
-            // 托盘：与 Dock 上方音乐播放器相同的原生 .regular 液态玻璃
-            Capsule(style: .continuous)
-                .fill(.clear)
-                .frame(maxWidth: .infinity)
-                .frame(height: barHeight)
-                .glassEffect(.regular, in: .capsule)
-                .shadow(color: Color.black.opacity(0.06), radius: 16, x: 0, y: 7)
-
-            // 选中项胶囊：使用原托盘的无 tint 玻璃材质（仅随点击切换移动）
-            GeometryReader { proxy in
-                let count = CGFloat(max(AnimeTab.allCases.count, 1))
-                let slotWidth = max((proxy.size.width - pillInset * 2) / count, 1)
-                let index = CGFloat(AnimeTab.allCases.firstIndex(of: selection) ?? 0)
-                Capsule(style: .continuous)
-                    .fill(.clear)
-                    .frame(width: slotWidth, height: barHeight - pillInset * 2)
-                    .glassEffect(.regular, in: .capsule)
-                    .offset(x: pillInset + slotWidth * index, y: pillInset)
-                    .animation(.spring(response: 0.32, dampingFraction: 0.82), value: selection)
-            }
-
-            HStack(spacing: 0) {
-                ForEach(AnimeTab.allCases) { item in
-                    tabButton(item)
-                }
-            }
-            .frame(height: barHeight)
-        }
-        .frame(height: barHeight)
-        .padding(.bottom, 6)
-        // 维吾尔语 RTL 下仍保持 Dock 按钮位置不变（首页/发现/直播/设置）
-        .environment(\.layoutDirection, .leftToRight)
-    }
-
-    @ViewBuilder
-    private func tabButton(_ item: AnimeTab) -> some View {
-        let isSelected = selection == item
-        Button {
-            guard !isSelected else { return }
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
-                selection = item
-            }
-        } label: {
-            VStack(spacing: 3) {
-                ZStack(alignment: .topTrailing) {
-                    Image(systemName: isSelected ? item.icon : item.icon.replacingOccurrences(of: ".fill", with: ""))
-                        .font(AnimeFont.s(size: 17, weight: .semibold))
-                        .frame(width: 24, height: 20)
-                    if item == .settings && hasUnreadNotices {
-                        Circle()
-                            .fill(Color.red)
-                            .frame(width: 8, height: 8)
-                            .overlay(Circle().strokeBorder(Color.black.opacity(0.45), lineWidth: 1))
-                            .offset(x: 2, y: -2)
-                    }
-                }
-                Text(item.title)
-                    .font(AnimeFont.s(size: 10.5, weight: isSelected ? .semibold : .medium))
-            }
-            .foregroundStyle(isSelected ? AnimeColor.blue : Color.primary.opacity(0.55))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .animation(.easeOut(duration: 0.2), value: isSelected)
     }
 }

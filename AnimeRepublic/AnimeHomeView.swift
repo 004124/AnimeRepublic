@@ -162,8 +162,7 @@ struct AnimeHomeView: View {
                     .frame(width: 38, height: 38)
                     .contentShape(Circle())
             }
-            .buttonStyle(.plain)
-            .animeGlassCircle()
+            .buttonStyle(.glass).buttonBorderShape(.circle)
         }
         .padding(.top, 4)
     }
@@ -257,8 +256,7 @@ struct AnimeHomeView: View {
                         .frame(width: 36, height: 36)
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
-                .animeGlassCircle()
+                .buttonStyle(.glass).buttonBorderShape(.circle)
             }
             .padding(.horizontal, 12)
             .frame(height: topBarContentHeight)
@@ -798,8 +796,8 @@ struct HomeCarouselSlide: View {
                         }
                         .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.tint(Color.white.opacity(0.42)).interactive(), in: .capsule)
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.capsule)
                     .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 6)
 
                     // 右：详细（透明背景，白色线性信息图标 + 文字）
@@ -935,6 +933,7 @@ struct AnimeSearchView: View {
         }
         .navigationTitle("搜索")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .onAppear { AppChromeState.shared.hideDock(chromeToken) }
         .onDisappear { AppChromeState.shared.showDock(chromeToken) }
     }
@@ -971,8 +970,9 @@ struct AnimeSearchView: View {
                     .padding(.vertical, 7)
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
-            .glassEffect(.regular.tint(AnimeColor.blue.opacity(0.52)).interactive(), in: .capsule)
+            .buttonStyle(.glassProminent)
+            .tint(AnimeColor.blue)
+            .buttonBorderShape(.capsule)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

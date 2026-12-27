@@ -376,18 +376,6 @@ struct BlurredPosterBackground: View {
 
 // MARK: - iOS 26+ 原生 Liquid Glass 表面
 
-extension View {
-    /// 原生液态玻璃圆形表面（返回 / 关闭 / 收藏 / 分享等图标按钮）
-    func animeGlassCircle(tint: Color? = nil, interactive: Bool = true) -> some View {
-        var glass = Glass.regular
-        if let tint { glass = glass.tint(tint) }
-        if interactive { glass = glass.interactive() }
-        return self
-            .glassEffect(glass, in: .circle)
-            .shadow(color: Color.black.opacity(0.18), radius: 10, x: 0, y: 5)
-    }
-}
-
 // MARK: - 统一圆形返回 / 关闭按钮
 
 struct AnimeNavCircleButton: View {
@@ -402,8 +390,7 @@ struct AnimeNavCircleButton: View {
                 .frame(width: 42, height: 42)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
-        .animeGlassCircle()
+        .buttonStyle(.glass).buttonBorderShape(.circle)
     }
 }
 

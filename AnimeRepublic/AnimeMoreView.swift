@@ -39,8 +39,7 @@ struct AnimeMoreView: View {
                                     .frame(width: 38, height: 38)
                                     .contentShape(Circle())
                             }
-                            .buttonStyle(.plain)
-                            .animeGlassCircle()
+                            .buttonStyle(.glass).buttonBorderShape(.circle)
                         }
                         .padding(.top, 4)
 

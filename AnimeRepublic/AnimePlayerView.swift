@@ -963,18 +963,19 @@ struct AnimePlayerView: View {
     private var controlsOverlay: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    Button {
-                        closePlayer()
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(AnimeFont.s(size: 17, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 30, height: 36)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                Button {
+                    closePlayer()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(AnimeFont.s(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 40, height: 40)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
 
+                HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(request.isLive ? vm.episodeTitle : request.animeName)
                             .font(AnimeFont.s(size: 15, weight: .semibold))
@@ -988,7 +989,7 @@ struct AnimePlayerView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background { AnimeGlassCapsuleBackground() }
+                .glassEffect(.regular, in: .capsule)
 
                 Spacer(minLength: 0)
             }
@@ -1029,8 +1030,9 @@ struct AnimePlayerView: View {
                 Spacer()
                 Button("关闭") { closeLiveChannels() }
                     .font(AnimeFont.s(size: 14, weight: .semibold))
-                    .foregroundStyle(AnimeColor.blue)
-                    .buttonStyle(.plain)
+                    .foregroundStyle(.white)
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.capsule)
             }
             .padding(.horizontal, 18)
             .padding(.top, 12)
@@ -1115,9 +1117,9 @@ struct AnimePlayerView: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 10)
                 .frame(height: 32)
-                .background(.white.opacity(0.16), in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.glass)
+            .buttonBorderShape(.capsule)
             .disabled(request.liveChannels.isEmpty)
 
             Spacer(minLength: 0)
@@ -1211,45 +1213,50 @@ struct AnimePlayerView: View {
 
     private var bottomButtons: some View {
         HStack(spacing: 10) {
-            HStack(spacing: 2) {
-                Button {
-                    vm.previousEpisode()
-                    vm.bumpInteraction()
-                } label: {
-                    Image(systemName: "backward.end.fill")
-                        .font(AnimeFont.s(size: 19, weight: .semibold))
-                        .foregroundStyle(vm.hasPrevious ? .white : .white.opacity(0.3))
-                        .frame(width: 42, height: 40)
-                }
-                .buttonStyle(.plain)
-                .disabled(!vm.hasPrevious)
+            GlassEffectContainer(spacing: 6) {
+                HStack(spacing: 6) {
+                    Button {
+                        vm.previousEpisode()
+                        vm.bumpInteraction()
+                    } label: {
+                        Image(systemName: "backward.end.fill")
+                            .font(AnimeFont.s(size: 19, weight: .semibold))
+                            .foregroundStyle(vm.hasPrevious ? .white : .white.opacity(0.3))
+                            .frame(width: 42, height: 42)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .disabled(!vm.hasPrevious)
 
-                Button {
-                    vm.togglePlay()
-                    vm.bumpInteraction()
-                } label: {
-                    Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
-                        .font(AnimeFont.s(size: 21, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 46, height: 40)
-                }
-                .buttonStyle(.plain)
+                    Button {
+                        vm.togglePlay()
+                        vm.bumpInteraction()
+                    } label: {
+                        Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
+                            .font(AnimeFont.s(size: 21, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 46, height: 46)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
 
-                Button {
-                    vm.nextEpisode()
-                    vm.bumpInteraction()
-                } label: {
-                    Image(systemName: "forward.end.fill")
-                        .font(AnimeFont.s(size: 19, weight: .semibold))
-                        .foregroundStyle(vm.hasNext ? .white : .white.opacity(0.3))
-                        .frame(width: 42, height: 40)
+                    Button {
+                        vm.nextEpisode()
+                        vm.bumpInteraction()
+                    } label: {
+                        Image(systemName: "forward.end.fill")
+                            .font(AnimeFont.s(size: 19, weight: .semibold))
+                            .foregroundStyle(vm.hasNext ? .white : .white.opacity(0.3))
+                            .frame(width: 42, height: 42)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .disabled(!vm.hasNext)
                 }
-                .buttonStyle(.plain)
-                .disabled(!vm.hasNext)
             }
-            .padding(.horizontal, 7)
-            .padding(.vertical, 4)
-            .background { AnimeGlassCapsuleBackground() }
 
             Spacer(minLength: 6)
 
@@ -1382,8 +1389,9 @@ struct AnimePlayerView: View {
                 Spacer()
                 Button(L("关闭")) { withAnimation(.easeInOut(duration: 0.2)) { showEpisodes = false } }
                     .font(AnimeFont.s(size: 14, weight: .semibold))
-                    .foregroundStyle(AnimeColor.blue)
-                    .buttonStyle(.plain)
+                    .foregroundStyle(.white)
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.capsule)
             }
             .padding(.horizontal, 18)
             .padding(.top, 16)
@@ -1457,10 +1465,10 @@ struct AnimePlayerView: View {
                         .font(AnimeFont.s(size: 17, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 46, height: 46)
-                        .background(.black.opacity(0.32), in: Circle())
-                        .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.8))
+                        .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
                 .transition(.opacity)
             }
         } else if vm.controlsVisible {
@@ -1473,10 +1481,10 @@ struct AnimePlayerView: View {
                     .font(AnimeFont.s(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
-                    .background(.black.opacity(0.30), in: Circle())
-                    .overlay(Circle().strokeBorder(.white.opacity(0.16), lineWidth: 0.8))
+                    .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
             .transition(.opacity)
         }
     }

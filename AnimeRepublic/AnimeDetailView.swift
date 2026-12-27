@@ -164,6 +164,7 @@ struct AnimeDetailView: View {
         .ignoresSafeArea(edges: [.top, .bottom])
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
         .fullScreenCover(item: $playRequest) { req in
             AnimePlayerView(request: req, onClose: { playRequest = nil })
                 .environmentObject(library)
@@ -302,8 +303,7 @@ struct AnimeDetailView: View {
                         .frame(width: 50, height: 50)
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
-                .animeGlassCircle(tint: isFav ? AnimeColor.pink.opacity(0.55) : nil)
+                .buttonStyle(.glass).buttonBorderShape(.circle)
                 .accessibilityLabel(isFav ? "已收藏" : "收藏")
 
                 // 播放按钮：恢复白色胶囊 + 黑色文字，叠加液态玻璃
@@ -330,8 +330,8 @@ struct AnimeDetailView: View {
                     }
                     .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.tint(Color.white.opacity(0.42)).interactive(), in: .capsule)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
                 .shadow(color: Color.black.opacity(sources.isEmpty ? 0 : 0.28), radius: 12, x: 0, y: 6)
                 .disabled(sources.isEmpty)
                 .opacity(sources.isEmpty ? 0.45 : 1)
@@ -345,8 +345,7 @@ struct AnimeDetailView: View {
                         .frame(width: 50, height: 50)
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
-                .animeGlassCircle()
+                .buttonStyle(.glass).buttonBorderShape(.circle)
                 .accessibilityLabel("分享")
             }
             .padding(.horizontal, 2)

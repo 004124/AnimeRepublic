@@ -158,6 +158,7 @@ struct AnimeFavoritesList: View {
                 .padding(.bottom, showsHeader ? 120 : 40)
             }
         }
+        .toolbar(.hidden, for: .tabBar)
         .onAppear { AppChromeState.shared.hideDock(chromeToken) }
         .onDisappear { AppChromeState.shared.showDock(chromeToken) }
     }
@@ -277,6 +278,7 @@ struct AnimeHistoryList: View {
         } message: {
             Text(L("清空后无法恢复，收藏不受影响。"))
         }
+        .toolbar(.hidden, for: .tabBar)
         .onAppear { AppChromeState.shared.hideDock(chromeToken) }
         .onDisappear { AppChromeState.shared.showDock(chromeToken) }
     }
@@ -1041,6 +1043,7 @@ struct AnimeNoticesPageView: View {
             .padding(.bottom, 8)
             .environment(\.layoutDirection, .leftToRight)
         }
+        .toolbar(.hidden, for: .tabBar)
         .onAppear {
             store.markNoticesRead()
             AppChromeState.shared.hideDock(chromeToken)
@@ -1220,6 +1223,7 @@ struct AnimeNoticeDetailView: View {
             .padding(.bottom, 8)
             .environment(\.layoutDirection, .leftToRight)
         }
+        .toolbar(.hidden, for: .tabBar)
         .onAppear { AppChromeState.shared.hideDock(chromeToken) }
         .onDisappear { AppChromeState.shared.showDock(chromeToken) }
         .environment(\.layoutDirection, .leftToRight)

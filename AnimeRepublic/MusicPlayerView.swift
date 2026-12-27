@@ -616,9 +616,10 @@ struct MusicPlayerView: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 13)
                 .frame(height: 38)
-                .background(Color.white.opacity(0.14), in: Capsule())
+                .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.glass)
+            .buttonBorderShape(.capsule)
             Spacer()
             VStack(spacing: 2) {
                 Text("正在播放")
@@ -653,8 +654,9 @@ struct MusicPlayerView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.9))
                     .frame(width: 42, height: 42)
-                    .background(Color.white.opacity(0.10), in: Circle())
+                    .contentShape(Circle())
             }
+            .glassEffect(.regular.interactive(), in: .circle)
         }
         .padding(.horizontal, 18)
         .padding(.top, 8)
@@ -772,7 +774,8 @@ struct MusicPlayerView: View {
                     }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
             .disabled(vm.isLoading)
 
             Button { vm.next(auto: false) } label: {
@@ -1030,9 +1033,10 @@ struct MusicMiniPlayerView: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(Color.primary.opacity(0.88))
                     .frame(width: 36, height: 36)
-                    .background(Color.primary.opacity(0.07), in: Circle())
+                    .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
 
             Button {
                 vm.next(auto: false)
