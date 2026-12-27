@@ -685,6 +685,12 @@ enum AnimeFont {
         return false
     }
 
+    /// 音乐/播放器界面强制使用内置 Uyfonts11 字体（不受语言切换影响）
+    static func fixed(size: CGFloat) -> Font {
+        if let f = customUIFont(size: size) { return Font(f) }
+        return .system(size: size)
+    }
+
     static func s(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
         // 全局中文 / 维吾尔语统一沿用 Uyfonts11；English 使用系统字体
         if LangStore.current != .en, let uiFont = customUIFont(size: size) {

@@ -228,10 +228,10 @@ struct VLCPlayerScreen: View {
             if let error = controller.errorText {
                 VStack(spacing: 10) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 30))
+                        .font(AnimeFont.fixed(size: 30))
                         .foregroundStyle(.orange)
                     Text(error)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 14))
                         .foregroundStyle(.white)
                 }
                 .padding(20)
@@ -270,6 +270,7 @@ struct VLCPlayerScreen: View {
             }
         }
         .animation(.easeInOut(duration: 0.22), value: showEpisodes)
+        .environment(\.font, AnimeFont.fixed(size: 15))
         .overlay(alignment: .topTrailing) {
             Image("GreasyTVLogo")
                 .resizable()
@@ -317,7 +318,7 @@ struct VLCPlayerScreen: View {
                     onClose()
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 17))
                         .foregroundStyle(.white)
                         .frame(width: 30, height: 36)
                         .contentShape(Rectangle())
@@ -326,12 +327,12 @@ struct VLCPlayerScreen: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(request.title)
-                        .font(AnimeFont.s(size: 15, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 15))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                     if hasEpisodes {
                         Text(episodeTitle + " · " + "\(request.currentIndex + 1)/\(request.episodes.count)")
-                            .font(AnimeFont.s(size: 11))
+                            .font(AnimeFont.fixed(size: 11))
                             .foregroundStyle(.white.opacity(0.72))
                             .lineLimit(1)
                     }
@@ -341,7 +342,7 @@ struct VLCPlayerScreen: View {
             .padding(.vertical, 6)
             .background { AnimeGlassCapsuleBackground() }
             Text("VLC 解码")
-                .font(AnimeFont.s(size: 10, weight: .semibold))
+                .font(AnimeFont.fixed(size: 10))
                 .foregroundStyle(.white.opacity(0.75))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -358,7 +359,7 @@ struct VLCPlayerScreen: View {
             VStack(alignment: .trailing, spacing: 5) {
                 if !resolutionBadge.isEmpty {
                     Text(resolutionBadge)
-                        .font(AnimeFont.s(size: 10.5, weight: .bold))
+                        .font(AnimeFont.fixed(size: 10.5))
                         .foregroundStyle(.black)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2.5)
@@ -371,7 +372,7 @@ struct VLCPlayerScreen: View {
 
                 HStack(spacing: 10) {
                     Text(fmtTime(scrubbing ? scrubValue : controller.currentTime))
-                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .font(AnimeFont.fixed(size: 11.5))
                         .foregroundStyle(.white.opacity(0.82))
                         .frame(minWidth: 42, alignment: .leading)
 
@@ -392,7 +393,7 @@ struct VLCPlayerScreen: View {
                     }
 
                     Text(fmtTime(controller.duration))
-                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .font(AnimeFont.fixed(size: 11.5))
                         .foregroundStyle(.white.opacity(0.82))
                         .frame(minWidth: 42, alignment: .trailing)
                 }
@@ -406,7 +407,7 @@ struct VLCPlayerScreen: View {
                     if hasEpisodes {
                         Button { switchEpisode(request.currentIndex - 1) } label: {
                             Image(systemName: "backward.end.fill")
-                                .font(.system(size: 19, weight: .semibold))
+                                .font(AnimeFont.fixed(size: 19))
                                 .foregroundStyle(request.currentIndex > 0 ? .white : .white.opacity(0.3))
                                 .frame(width: 42, height: 40)
                         }
@@ -419,7 +420,7 @@ struct VLCPlayerScreen: View {
                         bump()
                     } label: {
                         Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 21, weight: .semibold))
+                            .font(AnimeFont.fixed(size: 21))
                             .foregroundStyle(.white)
                             .frame(width: 46, height: 40)
                     }
@@ -428,7 +429,7 @@ struct VLCPlayerScreen: View {
                     if hasEpisodes {
                         Button { switchEpisode(request.currentIndex + 1) } label: {
                             Image(systemName: "forward.end.fill")
-                                .font(.system(size: 19, weight: .semibold))
+                                .font(AnimeFont.fixed(size: 19))
                                 .foregroundStyle(request.currentIndex + 1 < request.episodes.count ? .white : .white.opacity(0.3))
                                 .frame(width: 42, height: 40)
                         }
@@ -458,7 +459,7 @@ struct VLCPlayerScreen: View {
                         }
                     } label: {
                         Image(systemName: "speedometer")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(AnimeFont.fixed(size: 15))
                             .foregroundStyle(.white)
                             .frame(width: 34, height: 34)
                     }
@@ -478,7 +479,7 @@ struct VLCPlayerScreen: View {
                         }
                     } label: {
                         Image(systemName: "aspectratio")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(AnimeFont.fixed(size: 15))
                             .foregroundStyle(.white)
                             .frame(width: 34, height: 34)
                     }
@@ -489,7 +490,7 @@ struct VLCPlayerScreen: View {
                             bump()
                         } label: {
                             Image(systemName: "list.bullet")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(AnimeFont.fixed(size: 15))
                                 .foregroundStyle(.white)
                                 .frame(width: 34, height: 34)
                         }
@@ -503,7 +504,7 @@ struct VLCPlayerScreen: View {
                         bump()
                     } label: {
                         Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(AnimeFont.fixed(size: 15))
                             .foregroundStyle(.white)
                             .frame(width: 34, height: 34)
                     }
@@ -524,15 +525,15 @@ struct VLCPlayerScreen: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("选集"))
-                        .font(AnimeFont.s(size: 18, weight: .bold))
+                        .font(AnimeFont.fixed(size: 18))
                         .foregroundStyle(.white)
                     Text("\(request.episodes.count) 集")
-                        .font(AnimeFont.s(size: 12))
+                        .font(AnimeFont.fixed(size: 12))
                         .foregroundStyle(.white.opacity(0.58))
                 }
                 Spacer()
                 Button(L("关闭")) { withAnimation(.easeInOut(duration: 0.2)) { showEpisodes = false } }
-                    .font(AnimeFont.s(size: 14, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 14))
                     .foregroundStyle(AnimeColor.blue)
                     .buttonStyle(.plain)
             }
@@ -548,7 +549,7 @@ struct VLCPlayerScreen: View {
                                 switchEpisode(index)
                             } label: {
                                 Text(ep)
-                                    .font(AnimeFont.s(size: 12, weight: active ? .bold : .medium))
+                                    .font(AnimeFont.fixed(size: 12))
                                     .foregroundStyle(active ? .white : Color.white.opacity(0.86))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.7)

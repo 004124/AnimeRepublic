@@ -28,9 +28,9 @@ struct AnimeMusicView: View {
     @State private var loadingPlaylists = false
 
     @State private var musicRequest: MusicPlayRequest?
-    @State private var commentTarget: NeteaseSong?
     @State private var showLogin = false
     @State private var didLoad = false
+    @State private var searchHistory: [String] = UserDefaults.standard.stringArray(forKey: "anime.netease.searchHistory") ?? []
 
     private let pageSize = 30
     private let songColumns = [
@@ -47,6 +47,9 @@ struct AnimeMusicView: View {
                     LazyVStack(spacing: 12) {
                         header
                         searchBar
+                        if !hasSearched && !searchHistory.isEmpty {
+                            searchHistorySection
+                        }
                         if session.isLoggedIn && !playlists.isEmpty && !hasSearched {
                             playlistSection
                         }
@@ -70,6 +73,7 @@ struct AnimeMusicView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
         }
+        .environment(\.font, AnimeFont.fixed(size: 15))
         .task {
             if !didLoad {
                 didLoad = true
@@ -94,9 +98,6 @@ struct AnimeMusicView: View {
                 .environmentObject(library)
                 .environment(\.layoutDirection, .leftToRight)
         }
-        .sheet(item: $commentTarget) { song in
-            NeteaseCommentsSheet(song: song)
-        }
         .sheet(isPresented: $showLogin) {
             NeteaseLoginSheet()
         }
@@ -108,10 +109,10 @@ struct AnimeMusicView: View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(L("音乐"))
-                    .font(AnimeFont.s(size: 26, weight: .heavy))
+                    .font(AnimeFont.fixed(size: 26))
                     .foregroundStyle(Color.primary)
                 Text(session.isLoggedIn ? "\(L("网易云音乐")) · \(session.profile?.nickname ?? L("已登录"))" : L("网易云音乐 · 在线搜索试听"))
-                    .font(AnimeFont.s(size: 12))
+                    .font(AnimeFont.fixed(size: 12))
                     .foregroundStyle(Color.primary.opacity(0.48))
             }
             Spacer(minLength: 0)
@@ -134,12 +135,12 @@ struct AnimeMusicView: View {
                     HStack(spacing: 6) {
                         NeteaseAvatarView(urlString: session.profile?.avatarUrl ?? "", size: 28)
                         Text(session.profile?.nickname ?? L("我的"))
-                            .font(AnimeFont.s(size: 12, weight: .semibold))
+                            .font(AnimeFont.fixed(size: 12))
                             .foregroundStyle(Color.primary.opacity(0.86))
                             .lineLimit(1)
                             .frame(maxWidth: 90, alignment: .leading)
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(AnimeFont.fixed(size: 9))
                             .foregroundStyle(Color.primary.opacity(0.45))
                     }
                     .padding(.horizontal, 8)
@@ -154,7 +155,7 @@ struct AnimeMusicView: View {
                         Image(systemName: "person.crop.circle")
                         Text(L("登录"))
                     }
-                    .font(AnimeFont.s(size: 13, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 13))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
                     .frame(height: 34)
@@ -171,10 +172,10 @@ struct AnimeMusicView: View {
     private var searchBar: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(AnimeFont.s(size: 14, weight: .semibold))
+                .font(AnimeFont.fixed(size: 14))
                 .foregroundStyle(AnimeColor.blue)
             TextField(L("搜索歌曲 / 歌手 / 专辑"), text: $keyword)
-                .font(AnimeFont.s(size: 14))
+                .font(AnimeFont.fixed(size: 14))
                 .foregroundStyle(Color.primary)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -194,7 +195,7 @@ struct AnimeMusicView: View {
                 Task { await performSearch(reset: true) }
             } label: {
                 Text(L("搜索"))
-                    .font(AnimeFont.s(size: 13, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 13))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
@@ -218,7 +219,7 @@ struct AnimeMusicView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Label(L("我的歌单"), systemImage: "music.note.list")
-                    .font(AnimeFont.s(size: 14, weight: .bold))
+                    .font(AnimeFont.fixed(size: 14))
                     .foregroundStyle(Color.primary.opacity(0.9))
                 Spacer()
                 if loadingPlaylists { ProgressView() }
@@ -232,17 +233,71 @@ struct AnimeMusicView: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 NeteaseCoverView(urlString: list.cover, size: 108, corner: 12)
                                 Text(list.name)
-                                    .font(AnimeFont.s(size: 11.5, weight: .semibold))
+                                    .font(AnimeFont.fixed(size: 11.5))
                                     .foregroundStyle(Color.primary.opacity(0.85))
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
                                     .frame(width: 108, alignment: .leading)
                                 Text(String(format: L("%d 首"), list.trackCount))
-                                    .font(AnimeFont.s(size: 10))
+                                    .font(AnimeFont.fixed(size: 10))
                                     .foregroundStyle(Color.primary.opacity(0.42))
                             }
                         }
                         .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+        }
+    }
+
+    private var searchHistorySection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(L("搜索历史"), systemImage: "clock.arrow.circlepath")
+                    .font(AnimeFont.fixed(size: 14))
+                    .foregroundStyle(Color.primary.opacity(0.9))
+                Spacer()
+                Button(L("清除")) {
+                    searchHistory = []
+                    UserDefaults.standard.removeObject(forKey: "anime.netease.searchHistory")
+                }
+                .font(AnimeFont.fixed(size: 12))
+                .foregroundStyle(AnimeColor.blue)
+                .buttonStyle(.plain)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(searchHistory, id: \.self) { word in
+                        Button {
+                            keyword = word
+                            Task { await performSearch(reset: true) }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "clock")
+                                    .font(AnimeFont.fixed(size: 10))
+                                Text(word)
+                                    .font(AnimeFont.fixed(size: 12.5))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(Color.primary.opacity(0.75))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.primary.opacity(0.06), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button(role: .destructive) {
+                                removeSearchHistory(word)
+                            } label: {
+                                Label(L("删除"), systemImage: "trash")
+                            }
+                        }
                     }
                 }
             }
@@ -263,17 +318,17 @@ struct AnimeMusicView: View {
             VStack(spacing: 10) {
                 ProgressView()
                 Text(L("正在加载歌曲…"))
-                    .font(AnimeFont.s(size: 12))
+                    .font(AnimeFont.fixed(size: 12))
                     .foregroundStyle(Color.primary.opacity(0.5))
             }
             .padding(.top, 42)
         } else if let errorText, songs.isEmpty {
             VStack(spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(AnimeFont.s(size: 28))
+                    .font(AnimeFont.fixed(size: 28))
                     .foregroundStyle(AnimeColor.orange)
                 Text(errorText)
-                    .font(AnimeFont.s(size: 13))
+                    .font(AnimeFont.fixed(size: 13))
                     .foregroundStyle(Color.primary.opacity(0.62))
                     .multilineTextAlignment(.center)
                 Button(L("重试")) {
@@ -285,7 +340,7 @@ struct AnimeMusicView: View {
                         Task { await loadRecommend() }
                     }
                 }
-                .font(AnimeFont.s(size: 13, weight: .semibold))
+                .font(AnimeFont.fixed(size: 13))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 22)
                 .padding(.vertical, 8)
@@ -297,12 +352,12 @@ struct AnimeMusicView: View {
             VStack(spacing: 10) {
                 HStack {
                     Text(listTitle)
-                        .font(AnimeFont.s(size: 14, weight: .bold))
+                        .font(AnimeFont.fixed(size: 14))
                         .foregroundStyle(Color.primary.opacity(0.9))
                         .lineLimit(1)
                     Spacer()
                     Button(L("返回推荐")) { resetToRecommend() }
-                        .font(AnimeFont.s(size: 12, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 12))
                         .foregroundStyle(AnimeColor.blue)
                         .buttonStyle(.plain)
                 }
@@ -311,13 +366,13 @@ struct AnimeMusicView: View {
                     ProgressView().padding(.vertical, 10)
                 } else if selectedPlaylistID.isEmpty && songs.count < total {
                     Button(L("加载更多")) { Task { await loadMore() } }
-                        .font(AnimeFont.s(size: 13, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 13))
                         .foregroundStyle(AnimeColor.blue)
                         .padding(.vertical, 8)
                         .buttonStyle(.plain)
                 } else if !songs.isEmpty {
                     Text(String(format: L("共 %d 首"), selectedPlaylistID.isEmpty ? max(total, songs.count) : songs.count))
-                        .font(AnimeFont.s(size: 11))
+                        .font(AnimeFont.fixed(size: 11))
                         .foregroundStyle(Color.primary.opacity(0.38))
                         .padding(.vertical, 6)
                 }
@@ -326,18 +381,18 @@ struct AnimeMusicView: View {
             VStack(spacing: 10) {
                 ProgressView()
                 Text(L("正在加载热门推荐…"))
-                    .font(AnimeFont.s(size: 12))
+                    .font(AnimeFont.fixed(size: 12))
                     .foregroundStyle(Color.primary.opacity(0.5))
             }
             .padding(.top, 42)
         } else if let recommendError, recommendSongs.isEmpty {
             VStack(spacing: 10) {
                 Text(recommendError)
-                    .font(AnimeFont.s(size: 13))
+                    .font(AnimeFont.fixed(size: 13))
                     .foregroundStyle(Color.primary.opacity(0.55))
                     .multilineTextAlignment(.center)
                 Button(L("重新加载")) { Task { await loadRecommend() } }
-                    .font(AnimeFont.s(size: 13, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 13))
                     .foregroundStyle(AnimeColor.blue)
                     .buttonStyle(.plain)
             }
@@ -345,13 +400,13 @@ struct AnimeMusicView: View {
         } else if recommendSongs.isEmpty {
             VStack(spacing: 10) {
                 Image(systemName: "music.note.list")
-                    .font(.system(size: 30, weight: .light))
+                    .font(AnimeFont.fixed(size: 30))
                     .foregroundStyle(Color.primary.opacity(0.28))
                 Text(L("输入歌名或歌手开始搜索"))
-                    .font(AnimeFont.s(size: 13))
+                    .font(AnimeFont.fixed(size: 13))
                     .foregroundStyle(Color.primary.opacity(0.5))
                 Text(L("支持在线试听、查看歌曲评论、登录后浏览我的歌单"))
-                    .font(AnimeFont.s(size: 11))
+                    .font(AnimeFont.fixed(size: 11))
                     .foregroundStyle(Color.primary.opacity(0.35))
                     .multilineTextAlignment(.center)
             }
@@ -360,14 +415,14 @@ struct AnimeMusicView: View {
             VStack(spacing: 10) {
                 HStack {
                     Label(L("热门推荐"), systemImage: "flame.fill")
-                        .font(AnimeFont.s(size: 14, weight: .bold))
+                        .font(AnimeFont.fixed(size: 14))
                         .foregroundStyle(Color.primary.opacity(0.9))
                     Spacer()
                     Button {
                         Task { await loadRecommend() }
                     } label: {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(AnimeFont.fixed(size: 13))
                             .foregroundStyle(AnimeColor.blue)
                     }
                     .buttonStyle(.plain)
@@ -394,7 +449,7 @@ struct AnimeMusicView: View {
                     NeteaseSquareCover(urlString: song.pic)
                         .overlay(alignment: .bottomTrailing) {
                             Image(systemName: "play.fill")
-                                .font(.system(size: 10, weight: .bold))
+                                .font(AnimeFont.fixed(size: 10))
                                 .foregroundStyle(.white)
                                 .frame(width: 24, height: 24)
                                 .background(Color.black.opacity(0.45), in: Circle())
@@ -403,7 +458,7 @@ struct AnimeMusicView: View {
                         .overlay(alignment: .topLeading) {
                             if song.fee == 1 {
                                 Text("VIP")
-                                    .font(.system(size: 9, weight: .bold))
+                                    .font(AnimeFont.fixed(size: 9))
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 5)
                                     .padding(.vertical, 1.5)
@@ -414,19 +469,6 @@ struct AnimeMusicView: View {
                 }
                 .buttonStyle(.plain)
 
-                Button {
-                    commentTarget = song
-                } label: {
-                    Image(systemName: "text.bubble.fill")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 26, height: 26)
-                        .background(.black.opacity(0.42), in: Circle())
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .padding(5)
-                .accessibilityLabel(L("查看评论"))
             }
 
             Button {
@@ -434,13 +476,13 @@ struct AnimeMusicView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(song.name)
-                        .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 12.5))
                         .foregroundStyle(Color.primary.opacity(0.92))
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(song.artist.isEmpty ? L("未知歌手") : song.artist)
-                        .font(AnimeFont.s(size: 10.5))
+                        .font(AnimeFont.fixed(size: 10.5))
                         .foregroundStyle(Color.primary.opacity(0.5))
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -483,6 +525,9 @@ struct AnimeMusicView: View {
                 total = res.total
                 loading = false
                 loadingMore = false
+                if reset {
+                    saveSearchHistory(key)
+                }
             }
         } catch {
             await MainActor.run {
@@ -583,6 +628,21 @@ struct AnimeMusicView: View {
         listTitle = ""
     }
 
+    private func saveSearchHistory(_ word: String) {
+        let key = word.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        var list = searchHistory.filter { $0 != key }
+        list.insert(key, at: 0)
+        if list.count > 20 { list = Array(list.prefix(20)) }
+        searchHistory = list
+        UserDefaults.standard.set(list, forKey: "anime.netease.searchHistory")
+    }
+
+    private func removeSearchHistory(_ word: String) {
+        searchHistory.removeAll { $0 == word }
+        UserDefaults.standard.set(searchHistory, forKey: "anime.netease.searchHistory")
+    }
+
     private func play(_ song: NeteaseSong) {
         let source = AnimeSource(id: "netease",
                                  name: L("网易云音乐"),
@@ -626,11 +686,11 @@ struct NeteaseCommentsSheet: View {
                             NeteaseCoverView(urlString: song.pic, size: 46, corner: 9)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(song.name)
-                                    .font(AnimeFont.s(size: 15, weight: .bold))
+                                    .font(AnimeFont.fixed(size: 15))
                                     .foregroundStyle(Color.primary)
                                     .lineLimit(1)
                                 Text(song.artist)
-                                    .font(AnimeFont.s(size: 12))
+                                    .font(AnimeFont.fixed(size: 12))
                                     .foregroundStyle(Color.primary.opacity(0.5))
                                     .lineLimit(1)
                             }
@@ -646,11 +706,11 @@ struct NeteaseCommentsSheet: View {
                         } else if let errorText, comments.isEmpty {
                             VStack(spacing: 10) {
                                 Text(errorText)
-                                    .font(AnimeFont.s(size: 13))
+                                    .font(AnimeFont.fixed(size: 13))
                                     .foregroundStyle(Color.primary.opacity(0.55))
                                     .multilineTextAlignment(.center)
                                 Button(L("重新加载")) { Task { await load() } }
-                                    .font(AnimeFont.s(size: 13, weight: .semibold))
+                                    .font(AnimeFont.fixed(size: 13))
                                     .foregroundStyle(AnimeColor.blue)
                                     .buttonStyle(.plain)
                             }
@@ -658,13 +718,13 @@ struct NeteaseCommentsSheet: View {
                             .padding(.top, 40)
                         } else if comments.isEmpty {
                             Text(L("暂无评论"))
-                                .font(AnimeFont.s(size: 13))
+                                .font(AnimeFont.fixed(size: 13))
                                 .foregroundStyle(Color.primary.opacity(0.45))
                                 .frame(maxWidth: .infinity)
                                 .padding(.top, 50)
                         } else {
                             Text(String(format: L("热门评论 %d · 最新评论 %d"), comments.filter { $0.isHot }.count, comments.filter { !$0.isHot }.count))
-                                .font(AnimeFont.s(size: 11.5, weight: .semibold))
+                                .font(AnimeFont.fixed(size: 11.5))
                                 .foregroundStyle(Color.primary.opacity(0.42))
                                 .padding(.top, 2)
                             ForEach(comments) { comment in
@@ -682,7 +742,7 @@ struct NeteaseCommentsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(L("关闭")) { dismiss() }
-                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 14))
                 }
             }
             .task {
@@ -690,6 +750,7 @@ struct NeteaseCommentsSheet: View {
             }
         }
         .presentationDetents([.large])
+        .environment(\.font, AnimeFont.fixed(size: 15))
     }
 
     private func commentRow(_ comment: NeteaseComment) -> some View {
@@ -698,12 +759,12 @@ struct NeteaseCommentsSheet: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
                     Text(comment.nickname)
-                        .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 12.5))
                         .foregroundStyle(Color.primary.opacity(0.86))
                         .lineLimit(1)
                     if comment.isHot {
                         Text(L("热门"))
-                            .font(.system(size: 9, weight: .bold))
+                            .font(AnimeFont.fixed(size: 9))
                             .foregroundStyle(.orange)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1.5)
@@ -712,17 +773,17 @@ struct NeteaseCommentsSheet: View {
                     Spacer(minLength: 0)
                 }
                 Text(comment.content)
-                    .font(AnimeFont.s(size: 13.5))
+                    .font(AnimeFont.fixed(size: 13.5))
                     .foregroundStyle(Color.primary.opacity(0.82))
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
                     Text(dateText(comment.time))
-                        .font(AnimeFont.s(size: 10.5))
+                        .font(AnimeFont.fixed(size: 10.5))
                         .foregroundStyle(Color.primary.opacity(0.35))
                     if comment.likedCount > 0 {
                         Label("\(comment.likedCount)", systemImage: "hand.thumbsup")
-                            .font(AnimeFont.s(size: 10.5))
+                            .font(AnimeFont.fixed(size: 10.5))
                             .foregroundStyle(Color.primary.opacity(0.4))
                     }
                 }
@@ -808,7 +869,7 @@ struct NeteaseLoginSheet: View {
                                 .keyboardType(.URL)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
-                                .font(AnimeFont.s(size: 12.5))
+                                .font(AnimeFont.fixed(size: 12.5))
                             Button {
                                 session.setRemoteBase(remoteBaseInput)
                                 remoteBaseInput = session.remoteBase
@@ -816,7 +877,7 @@ struct NeteaseLoginSheet: View {
                                 codeHint = session.remoteBase.isEmpty ? L("已恢复内置直连") : L("已切换到自建 API")
                             } label: {
                                 Text(L("应用"))
-                                    .font(AnimeFont.s(size: 12, weight: .semibold))
+                                    .font(AnimeFont.fixed(size: 12))
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 7)
@@ -838,7 +899,7 @@ struct NeteaseLoginSheet: View {
 
                         if let errorText {
                             Text(errorText)
-                                .font(AnimeFont.s(size: 12))
+                                .font(AnimeFont.fixed(size: 12))
                                 .foregroundStyle(Color.red.opacity(0.85))
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal, 8)
@@ -847,14 +908,14 @@ struct NeteaseLoginSheet: View {
                         if let verifyURL = session.pendingVerifyURL, let url = URL(string: verifyURL) {
                             VStack(spacing: 8) {
                                 Text(L("当前网络触发网易云安全验证，可在官方页面完成验证后返回重试"))
-                                    .font(AnimeFont.s(size: 12, weight: .semibold))
+                                    .font(AnimeFont.fixed(size: 12))
                                     .foregroundStyle(Color.primary.opacity(0.78))
                                     .multilineTextAlignment(.center)
                                 Button {
                                     UIApplication.shared.open(url)
                                 } label: {
                                     Label(L("打开安全验证页面"), systemImage: "safari")
-                                        .font(AnimeFont.s(size: 13.5, weight: .semibold))
+                                        .font(AnimeFont.fixed(size: 13.5))
                                         .foregroundStyle(.white)
                                         .frame(maxWidth: .infinity)
                                         .frame(height: 42)
@@ -870,7 +931,7 @@ struct NeteaseLoginSheet: View {
                                         startQR()
                                     }
                                 }
-                                .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                                .font(AnimeFont.fixed(size: 12.5))
                                 .foregroundStyle(AnimeColor.blue)
                                 .buttonStyle(.plain)
                             }
@@ -888,7 +949,7 @@ struct NeteaseLoginSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(L("关闭")) { dismiss() }
-                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 14))
                 }
             }
             .onChange(of: mode) { _, newValue in
@@ -919,7 +980,7 @@ struct NeteaseLoginSheet: View {
                 TextField(L("手机号"), text: $phone)
                     .keyboardType(.numberPad)
                     .textContentType(.telephoneNumber)
-                    .font(AnimeFont.s(size: 14))
+                    .font(AnimeFont.fixed(size: 14))
             }
             .padding(.horizontal, 12)
             .frame(height: 48)
@@ -931,12 +992,12 @@ struct NeteaseLoginSheet: View {
                 TextField(L("短信验证码"), text: $captcha)
                     .keyboardType(.numberPad)
                     .textContentType(.oneTimeCode)
-                    .font(AnimeFont.s(size: 14))
+                    .font(AnimeFont.fixed(size: 14))
                 Button {
                     sendCaptchaCode()
                 } label: {
                     Text(sendingCode ? L("发送中…") : (countdown > 0 ? String(format: L("%ds 后重发"), countdown) : L("获取验证码")))
-                        .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 12.5))
                         .foregroundStyle(countdown > 0 || sendingCode ? Color.primary.opacity(0.35) : AnimeColor.blue)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 7)
@@ -951,7 +1012,7 @@ struct NeteaseLoginSheet: View {
 
             if let codeHint {
                 Text(codeHint)
-                    .font(AnimeFont.s(size: 11.5))
+                    .font(AnimeFont.fixed(size: 11.5))
                     .foregroundStyle(AnimeColor.blue)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -962,7 +1023,7 @@ struct NeteaseLoginSheet: View {
                 HStack(spacing: 8) {
                     if loading { ProgressView().tint(.white) }
                     Text(loading ? L("正在登录…") : L("验证码登录"))
-                        .font(AnimeFont.s(size: 15, weight: .bold))
+                        .font(AnimeFont.fixed(size: 15))
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
@@ -973,7 +1034,7 @@ struct NeteaseLoginSheet: View {
             .disabled(loading || phone.trimmingCharacters(in: .whitespaces).isEmpty || captcha.trimmingCharacters(in: .whitespaces).isEmpty)
 
             Text(L("验证码将发送到上方手机号，仅用于网易云音乐登录；若提示安全验证请稍后重试或切换网络。"))
-                .font(AnimeFont.s(size: 11))
+                .font(AnimeFont.fixed(size: 11))
                 .foregroundStyle(Color.primary.opacity(0.4))
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
@@ -990,7 +1051,7 @@ struct NeteaseLoginSheet: View {
                 TextField(L("手机号"), text: $phone)
                     .keyboardType(.numberPad)
                     .textContentType(.telephoneNumber)
-                    .font(AnimeFont.s(size: 14))
+                    .font(AnimeFont.fixed(size: 14))
             }
             .padding(.horizontal, 12)
             .frame(height: 48)
@@ -1001,7 +1062,7 @@ struct NeteaseLoginSheet: View {
                     .foregroundStyle(AnimeColor.blue)
                 SecureField(L("密码"), text: $password)
                     .textContentType(.password)
-                    .font(AnimeFont.s(size: 14))
+                    .font(AnimeFont.fixed(size: 14))
             }
             .padding(.horizontal, 12)
             .frame(height: 48)
@@ -1013,7 +1074,7 @@ struct NeteaseLoginSheet: View {
                 HStack(spacing: 8) {
                     if loading { ProgressView().tint(.white) }
                     Text(loading ? L("正在登录…") : L("登录"))
-                        .font(AnimeFont.s(size: 15, weight: .bold))
+                        .font(AnimeFont.fixed(size: 15))
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
@@ -1024,7 +1085,7 @@ struct NeteaseLoginSheet: View {
             .disabled(loading || phone.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
 
             Text(L("账号密码仅用于向网易云音乐接口登录，Cookie 只保存在本机；若触发安全验证请改用扫码登录。"))
-                .font(AnimeFont.s(size: 11))
+                .font(AnimeFont.fixed(size: 11))
                 .foregroundStyle(Color.primary.opacity(0.4))
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
@@ -1048,18 +1109,18 @@ struct NeteaseLoginSheet: View {
                     .frame(width: 230, height: 230)
             }
             Text(qrStatus)
-                .font(AnimeFont.s(size: 13, weight: .semibold))
+                .font(AnimeFont.fixed(size: 13))
                 .foregroundStyle(Color.primary.opacity(0.8))
                 .multilineTextAlignment(.center)
             Text(L("打开网易云音乐 App → 扫一扫 → 确认登录"))
-                .font(AnimeFont.s(size: 11.5))
+                .font(AnimeFont.fixed(size: 11.5))
                 .foregroundStyle(Color.primary.opacity(0.45))
                 .multilineTextAlignment(.center)
             Button {
                 startQR()
             } label: {
                 Label(L("刷新二维码"), systemImage: "arrow.clockwise")
-                    .font(AnimeFont.s(size: 13, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 13))
                     .foregroundStyle(AnimeColor.blue)
             }
             .buttonStyle(.plain)
@@ -1236,7 +1297,7 @@ struct NeteaseCoverView: View {
             } else {
                 Color.primary.opacity(0.07)
                 Image(systemName: "music.note")
-                    .font(.system(size: size * 0.32, weight: .semibold))
+                    .font(AnimeFont.fixed(size: size * 0.32))
                     .foregroundStyle(Color.primary.opacity(0.28))
             }
         }
@@ -1270,7 +1331,7 @@ struct NeteaseSquareCover: View {
                             .scaledToFill()
                     } else {
                         Image(systemName: "music.note")
-                            .font(.system(size: 26, weight: .semibold))
+                            .font(AnimeFont.fixed(size: 26))
                             .foregroundStyle(Color.primary.opacity(0.28))
                     }
                 }
@@ -1302,7 +1363,7 @@ struct NeteaseAvatarView: View {
             } else {
                 Color.primary.opacity(0.08)
                 Image(systemName: "person.fill")
-                    .font(.system(size: size * 0.45, weight: .semibold))
+                    .font(AnimeFont.fixed(size: size * 0.45))
                     .foregroundStyle(Color.primary.opacity(0.4))
             }
         }

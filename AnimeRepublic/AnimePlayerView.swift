@@ -763,6 +763,7 @@ struct AnimePlayerView: View {
         }
         .animation(.easeInOut(duration: 0.22), value: showEpisodes)
         .animation(.easeInOut(duration: 0.24), value: showLiveChannels)
+        .environment(\.font, AnimeFont.fixed(size: 15))
         .sheet(isPresented: $showShareSheet) {
             ActivityView(items: shareItems)
         }
@@ -849,7 +850,7 @@ struct AnimePlayerView: View {
                 VStack(spacing: 10) {
                     ProgressView().tint(.white).scaleEffect(1.3)
                     Text(L("正在解析播放地址…"))
-                        .font(AnimeFont.s(size: 12))
+                        .font(AnimeFont.fixed(size: 12))
                         .foregroundStyle(.white.opacity(0.7))
                 }
                 .padding(20)
@@ -859,10 +860,10 @@ struct AnimePlayerView: View {
             if let errorText = vm.errorText {
                 VStack(spacing: 12) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(AnimeFont.s(size: 32))
+                        .font(AnimeFont.fixed(size: 32))
                         .foregroundStyle(AnimeColor.orange)
                     Text(errorText)
-                        .font(AnimeFont.s(size: 13))
+                        .font(AnimeFont.fixed(size: 13))
                         .foregroundStyle(.white.opacity(0.85))
                         .multilineTextAlignment(.center)
                         .lineLimit(4)
@@ -870,7 +871,7 @@ struct AnimePlayerView: View {
                         vm.retry()
                     } label: {
                         Text(L("重试"))
-                            .font(AnimeFont.s(size: 14, weight: .semibold))
+                            .font(AnimeFont.fixed(size: 14))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 26)
                             .padding(.vertical, 9)
@@ -896,7 +897,7 @@ struct AnimePlayerView: View {
         .overlay(alignment: .top) {
             if let centerToast {
                 Text(centerToast)
-                    .font(AnimeFont.s(size: 14, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 14))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
@@ -968,7 +969,7 @@ struct AnimePlayerView: View {
                         closePlayer()
                     } label: {
                         Image(systemName: "chevron.left")
-                            .font(AnimeFont.s(size: 17, weight: .semibold))
+                            .font(AnimeFont.fixed(size: 17))
                             .foregroundStyle(.white)
                             .frame(width: 30, height: 36)
                             .contentShape(Rectangle())
@@ -977,11 +978,11 @@ struct AnimePlayerView: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(request.isLive ? vm.episodeTitle : request.animeName)
-                            .font(AnimeFont.s(size: 15, weight: .semibold))
+                            .font(AnimeFont.fixed(size: 15))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                         Text(request.isLive ? "直播 · " + request.source.name : (request.source.quality.isEmpty ? vm.episodeTitle : vm.episodeTitle + " · " + request.source.quality))
-                            .font(AnimeFont.s(size: 12))
+                            .font(AnimeFont.fixed(size: 12))
                             .foregroundStyle(.white.opacity(0.8))
                             .lineLimit(1)
                     }
@@ -1020,15 +1021,15 @@ struct AnimePlayerView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("选择频道")
-                        .font(AnimeFont.s(size: 17, weight: .bold))
+                        .font(AnimeFont.fixed(size: 17))
                         .foregroundStyle(.white)
                     Text("共 \(request.liveChannels.count) 个频道")
-                        .font(AnimeFont.s(size: 11.5))
+                        .font(AnimeFont.fixed(size: 11.5))
                         .foregroundStyle(.white.opacity(0.6))
                 }
                 Spacer()
                 Button("关闭") { closeLiveChannels() }
-                    .font(AnimeFont.s(size: 14, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 14))
                     .foregroundStyle(AnimeColor.blue)
                     .buttonStyle(.plain)
             }
@@ -1046,17 +1047,17 @@ struct AnimePlayerView: View {
                             } label: {
                                 HStack(spacing: 10) {
                                     Text("\(index + 1)")
-                                        .font(AnimeFont.s(size: 11, weight: .semibold, design: .monospaced))
+                                        .font(AnimeFont.fixed(size: 11))
                                         .foregroundStyle(active ? AnimeColor.blue : Color.white.opacity(0.38))
                                         .frame(width: 26, alignment: .leading)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(ch.name)
-                                            .font(AnimeFont.s(size: 13.5, weight: active ? .semibold : .medium))
+                                            .font(AnimeFont.fixed(size: 13.5))
                                             .foregroundStyle(active ? AnimeColor.blue : Color.white.opacity(0.9))
                                             .lineLimit(1)
                                         if !ch.group.isEmpty {
                                             Text(ch.group)
-                                                .font(AnimeFont.s(size: 10.5))
+                                                .font(AnimeFont.fixed(size: 10.5))
                                                 .foregroundStyle(Color.white.opacity(0.45))
                                                 .lineLimit(1)
                                         }
@@ -1064,7 +1065,7 @@ struct AnimePlayerView: View {
                                     Spacer(minLength: 4)
                                     if active {
                                         Image(systemName: "waveform")
-                                            .font(AnimeFont.s(size: 13, weight: .bold))
+                                            .font(AnimeFont.fixed(size: 13))
                                             .foregroundStyle(AnimeColor.blue)
                                     }
                                 }
@@ -1105,11 +1106,11 @@ struct AnimePlayerView: View {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "list.bullet")
-                        .font(AnimeFont.s(size: 13, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 13))
                     Text("选择频道")
-                        .font(AnimeFont.s(size: 12, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 12))
                     Text("\(vm.liveIndex + 1)/\(max(request.liveChannels.count, 1))")
-                        .font(AnimeFont.s(size: 10.5, weight: .medium))
+                        .font(AnimeFont.fixed(size: 10.5))
                         .foregroundStyle(.white.opacity(0.65))
                 }
                 .foregroundStyle(.white)
@@ -1136,7 +1137,7 @@ struct AnimePlayerView: View {
                 }
             } label: {
                 Text(aspectLabel(aspectMode))
-                    .font(AnimeFont.s(size: 12, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 12))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 8)
                     .frame(height: 32)
@@ -1153,7 +1154,7 @@ struct AnimePlayerView: View {
                 vm.bumpInteraction()
             } label: {
                 Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                    .font(AnimeFont.s(size: 14, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 14))
                     .foregroundStyle(.white)
                     .frame(width: 36, height: 32)
                     .background(.white.opacity(0.16), in: Capsule())
@@ -1166,7 +1167,7 @@ struct AnimePlayerView: View {
         VStack(alignment: .trailing, spacing: 5) {
             if !resolutionBadgeText.isEmpty {
                 Text(resolutionBadgeText)
-                    .font(AnimeFont.s(size: 10.5, weight: .bold))
+                    .font(AnimeFont.fixed(size: 10.5))
                     .foregroundStyle(.black)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2.5)
@@ -1179,7 +1180,7 @@ struct AnimePlayerView: View {
 
             HStack(spacing: 10) {
                 Text(timeText(scrubbing ? scrubValue : vm.currentTime))
-                    .font(AnimeFont.s(size: 11.5, weight: .medium, design: .monospaced))
+                    .font(AnimeFont.fixed(size: 11.5))
                     .foregroundStyle(.white.opacity(0.82))
                     .frame(minWidth: 42, alignment: .leading)
 
@@ -1199,7 +1200,7 @@ struct AnimePlayerView: View {
                 }
 
                 Text(timeText(vm.duration))
-                    .font(AnimeFont.s(size: 11.5, weight: .medium, design: .monospaced))
+                    .font(AnimeFont.fixed(size: 11.5))
                     .foregroundStyle(.white.opacity(0.82))
                     .frame(minWidth: 42, alignment: .trailing)
             }
@@ -1217,7 +1218,7 @@ struct AnimePlayerView: View {
                     vm.bumpInteraction()
                 } label: {
                     Image(systemName: "backward.end.fill")
-                        .font(AnimeFont.s(size: 19, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 19))
                         .foregroundStyle(vm.hasPrevious ? .white : .white.opacity(0.3))
                         .frame(width: 42, height: 40)
                 }
@@ -1229,7 +1230,7 @@ struct AnimePlayerView: View {
                     vm.bumpInteraction()
                 } label: {
                     Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
-                        .font(AnimeFont.s(size: 21, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 21))
                         .foregroundStyle(.white)
                         .frame(width: 46, height: 40)
                 }
@@ -1240,7 +1241,7 @@ struct AnimePlayerView: View {
                     vm.bumpInteraction()
                 } label: {
                     Image(systemName: "forward.end.fill")
-                        .font(AnimeFont.s(size: 19, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 19))
                         .foregroundStyle(vm.hasNext ? .white : .white.opacity(0.3))
                         .frame(width: 42, height: 40)
                 }
@@ -1269,7 +1270,7 @@ struct AnimePlayerView: View {
                     }
                 } label: {
                     Image(systemName: "speedometer")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 15))
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                 }
@@ -1289,7 +1290,7 @@ struct AnimePlayerView: View {
                     }
                 } label: {
                     Image(systemName: "aspectratio")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 15))
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                 }
@@ -1331,7 +1332,7 @@ struct AnimePlayerView: View {
                     }
                 } label: {
                     Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 15))
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                 }
@@ -1341,7 +1342,7 @@ struct AnimePlayerView: View {
                     vm.bumpInteraction()
                 } label: {
                     Image(systemName: "list.bullet")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 15))
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                 }
@@ -1356,7 +1357,7 @@ struct AnimePlayerView: View {
                     vm.bumpInteraction()
                 } label: {
                     Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 15))
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                 }
@@ -1373,15 +1374,15 @@ struct AnimePlayerView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("选集"))
-                        .font(AnimeFont.s(size: 18, weight: .bold))
+                        .font(AnimeFont.fixed(size: 18))
                         .foregroundStyle(.white)
                     Text(request.source.name + " · " + "\(request.source.episodes.count)" + " 集")
-                        .font(AnimeFont.s(size: 12))
+                        .font(AnimeFont.fixed(size: 12))
                         .foregroundStyle(.white.opacity(0.58))
                 }
                 Spacer()
                 Button(L("关闭")) { withAnimation(.easeInOut(duration: 0.2)) { showEpisodes = false } }
-                    .font(AnimeFont.s(size: 14, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 14))
                     .foregroundStyle(AnimeColor.blue)
                     .buttonStyle(.plain)
             }
@@ -1397,7 +1398,7 @@ struct AnimePlayerView: View {
                             withAnimation(.easeInOut(duration: 0.2)) { showEpisodes = false }
                         } label: {
                             Text(ep)
-                                .font(AnimeFont.s(size: 12, weight: active ? .bold : .medium))
+                                .font(AnimeFont.fixed(size: 12))
                                 .foregroundStyle(active ? .white : Color.white.opacity(0.86))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
@@ -1454,7 +1455,7 @@ struct AnimePlayerView: View {
                     vm.bumpInteraction()
                 } label: {
                     Image(systemName: "lock.fill")
-                        .font(AnimeFont.s(size: 17, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 17))
                         .foregroundStyle(.white)
                         .frame(width: 46, height: 46)
                         .background(.black.opacity(0.32), in: Circle())
@@ -1470,7 +1471,7 @@ struct AnimePlayerView: View {
                 vm.bumpInteraction()
             } label: {
                 Image(systemName: "lock.open.fill")
-                    .font(AnimeFont.s(size: 16, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 16))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
                     .background(.black.opacity(0.30), in: Circle())
@@ -1504,15 +1505,15 @@ extension AnimePlayerView {
     private var gestureHUD: some View {
         VStack(spacing: 7) {
             Image(systemName: hudIcon)
-                .font(AnimeFont.s(size: 22, weight: .semibold))
+                .font(AnimeFont.fixed(size: 22))
                 .foregroundStyle(.white)
             if hudKind == .seek {
                 Text("\(timeText(hudSeekTime)) / \(timeText(vm.duration))")
-                    .font(AnimeFont.s(size: 13, weight: .semibold, design: .monospaced))
+                    .font(AnimeFont.fixed(size: 13))
                     .foregroundStyle(.white)
             } else {
                 Text(hudKind == .brightness ? "亮度" : "音量")
-                    .font(AnimeFont.s(size: 11, weight: .medium))
+                    .font(AnimeFont.fixed(size: 11))
                     .foregroundStyle(.white.opacity(0.7))
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.25)).frame(width: 110, height: 4)

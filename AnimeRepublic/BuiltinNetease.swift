@@ -298,6 +298,59 @@ final class NeteaseSession: ObservableObject {
         return aesECBEncryptHex(payload, key: "e82ckenh8dichen8")
     }
 
+    // MARK: weapi（网页端登录/验证码接口使用）
+
+    private static let weapiMont = MontCtx(modulus: Big2048(hex: "e0b509f6259df8642dbc35662901477df22677ec152b5ff68ace615bb7b725152b3ab17a876aea8a5aa76d2e417629ec4ee341f56135fccf695280104e0312ecbda92557c93870114af6c9d05c4f7f0c3685b7a46bee255932575cce10b424d813cfe4875d3e82047b97ddef52741d546b8e289dc6935b3ece0462db0a22b8e7"))
+    private static let weapiExponent = Big2048([65537])
+
+    private static func weapiParams(_ body: [String: Any]) -> (params: String, encSecKey: String)? {
+        let text = jsonString(body)
+        guard let first = AnimeCrypto.aesEncryptBase64(text, key: "0CoJUm6Qyw8W8jud", iv: "0102030405060708") else {
+            return nil
+        }
+        let alphabet = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+        let secret = String((0..<16).map { _ in alphabet[Int.random(in: 0..<alphabet.count)] })
+        guard let params = AnimeCrypto.aesEncryptBase64(first, key: secret, iv: "0102030405060708") else {
+            return nil
+        }
+        let reversed = Data(Array(secret.utf8.reversed()))
+        let cipher = weapiMont.pow(Big2048(bytes: reversed), weapiExponent)
+        let encSecKey = cipher.toBytes().suffix(128).map { String(format: "%02x", $0) }.joined()
+        return (params, encSecKey)
+    }
+
+    private func weapiPost(_ path: String, _ data: [String: Any]) async throws -> [String: Any] {
+        guard let encrypted = Self.weapiParams(data) else {
+            throw AnimeError.message("网易云请求参数加密失败")
+        }
+        let suffix = path.hasPrefix("/api/") ? String(path.dropFirst(4)) : path
+        let cleaned = suffix.hasPrefix("/") ? String(suffix.dropFirst()) : suffix
+        guard let url = URL(string: "https://music.163.com/weapi/" + cleaned) else {
+            throw AnimeError.message("网易云接口地址无效")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 16
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("https://music.163.com/", forHTTPHeaderField: "Referer")
+        request.setValue("https://music.163.com", forHTTPHeaderField: "Origin")
+        request.setValue(cookieString(), forHTTPHeaderField: "Cookie")
+        let paramsEncoded = encrypted.params.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? encrypted.params
+        request.httpBody = Data("params=\(paramsEncoded)&encSecKey=\(encrypted.encSecKey)".utf8)
+        let (responseData, response) = try await session.data(for: request)
+        if let http = response as? HTTPURLResponse {
+            absorbCookies(from: http, url: url)
+            if http.statusCode >= 400 {
+                throw AnimeError.message("网易云返回 HTTP \(http.statusCode)")
+            }
+        }
+        guard let obj = try? JSONSerialization.jsonObject(with: responseData) as? [String: Any] else {
+            throw AnimeError.message("网易云返回数据格式异常")
+        }
+        return obj
+    }
+
     func post(_ path: String, _ data: [String: Any] = [:]) async throws -> [String: Any] {
         var payload = data
         payload["header"] = headerDict()
@@ -578,7 +631,7 @@ final class NeteaseSession: ObservableObject {
         if !activeRemoteBase.isEmpty {
             obj = try await remoteCall("/login/cellphone", ["phone": trimmedPhone, "password": password])
         } else {
-            obj = try await post("/api/w/login/cellphone", [
+            obj = try await weapiPost("/api/w/login/cellphone", [
                 "type": "1",
                 "https": "true",
                 "phone": trimmedPhone,
@@ -622,13 +675,13 @@ final class NeteaseSession: ObservableObject {
             return
         }
         do {
-            let obj = try await post("/api/middle/captcha/sent/v1", base.merging(["scene": "0"]) { _, new in new })
+            let obj = try await weapiPost("/api/sms/captcha/sent", base)
             try Self.checkCode(obj, fallback: L("验证码发送失败"))
         } catch {
             let primaryError = error
-            // 旧版发送接口兜底
+            // eapi 新版接口兜底
             do {
-                let obj = try await post("/api/sms/captcha/sent", base)
+                let obj = try await post("/api/middle/captcha/sent/v1", base.merging(["scene": "0"]) { _, new in new })
                 try Self.checkCode(obj, fallback: L("验证码发送失败"))
             } catch {
                 throw primaryError
@@ -647,7 +700,7 @@ final class NeteaseSession: ObservableObject {
         if !activeRemoteBase.isEmpty {
             obj = try await remoteCall("/login/cellphone", ["phone": trimmedPhone, "captcha": trimmedCode])
         } else {
-            obj = try await post("/api/w/login/cellphone", [
+            obj = try await weapiPost("/api/w/login/cellphone", [
                 "type": "1",
                 "https": "true",
                 "phone": trimmedPhone,

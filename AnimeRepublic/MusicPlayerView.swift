@@ -505,6 +505,7 @@ struct MusicPlayerView: View {
     @State private var showQueue = false
     @State private var showLyrics = false
     @State private var scrubValue: Double?
+    @State private var commentTarget: NeteaseSong?
 
     init(request: MusicPlayRequest, onClose: @escaping () -> Void) {
         self.request = request
@@ -533,7 +534,7 @@ struct MusicPlayerView: View {
                         .padding(.horizontal, 28)
                     if !vm.currentLyricText.isEmpty {
                         Text(vm.currentLyricText)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(AnimeFont.fixed(size: 14))
                             .foregroundStyle(.white.opacity(0.72))
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
@@ -560,6 +561,7 @@ struct MusicPlayerView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.layoutDirection, .leftToRight)
         .preferredColorScheme(.dark)
+        .environment(\.font, AnimeFont.fixed(size: 15))
         .task(id: request.pic) {
             if request.pic.isEmpty { return }
             artwork = await AnimeImageLoader.shared.load(request.pic, maxPixel: 900)
@@ -585,6 +587,29 @@ struct MusicPlayerView: View {
         .sheet(isPresented: $showQueue) {
             queueSheet
         }
+        .sheet(item: $commentTarget) { song in
+            NeteaseCommentsSheet(song: song)
+        }
+    }
+
+    private var currentNeteaseSong: NeteaseSong? {
+        let raw = vm.currentRawURL
+        guard raw.hasPrefix("netease:") else { return nil }
+        let id = String(raw.dropFirst(8))
+        let full = vm.tracks.indices.contains(vm.currentIndex) ? vm.tracks[vm.currentIndex] : request.name
+        var title = full
+        var artist = ""
+        if let range = full.range(of: " - ") {
+            title = String(full[..<range.lowerBound])
+            artist = String(full[range.upperBound...])
+        }
+        return NeteaseSong(id: id,
+                           name: title,
+                           artist: artist,
+                           album: vm.trackAlbum,
+                           pic: request.pic,
+                           duration: Int(vm.duration * 1000),
+                           fee: 0)
     }
 
     private var background: some View {
@@ -621,9 +646,9 @@ struct MusicPlayerView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(AnimeFont.fixed(size: 16))
                     Text("返回")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 14))
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 13)
@@ -634,10 +659,10 @@ struct MusicPlayerView: View {
             Spacer()
             VStack(spacing: 2) {
                 Text("正在播放")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 12))
                     .foregroundStyle(.white.opacity(0.62))
                 Text(vm.trackAlbum)
-                    .font(.system(size: 12))
+                    .font(AnimeFont.fixed(size: 12))
                     .foregroundStyle(.white.opacity(0.42))
                     .lineLimit(1)
             }
@@ -662,7 +687,7 @@ struct MusicPlayerView: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 17))
                     .foregroundStyle(.white.opacity(0.9))
                     .frame(width: 42, height: 42)
                     .background(Color.white.opacity(0.10), in: Circle())
@@ -688,7 +713,7 @@ struct MusicPlayerView: View {
                     .frame(width: side, height: side)
                     .overlay {
                         Image(systemName: "music.note")
-                            .font(.system(size: 72, weight: .light))
+                            .font(AnimeFont.fixed(size: 72))
                             .foregroundStyle(.white.opacity(0.5))
                     }
                 }
@@ -705,11 +730,11 @@ struct MusicPlayerView: View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(vm.trackTitle)
-                    .font(.system(size: 21, weight: .bold))
+                    .font(AnimeFont.fixed(size: 21))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                 Text("\(request.name) · \(vm.trackAlbum)")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(AnimeFont.fixed(size: 14))
                     .foregroundStyle(.white.opacity(0.62))
                     .lineLimit(1)
             }
@@ -736,12 +761,12 @@ struct MusicPlayerView: View {
                              })
             HStack {
                 Text(timeText(scrubValue ?? vm.currentTime))
-                    .font(.system(size: 11, weight: .medium))
+                    .font(AnimeFont.fixed(size: 11))
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.55))
                 Spacer()
                 Text("-" + timeText(max(0, vm.duration - (scrubValue ?? vm.currentTime))))
-                    .font(.system(size: 11, weight: .medium))
+                    .font(AnimeFont.fixed(size: 11))
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.55))
             }
@@ -752,7 +777,7 @@ struct MusicPlayerView: View {
         HStack(spacing: 30) {
             Button { vm.toggleShuffle() } label: {
                 Image(systemName: "shuffle")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 18))
                     .foregroundStyle(vm.shuffle ? .white : .white.opacity(0.42))
                     .frame(width: 34, height: 44)
             }
@@ -760,7 +785,7 @@ struct MusicPlayerView: View {
 
             Button { vm.previous() } label: {
                 Image(systemName: "backward.fill")
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 28))
                     .foregroundStyle(.white)
                     .frame(width: 48, height: 48)
             }
@@ -778,7 +803,7 @@ struct MusicPlayerView: View {
                         ProgressView().tint(.black)
                     } else {
                         Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 28, weight: .bold))
+                            .font(AnimeFont.fixed(size: 28))
                             .foregroundStyle(.black)
                             .offset(x: vm.isPlaying ? 0 : 2)
                     }
@@ -789,7 +814,7 @@ struct MusicPlayerView: View {
 
             Button { vm.next(auto: false) } label: {
                 Image(systemName: "forward.fill")
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 28))
                     .foregroundStyle(.white)
                     .frame(width: 48, height: 48)
             }
@@ -797,7 +822,7 @@ struct MusicPlayerView: View {
 
             Button { vm.cycleRepeat() } label: {
                 Image(systemName: vm.repeatMode.icon)
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 18))
                     .foregroundStyle(vm.repeatMode == .off ? .white.opacity(0.42) : .white)
                     .frame(width: 34, height: 44)
             }
@@ -811,13 +836,13 @@ struct MusicPlayerView: View {
         if vm.lyrics.isEmpty {
             VStack(spacing: 12) {
                 Image(systemName: "quote.bubble")
-                    .font(.system(size: 34, weight: .light))
+                    .font(AnimeFont.fixed(size: 34))
                     .foregroundStyle(.white.opacity(0.35))
                 Text(vm.isLoading ? "歌词加载中…" : "暂无歌词")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 15))
                     .foregroundStyle(.white.opacity(0.58))
                 Text("纯音乐或该歌曲暂未提供歌词")
-                    .font(.system(size: 12))
+                    .font(AnimeFont.fixed(size: 12))
                     .foregroundStyle(.white.opacity(0.32))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -831,7 +856,7 @@ struct MusicPlayerView: View {
                                 vm.seek(to: line.time)
                             } label: {
                                 Text(line.text)
-                                    .font(.system(size: active ? 23 : 19, weight: active ? .bold : .semibold))
+                                    .font(AnimeFont.fixed(size: active ? 23 : 19))
                                     .foregroundStyle(active ? .white : .white.opacity(0.36))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .multilineTextAlignment(.leading)
@@ -865,16 +890,28 @@ struct MusicPlayerView: View {
                 withAnimation(.easeInOut(duration: 0.25)) { showLyrics.toggle() }
             } label: {
                 Image(systemName: showLyrics ? "quote.bubble.fill" : "quote.bubble")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 18))
                     .foregroundStyle(showLyrics ? .white : .white.opacity(0.75))
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
             Spacer()
             HStack(spacing: 4) {
+                if let song = currentNeteaseSong {
+                    Button {
+                        commentTarget = song
+                    } label: {
+                        Image(systemName: "text.bubble")
+                            .font(AnimeFont.fixed(size: 18))
+                            .foregroundStyle(.white.opacity(0.75))
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("查看评论"))
+                }
                 Button { showQueue = true } label: {
                     Image(systemName: "list.bullet")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 18))
                         .foregroundStyle(.white.opacity(0.75))
                         .frame(width: 44, height: 44)
                 }
@@ -887,11 +924,11 @@ struct MusicPlayerView: View {
             if let errorText = vm.errorText {
                 VStack(spacing: 8) {
                     Text(errorText)
-                        .font(.system(size: 11))
+                        .font(AnimeFont.fixed(size: 11))
                         .foregroundStyle(.white.opacity(0.8))
                         .multilineTextAlignment(.center)
                     Button("重试") { vm.retry() }
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 12))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
@@ -925,17 +962,17 @@ struct MusicPlayerView: View {
                                                 .foregroundStyle(Color.primary.opacity(0.38))
                                         }
                                     }
-                                    .font(AnimeFont.s(size: 13, weight: .semibold))
+                                    .font(AnimeFont.fixed(size: 13))
                                     .frame(width: 24)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(name)
-                                            .font(AnimeFont.s(size: 14, weight: index == vm.currentIndex ? .semibold : .regular))
+                                            .font(AnimeFont.fixed(size: 14))
                                             .foregroundStyle(index == vm.currentIndex ? AnimeColor.pink : Color.primary.opacity(0.88))
                                             .lineLimit(2)
                                             .multilineTextAlignment(.leading)
                                         if index == vm.currentIndex {
                                             Text("正在播放")
-                                                .font(AnimeFont.s(size: 11))
+                                                .font(AnimeFont.fixed(size: 11))
                                                 .foregroundStyle(Color.primary.opacity(0.45))
                                         }
                                     }
@@ -957,7 +994,7 @@ struct MusicPlayerView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("关闭") { showQueue = false }
-                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .font(AnimeFont.fixed(size: 14))
                         .foregroundStyle(AnimeColor.pink)
                 }
             }
@@ -1001,7 +1038,7 @@ struct MusicMiniPlayerView: View {
                                            startPoint: .topLeading, endPoint: .bottomTrailing)
                                 .overlay {
                                     Image(systemName: "music.note")
-                                        .font(.system(size: 15, weight: .semibold))
+                                        .font(AnimeFont.fixed(size: 15))
                                         .foregroundStyle(.white.opacity(0.8))
                                 }
                         }
@@ -1011,11 +1048,11 @@ struct MusicMiniPlayerView: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(vm.trackTitle)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(AnimeFont.fixed(size: 13))
                             .foregroundStyle(Color.primary.opacity(0.92))
                             .lineLimit(1)
                         Text(vm.request.name)
-                            .font(.system(size: 11))
+                            .font(AnimeFont.fixed(size: 11))
                             .foregroundStyle(Color.primary.opacity(0.52))
                             .lineLimit(1)
                     }
@@ -1029,7 +1066,7 @@ struct MusicMiniPlayerView: View {
                 vm.previous()
             } label: {
                 Image(systemName: "backward.end.fill")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 13))
                     .foregroundStyle(Color.primary.opacity(0.75))
                     .frame(width: 28, height: 36)
                     .contentShape(Rectangle())
@@ -1040,7 +1077,7 @@ struct MusicMiniPlayerView: View {
                 vm.togglePlay()
             } label: {
                 Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(AnimeFont.fixed(size: 16))
                     .foregroundStyle(Color.primary.opacity(0.88))
                     .frame(width: 36, height: 36)
                     .contentShape(Circle())
@@ -1052,7 +1089,7 @@ struct MusicMiniPlayerView: View {
                 vm.next(auto: false)
             } label: {
                 Image(systemName: "forward.end.fill")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(AnimeFont.fixed(size: 13))
                     .foregroundStyle(Color.primary.opacity(0.75))
                     .frame(width: 28, height: 36)
                     .contentShape(Rectangle())
@@ -1064,6 +1101,7 @@ struct MusicMiniPlayerView: View {
         .contentShape(Capsule(style: .continuous))
         .glassEffect(.regular, in: Capsule(style: .continuous))
         .shadow(color: .black.opacity(0.06), radius: 16, x: 0, y: 7)
+        .environment(\.font, AnimeFont.fixed(size: 15))
         .environment(\.layoutDirection, .leftToRight)
         .task(id: vm.request.pic) {
             artwork = nil
@@ -1094,7 +1132,7 @@ struct MusicMiniPlayerCircle: View {
                                        startPoint: .topLeading, endPoint: .bottomTrailing)
                             .overlay {
                                 Image(systemName: "music.note")
-                                    .font(.system(size: 18, weight: .semibold))
+                                    .font(AnimeFont.fixed(size: 18))
                                     .foregroundStyle(.white.opacity(0.85))
                             }
                     }
@@ -1107,7 +1145,7 @@ struct MusicMiniPlayerCircle: View {
                 .shadow(color: .black.opacity(0.28), radius: 10, x: 0, y: 5)
 
                 Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 8, weight: .bold))
+                    .font(AnimeFont.fixed(size: 8))
                     .foregroundStyle(.white)
                     .frame(width: 18, height: 18)
                     .background(Color.black.opacity(0.72), in: Circle())
