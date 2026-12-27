@@ -311,20 +311,19 @@ struct VLCPlayerScreen: View {
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            Button {
-                controller.stop()
-                onClose()
-            } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-
             HStack(spacing: 8) {
+                Button {
+                    controller.stop()
+                    onClose()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
                 VStack(alignment: .leading, spacing: 2) {
                     Text(request.title)
                         .font(AnimeFont.s(size: 15, weight: .semibold))
@@ -340,7 +339,7 @@ struct VLCPlayerScreen: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .glassEffect(.regular, in: .capsule)
+            .background { AnimeGlassCapsuleBackground() }
             Text("VLC 解码")
                 .font(AnimeFont.s(size: 10, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.75))
@@ -403,48 +402,43 @@ struct VLCPlayerScreen: View {
             }
 
             HStack(spacing: 10) {
-                GlassEffectContainer(spacing: 6) {
-                    HStack(spacing: 6) {
-                        if hasEpisodes {
-                            Button { switchEpisode(request.currentIndex - 1) } label: {
-                                Image(systemName: "backward.end.fill")
-                                    .font(.system(size: 19, weight: .semibold))
-                                    .foregroundStyle(request.currentIndex > 0 ? .white : .white.opacity(0.3))
-                                    .frame(width: 42, height: 42)
-                                    .contentShape(Circle())
-                            }
-                            .buttonStyle(.glass)
-                            .buttonBorderShape(.circle)
-                            .disabled(request.currentIndex <= 0)
+                HStack(spacing: 2) {
+                    if hasEpisodes {
+                        Button { switchEpisode(request.currentIndex - 1) } label: {
+                            Image(systemName: "backward.end.fill")
+                                .font(.system(size: 19, weight: .semibold))
+                                .foregroundStyle(request.currentIndex > 0 ? .white : .white.opacity(0.3))
+                                .frame(width: 42, height: 40)
                         }
+                        .buttonStyle(.plain)
+                        .disabled(request.currentIndex <= 0)
+                    }
 
-                        Button {
-                            controller.togglePlay()
-                            bump()
-                        } label: {
-                            Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 21, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 46, height: 46)
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(.glass)
-                        .buttonBorderShape(.circle)
+                    Button {
+                        controller.togglePlay()
+                        bump()
+                    } label: {
+                        Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 21, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 46, height: 40)
+                    }
+                    .buttonStyle(.plain)
 
-                        if hasEpisodes {
-                            Button { switchEpisode(request.currentIndex + 1) } label: {
-                                Image(systemName: "forward.end.fill")
-                                    .font(.system(size: 19, weight: .semibold))
-                                    .foregroundStyle(request.currentIndex + 1 < request.episodes.count ? .white : .white.opacity(0.3))
-                                    .frame(width: 42, height: 42)
-                                    .contentShape(Circle())
-                            }
-                            .buttonStyle(.glass)
-                            .buttonBorderShape(.circle)
-                            .disabled(request.currentIndex + 1 >= request.episodes.count)
+                    if hasEpisodes {
+                        Button { switchEpisode(request.currentIndex + 1) } label: {
+                            Image(systemName: "forward.end.fill")
+                                .font(.system(size: 19, weight: .semibold))
+                                .foregroundStyle(request.currentIndex + 1 < request.episodes.count ? .white : .white.opacity(0.3))
+                                .frame(width: 42, height: 40)
                         }
+                        .buttonStyle(.plain)
+                        .disabled(request.currentIndex + 1 >= request.episodes.count)
                     }
                 }
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .background { AnimeGlassCapsuleBackground() }
 
                 Spacer(minLength: 6)
 
@@ -539,9 +533,8 @@ struct VLCPlayerScreen: View {
                 Spacer()
                 Button(L("关闭")) { withAnimation(.easeInOut(duration: 0.2)) { showEpisodes = false } }
                     .font(AnimeFont.s(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.capsule)
+                    .foregroundStyle(AnimeColor.blue)
+                    .buttonStyle(.plain)
             }
             .padding(.horizontal, 18)
             .padding(.top, 16)

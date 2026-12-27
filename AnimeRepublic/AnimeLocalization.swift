@@ -441,6 +441,10 @@ enum AnimeFont {
         nav.compactAppearance = appearance
         UIBarButtonItem.appearance().setTitleTextAttributes([.font: buttonFont], for: .normal)
         UIBarButtonItem.appearance().setTitleTextAttributes([.font: buttonFont], for: .highlighted)
+        // 系统 TabView / UITabBarController 的底部标题同样使用全局自定义字体
+        let tabFont = (useCustom ? customUIFont(size: 10.5) : nil) ?? UIFont.systemFont(ofSize: 10.5, weight: .medium)
+        UITabBarItem.appearance().setTitleTextAttributes([.font: tabFont], for: .normal)
+        UITabBarItem.appearance().setTitleTextAttributes([.font: tabFont], for: .selected)
     }
 
     private static func uiFont(from cg: CGFont?, size: CGFloat) -> UIFont? {

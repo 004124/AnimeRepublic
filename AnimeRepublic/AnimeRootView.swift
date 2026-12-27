@@ -196,7 +196,7 @@ struct AnimeRootView: View {
                     MusicMiniPlayerView(vm: music) {
                         showMusicPlayer = true
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 16)
                     .padding(.bottom, 6)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }

@@ -374,8 +374,6 @@ struct BlurredPosterBackground: View {
     }
 }
 
-// MARK: - iOS 26+ 原生 Liquid Glass 表面
-
 // MARK: - 统一圆形返回 / 关闭按钮
 
 struct AnimeNavCircleButton: View {
@@ -386,11 +384,12 @@ struct AnimeNavCircleButton: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.primary.opacity(0.92))
-                .frame(width: 42, height: 42)
-                .contentShape(Circle())
+                .foregroundStyle(Color.primary.opacity(0.86))
+                .frame(width: 36, height: 36)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.8))
         }
-        .buttonStyle(.glass).buttonBorderShape(.circle)
+        .buttonStyle(.plain)
     }
 }
 

@@ -295,11 +295,10 @@ struct RemoteNoticePopupView: View {
             Image(systemName: "xmark")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(.white.opacity(0.85))
-                .frame(width: 32, height: 32)
-                .contentShape(Circle())
+                .frame(width: 30, height: 30)
+                .background(Color.white.opacity(0.14), in: Circle())
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder

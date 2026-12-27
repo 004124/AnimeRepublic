@@ -37,9 +37,9 @@ struct AnimeMoreView: View {
                                     .font(AnimeFont.s(size: 16, weight: .semibold))
                                     .foregroundStyle(AnimeColor.blue)
                                     .frame(width: 38, height: 38)
-                                    .contentShape(Circle())
+                                    .background(AnimeColor.blue.opacity(0.12), in: Circle())
                             }
-                            .buttonStyle(.glass).buttonBorderShape(.circle)
+                            .buttonStyle(.plain)
                         }
                         .padding(.top, 4)
 

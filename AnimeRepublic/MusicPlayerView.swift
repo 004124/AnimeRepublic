@@ -616,10 +616,9 @@ struct MusicPlayerView: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 13)
                 .frame(height: 38)
-                .contentShape(Capsule())
+                .background(Color.white.opacity(0.14), in: Capsule())
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.capsule)
+            .buttonStyle(.plain)
             Spacer()
             VStack(spacing: 2) {
                 Text("正在播放")
@@ -654,9 +653,8 @@ struct MusicPlayerView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.9))
                     .frame(width: 42, height: 42)
-                    .contentShape(Circle())
+                    .background(Color.white.opacity(0.10), in: Circle())
             }
-            .glassEffect(.regular.interactive(), in: .circle)
         }
         .padding(.horizontal, 18)
         .padding(.top, 8)
@@ -774,8 +772,7 @@ struct MusicPlayerView: View {
                     }
                 }
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
+            .buttonStyle(.plain)
             .disabled(vm.isLoading)
 
             Button { vm.next(auto: false) } label: {
@@ -1033,10 +1030,9 @@ struct MusicMiniPlayerView: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(Color.primary.opacity(0.88))
                     .frame(width: 36, height: 36)
-                    .contentShape(Circle())
+                    .background(Color.primary.opacity(0.07), in: Circle())
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
+            .buttonStyle(.plain)
 
             Button {
                 vm.next(auto: false)
@@ -1048,9 +1044,9 @@ struct MusicMiniPlayerView: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .glassEffect(.regular, in: Capsule(style: .continuous))
         .shadow(color: .black.opacity(0.06), radius: 16, x: 0, y: 7)
         .environment(\.layoutDirection, .leftToRight)
         .task(id: vm.request.pic) {

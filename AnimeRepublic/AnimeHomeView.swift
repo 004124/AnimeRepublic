@@ -160,9 +160,9 @@ struct AnimeHomeView: View {
                     .font(AnimeFont.s(size: 16, weight: .semibold))
                     .foregroundStyle(AnimeColor.blue)
                     .frame(width: 38, height: 38)
-                    .contentShape(Circle())
+                    .background(AnimeColor.blue.opacity(0.12), in: Circle())
             }
-            .buttonStyle(.glass).buttonBorderShape(.circle)
+            .buttonStyle(.plain)
         }
         .padding(.top, 4)
     }
@@ -254,9 +254,12 @@ struct AnimeHomeView: View {
                         .font(AnimeFont.s(size: 16, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 36, height: 36)
-                        .contentShape(Circle())
+                        .background(Color.white.opacity(0.10), in: Circle())
+                        .overlay {
+                            Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8)
+                        }
                 }
-                .buttonStyle(.glass).buttonBorderShape(.circle)
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 12)
             .frame(height: topBarContentHeight)
@@ -780,7 +783,7 @@ struct HomeCarouselSlide: View {
                     }
                     .buttonStyle(PressableButtonStyle())
 
-                    // 中：播放（白色圆角胶囊 + 黑色文字，叠加液态玻璃）
+                    // 中：播放（白色圆角胶囊）
                     Button(action: onWatch) {
                         HStack(spacing: 7) {
                             Image(systemName: "play.fill")
@@ -790,15 +793,13 @@ struct HomeCarouselSlide: View {
                         }
                         .foregroundStyle(Color.black)
                         .frame(width: 142, height: 46)
-                        .background {
-                            Capsule(style: .continuous)
-                                .fill(Color.white.opacity(0.78))
+                        .background(Color.white, in: Capsule())
+                        .overlay {
+                            Capsule().strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
                         }
-                        .contentShape(Capsule())
+                        .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 6)
                     }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.capsule)
-                    .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 6)
+                    .buttonStyle(PressableButtonStyle())
 
                     // 右：详细（透明背景，白色线性信息图标 + 文字）
                     Button(action: onDetail) {
@@ -968,11 +969,9 @@ struct AnimeSearchView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
-                    .contentShape(Capsule())
+                    .background(Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0), in: Capsule())
             }
-            .buttonStyle(.glassProminent)
-            .tint(AnimeColor.blue)
-            .buttonBorderShape(.capsule)
+            .buttonStyle(.plain)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
