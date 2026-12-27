@@ -326,6 +326,18 @@ let zhEn: [String: String] = [
     "应用": "Apply",
     "已恢复内置直连": "Built-in direct mode restored",
     "已切换到自建 API": "Switched to self-hosted API",
+    "继续播放": "Resume",
+    "搜索音乐": "Search Music",
+    "Cookie": "Cookie",
+    "Cookie 登录": "Cookie Sign-in",
+    "粘贴剪贴板": "Paste",
+    "在浏览器登录 music.163.com 后，复制 Cookie 中的 MUSIC_U=...（可附带 __csrf、NMTID）粘贴到下方": "Sign in at music.163.com in a browser, copy MUSIC_U=... from the Cookie (optionally with __csrf, NMTID) and paste below",
+    "Cookie 中缺少 MUSIC_U": "MUSIC_U is missing from the cookie",
+    "Cookie 无效或已过期，请重新获取 MUSIC_U": "Cookie is invalid or expired. Get a new MUSIC_U.",
+    "支持在线试听与查看歌曲评论": "Stream online and read song comments",
+    "没有找到相关歌曲": "No matching songs",
+    "暂无推荐歌曲": "No recommendations",
+    "暂无歌曲": "No songs",
 ]
 
 let zhUg: [String: String] = [
@@ -554,6 +566,18 @@ let zhUg: [String: String] = [
     "应用": "قوللىنىش",
     "已恢复内置直连": "ئىچكى بىۋاسىتە ئۇلىنىش ھالىتىگە قايتۇرۇلدى",
     "已切换到自建 API": "ئۆزىڭىز قۇرغان API غا ئالماشتۇرۇلدى",
+    "继续播放": "داۋاملاشتۇرۇپ قويۇش",
+    "搜索音乐": "مۇزىكا ئىزدەش",
+    "Cookie": "Cookie",
+    "Cookie 登录": "Cookie بىلەن كىرىش",
+    "粘贴剪贴板": "چاپلاش",
+    "在浏览器登录 music.163.com 后，复制 Cookie 中的 MUSIC_U=...（可附带 __csrf、NMTID）粘贴到下方": "توركۆرگۈدە music.163.com غا كىرىپ، Cookie دىكى MUSIC_U=... نى كۆچۈرۈپ تۆۋەنگە چاپلاڭ (__csrf، NMTID نى قوشسىمۇ بولىدۇ)",
+    "Cookie 中缺少 MUSIC_U": "Cookie دا MUSIC_U يوق",
+    "Cookie 无效或已过期，请重新获取 MUSIC_U": "Cookie ئىناۋەتسىز ياكى ۋاقتى ئۆتكەن، MUSIC_U نى قايتا ئېلىڭ",
+    "支持在线试听与查看歌曲评论": "ئۇلىنىش ئارقىلىق ئاڭلاش ۋە ناخشا ئوبزورلىرىنى كۆرۈش",
+    "没有找到相关歌曲": "مۇناسىپ ناخشا تېپىلمىدى",
+    "暂无推荐歌曲": "تەۋسىيە ناخشا يوق",
+    "暂无歌曲": "ناخشا يوق",
 ]
 
 // MARK: - 全局字体（维吾尔语使用内置 Uyfonts11.ttf，其余系统字体）

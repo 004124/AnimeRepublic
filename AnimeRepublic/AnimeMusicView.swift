@@ -8,18 +8,6 @@ struct AnimeMusicView: View {
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
 
-    @State private var keyword = ""
-    @State private var lastQuery = ""
-    @State private var songs: [NeteaseSong] = []
-    @State private var total = 0
-    @State private var offset = 0
-    @State private var loading = false
-    @State private var loadingMore = false
-    @State private var errorText: String?
-    @State private var hasSearched = false
-    @State private var listTitle = ""
-    @State private var selectedPlaylistID = ""
-
     @State private var recommendSongs: [NeteaseSong] = []
     @State private var loadingRecommend = false
     @State private var recommendError: String?
@@ -28,16 +16,10 @@ struct AnimeMusicView: View {
     @State private var loadingPlaylists = false
 
     @State private var musicRequest: MusicPlayRequest?
+    @State private var selectedPlaylist: NeteasePlaylist?
+    @State private var showSearch = false
     @State private var showLogin = false
     @State private var didLoad = false
-    @State private var searchHistory: [String] = UserDefaults.standard.stringArray(forKey: "anime.netease.searchHistory") ?? []
-
-    private let pageSize = 30
-    private let songColumns = [
-        GridItem(.flexible(), spacing: 10),
-        GridItem(.flexible(), spacing: 10),
-        GridItem(.flexible(), spacing: 10)
-    ]
 
     var body: some View {
         NavigationStack {
@@ -46,11 +28,8 @@ struct AnimeMusicView: View {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 12) {
                         header
-                        searchBar
-                        if !hasSearched && !searchHistory.isEmpty {
-                            searchHistorySection
-                        }
-                        if session.isLoggedIn && !playlists.isEmpty && !hasSearched {
+                        searchEntry
+                        if session.isLoggedIn && !playlists.isEmpty {
                             playlistSection
                         }
                         content
@@ -60,15 +39,8 @@ struct AnimeMusicView: View {
                     .padding(.bottom, 120)
                 }
                 .refreshable {
-                    if hasSearched {
-                        if !selectedPlaylistID.isEmpty {
-                            await loadPlaylist(id: selectedPlaylistID, title: listTitle)
-                        } else {
-                            await performSearch(reset: true)
-                        }
-                    } else {
-                        await loadRecommend()
-                    }
+                    await loadRecommend()
+                    if session.isLoggedIn { await loadPlaylists() }
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -92,6 +64,14 @@ struct AnimeMusicView: View {
             } else {
                 await MainActor.run { playlists = [] }
             }
+        }
+        .fullScreenCover(isPresented: $showSearch) {
+            NeteaseMusicSearchView()
+                .environmentObject(library)
+        }
+        .fullScreenCover(item: $selectedPlaylist) { playlist in
+            NeteasePlaylistSongsView(playlist: playlist)
+                .environmentObject(library)
         }
         .fullScreenCover(item: $musicRequest) { req in
             MusicPlayerView(request: req, onClose: { musicRequest = nil })
@@ -167,50 +147,33 @@ struct AnimeMusicView: View {
         .padding(.top, 4)
     }
 
-    // MARK: 搜索栏
+    // MARK: 搜索入口（进入独立搜索页）
 
-    private var searchBar: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(AnimeFont.fixed(size: 14))
-                .foregroundStyle(AnimeColor.blue)
-            TextField(L("搜索歌曲 / 歌手 / 专辑"), text: $keyword)
-                .font(AnimeFont.fixed(size: 14))
-                .foregroundStyle(Color.primary)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .onSubmit { Task { await performSearch(reset: true) } }
-            if !keyword.isEmpty {
-                Button {
-                    keyword = ""
-                    resetToRecommend()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Color.primary.opacity(0.3))
-                }
-                .buttonStyle(.plain)
+    private var searchEntry: some View {
+        Button {
+            showSearch = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(AnimeFont.fixed(size: 14))
+                    .foregroundStyle(AnimeColor.blue)
+                Text(L("搜索歌曲 / 歌手 / 专辑"))
+                    .font(AnimeFont.fixed(size: 14))
+                    .foregroundStyle(Color.primary.opacity(0.48))
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(AnimeFont.fixed(size: 12))
+                    .foregroundStyle(Color.primary.opacity(0.3))
             }
-            Button {
-                Task { await performSearch(reset: true) }
-            } label: {
-                Text(L("搜索"))
-                    .font(AnimeFont.fixed(size: 13))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                    .background(AnimeColor.blue, in: Capsule())
+            .padding(.horizontal, 12)
+            .frame(height: 44)
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
             }
-            .buttonStyle(.plain)
-            .disabled(loading)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-        }
+        .buttonStyle(.plain)
     }
 
     // MARK: 我的歌单
@@ -228,7 +191,7 @@ struct AnimeMusicView: View {
                 HStack(spacing: 10) {
                     ForEach(playlists) { list in
                         Button {
-                            Task { await loadPlaylist(id: list.id, title: list.name) }
+                            selectedPlaylist = list
                         } label: {
                             VStack(alignment: .leading, spacing: 5) {
                                 NeteaseCoverView(urlString: list.cover, size: 108, corner: 12)
@@ -256,128 +219,11 @@ struct AnimeMusicView: View {
         }
     }
 
-    private var searchHistorySection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label(L("搜索历史"), systemImage: "clock.arrow.circlepath")
-                    .font(AnimeFont.fixed(size: 14))
-                    .foregroundStyle(Color.primary.opacity(0.9))
-                Spacer()
-                Button(L("清除")) {
-                    searchHistory = []
-                    UserDefaults.standard.removeObject(forKey: "anime.netease.searchHistory")
-                }
-                .font(AnimeFont.fixed(size: 12))
-                .foregroundStyle(AnimeColor.blue)
-                .buttonStyle(.plain)
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(searchHistory, id: \.self) { word in
-                        Button {
-                            keyword = word
-                            Task { await performSearch(reset: true) }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "clock")
-                                    .font(AnimeFont.fixed(size: 10))
-                                Text(word)
-                                    .font(AnimeFont.fixed(size: 12.5))
-                                    .lineLimit(1)
-                            }
-                            .foregroundStyle(Color.primary.opacity(0.75))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(Color.primary.opacity(0.06), in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button(role: .destructive) {
-                                removeSearchHistory(word)
-                            } label: {
-                                Label(L("删除"), systemImage: "trash")
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .padding(12)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
-        }
-    }
-
-    // MARK: 内容
+    // MARK: 热门推荐
 
     @ViewBuilder
     private var content: some View {
-        if loading && songs.isEmpty {
-            VStack(spacing: 10) {
-                ProgressView()
-                Text(L("正在加载歌曲…"))
-                    .font(AnimeFont.fixed(size: 12))
-                    .foregroundStyle(Color.primary.opacity(0.5))
-            }
-            .padding(.top, 42)
-        } else if let errorText, songs.isEmpty {
-            VStack(spacing: 12) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(AnimeFont.fixed(size: 28))
-                    .foregroundStyle(AnimeColor.orange)
-                Text(errorText)
-                    .font(AnimeFont.fixed(size: 13))
-                    .foregroundStyle(Color.primary.opacity(0.62))
-                    .multilineTextAlignment(.center)
-                Button(L("重试")) {
-                    if hasSearched, !selectedPlaylistID.isEmpty {
-                        Task { await loadPlaylist(id: selectedPlaylistID, title: listTitle) }
-                    } else if hasSearched {
-                        Task { await performSearch(reset: true) }
-                    } else {
-                        Task { await loadRecommend() }
-                    }
-                }
-                .font(AnimeFont.fixed(size: 13))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 22)
-                .padding(.vertical, 8)
-                .background(AnimeColor.blue, in: Capsule())
-                .buttonStyle(.plain)
-            }
-            .padding(.top, 42)
-        } else if hasSearched {
-            VStack(spacing: 10) {
-                HStack {
-                    Text(listTitle)
-                        .font(AnimeFont.fixed(size: 14))
-                        .foregroundStyle(Color.primary.opacity(0.9))
-                        .lineLimit(1)
-                    Spacer()
-                    Button(L("返回推荐")) { resetToRecommend() }
-                        .font(AnimeFont.fixed(size: 12))
-                        .foregroundStyle(AnimeColor.blue)
-                        .buttonStyle(.plain)
-                }
-                songList(songs)
-                if loadingMore {
-                    ProgressView().padding(.vertical, 10)
-                } else if selectedPlaylistID.isEmpty && songs.count < total {
-                    Button(L("加载更多")) { Task { await loadMore() } }
-                        .font(AnimeFont.fixed(size: 13))
-                        .foregroundStyle(AnimeColor.blue)
-                        .padding(.vertical, 8)
-                        .buttonStyle(.plain)
-                } else if !songs.isEmpty {
-                    Text(String(format: L("共 %d 首"), selectedPlaylistID.isEmpty ? max(total, songs.count) : songs.count))
-                        .font(AnimeFont.fixed(size: 11))
-                        .foregroundStyle(Color.primary.opacity(0.38))
-                        .padding(.vertical, 6)
-                }
-            }
-        } else if loadingRecommend && recommendSongs.isEmpty {
+        if loadingRecommend && recommendSongs.isEmpty {
             VStack(spacing: 10) {
                 ProgressView()
                 Text(L("正在加载热门推荐…"))
@@ -402,13 +248,9 @@ struct AnimeMusicView: View {
                 Image(systemName: "music.note.list")
                     .font(AnimeFont.fixed(size: 30))
                     .foregroundStyle(Color.primary.opacity(0.28))
-                Text(L("输入歌名或歌手开始搜索"))
+                Text(L("暂无推荐歌曲"))
                     .font(AnimeFont.fixed(size: 13))
                     .foregroundStyle(Color.primary.opacity(0.5))
-                Text(L("支持在线试听、查看歌曲评论、登录后浏览我的歌单"))
-                    .font(AnimeFont.fixed(size: 11))
-                    .foregroundStyle(Color.primary.opacity(0.35))
-                    .multilineTextAlignment(.center)
             }
             .padding(.top, 36)
         } else {
@@ -427,132 +269,10 @@ struct AnimeMusicView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                songList(recommendSongs)
-            }
-        }
-    }
-
-    private func songList(_ list: [NeteaseSong]) -> some View {
-        LazyVGrid(columns: songColumns, spacing: 14) {
-            ForEach(list) { song in
-                songCard(song)
-            }
-        }
-    }
-
-    private func songCard(_ song: NeteaseSong) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ZStack(alignment: .topTrailing) {
-                Button {
-                    play(song)
-                } label: {
-                    NeteaseSquareCover(urlString: song.pic)
-                        .overlay(alignment: .bottomTrailing) {
-                            Image(systemName: "play.fill")
-                                .font(AnimeFont.fixed(size: 10))
-                                .foregroundStyle(.white)
-                                .frame(width: 24, height: 24)
-                                .background(Color.black.opacity(0.45), in: Circle())
-                                .padding(6)
-                        }
-                        .overlay(alignment: .topLeading) {
-                            if song.fee == 1 {
-                                Text("VIP")
-                                    .font(AnimeFont.fixed(size: 9))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1.5)
-                                    .background(Color.orange.opacity(0.85), in: Capsule())
-                                    .padding(6)
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-
-            }
-
-            Button {
-                play(song)
-            } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(song.name)
-                        .font(AnimeFont.fixed(size: 12.5))
-                        .foregroundStyle(Color.primary.opacity(0.92))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(song.artist.isEmpty ? L("未知歌手") : song.artist)
-                        .font(AnimeFont.fixed(size: 10.5))
-                        .foregroundStyle(Color.primary.opacity(0.5))
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    // MARK: 数据操作
-
-    private func performSearch(reset: Bool) async {
-        let key = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { return }
-        await MainActor.run {
-            loading = true
-            errorText = nil
-            if reset {
-                songs = []
-                offset = 0
-                total = 0
-                lastQuery = key
-                selectedPlaylistID = ""
-                listTitle = "\(L("搜索"))“\(key)”"
-                hasSearched = true
-            }
-        }
-        do {
-            let res = try await session.search(keywords: key, limit: pageSize, offset: reset ? 0 : offset)
-            await MainActor.run {
-                if reset {
-                    songs = res.songs
-                } else {
-                    let existing = Set(songs.map(\.id))
-                    songs.append(contentsOf: res.songs.filter { !existing.contains($0.id) })
-                }
-                offset = songs.count
-                total = res.total
-                loading = false
-                loadingMore = false
-                if reset {
-                    saveSearchHistory(key)
+                NeteaseSongGrid(songs: recommendSongs) { song in
+                    musicRequest = makeNeteaseMusicRequest(song)
                 }
             }
-        } catch {
-            await MainActor.run {
-                errorText = error.localizedDescription
-                loading = false
-                loadingMore = false
-            }
-        }
-    }
-
-    private func loadMore() async {
-        guard !loadingMore, !loading, !lastQuery.isEmpty, selectedPlaylistID.isEmpty, songs.count < total else { return }
-        await MainActor.run { loadingMore = true }
-        do {
-            let res = try await session.search(keywords: lastQuery, limit: pageSize, offset: songs.count)
-            await MainActor.run {
-                let existing = Set(songs.map(\.id))
-                songs.append(contentsOf: res.songs.filter { !existing.contains($0.id) })
-                offset = songs.count
-                total = res.total
-                loadingMore = false
-                if res.songs.isEmpty { total = songs.count }
-            }
-        } catch {
-            await MainActor.run { loadingMore = false }
         }
     }
 
@@ -587,82 +307,6 @@ struct AnimeMusicView: View {
         } catch {
             await MainActor.run { loadingPlaylists = false }
         }
-    }
-
-    private func loadPlaylist(id: String, title: String) async {
-        await MainActor.run {
-            loading = true
-            errorText = nil
-            songs = []
-            total = 0
-            offset = 0
-            selectedPlaylistID = id
-            listTitle = title
-            hasSearched = true
-        }
-        do {
-            let res = try await session.playlistSongs(id: id)
-            await MainActor.run {
-                songs = res.songs
-                total = res.songs.count
-                offset = res.songs.count
-                if !res.name.isEmpty { listTitle = res.name }
-                loading = false
-            }
-        } catch {
-            await MainActor.run {
-                errorText = error.localizedDescription
-                loading = false
-            }
-        }
-    }
-
-    private func resetToRecommend() {
-        keyword = ""
-        songs = []
-        total = 0
-        offset = 0
-        errorText = nil
-        hasSearched = false
-        selectedPlaylistID = ""
-        listTitle = ""
-    }
-
-    private func saveSearchHistory(_ word: String) {
-        let key = word.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { return }
-        var list = searchHistory.filter { $0 != key }
-        list.insert(key, at: 0)
-        if list.count > 20 { list = Array(list.prefix(20)) }
-        searchHistory = list
-        UserDefaults.standard.set(list, forKey: "anime.netease.searchHistory")
-    }
-
-    private func removeSearchHistory(_ word: String) {
-        searchHistory.removeAll { $0 == word }
-        UserDefaults.standard.set(searchHistory, forKey: "anime.netease.searchHistory")
-    }
-
-    private func play(_ song: NeteaseSong) {
-        let source = AnimeSource(id: "netease",
-                                 name: L("网易云音乐"),
-                                 play: "netease",
-                                 quality: "",
-                                 episodes: [song.displayTitle],
-                                 directURLs: ["netease:\(song.id)"])
-        musicRequest = MusicPlayRequest(animeId: "netease-\(song.id)",
-                                        name: song.name,
-                                        pic: song.pic,
-                                        source: source,
-                                        startIndex: 0,
-                                        siteSubID: "",
-                                        siteKey: "netease",
-                                        siteName: L("网易云音乐"))
-    }
-
-    private func durationText(_ ms: Int) -> String {
-        let total = max(0, ms / 1000)
-        return String(format: "%d:%02d", total / 60, total % 60)
     }
 }
 
@@ -848,6 +492,7 @@ struct NeteaseLoginSheet: View {
     @State private var qrStatus = L("正在生成二维码…")
     @State private var qrTask: Task<Void, Never>?
     @State private var remoteBaseInput = NeteaseSession.shared.remoteBase
+    @State private var cookieText = ""
 
     var body: some View {
         NavigationStack {
@@ -859,6 +504,7 @@ struct NeteaseLoginSheet: View {
                             Text(L("验证码")).tag(0)
                             Text(L("密码")).tag(1)
                             Text(L("扫码")).tag(2)
+                            Text(L("Cookie")).tag(3)
                         }
                         .pickerStyle(.segmented)
 
@@ -893,8 +539,10 @@ struct NeteaseLoginSheet: View {
                             captchaLoginForm
                         } else if mode == 1 {
                             phoneLoginForm
-                        } else {
+                        } else if mode == 2 {
                             qrLoginPanel
+                        } else {
+                            cookieLoginForm
                         }
 
                         if let errorText {
@@ -927,6 +575,8 @@ struct NeteaseLoginSheet: View {
                                         loginWithCaptcha()
                                     } else if mode == 1 {
                                         loginPhone()
+                                    } else if mode == 3 {
+                                        loginWithCookie()
                                     } else {
                                         startQR()
                                     }
@@ -1038,6 +688,76 @@ struct NeteaseLoginSheet: View {
                 .foregroundStyle(Color.primary.opacity(0.4))
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
+        }
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var cookieLoginForm: some View {
+        VStack(spacing: 12) {
+            Text(L("在浏览器登录 music.163.com 后，复制 Cookie 中的 MUSIC_U=...（可附带 __csrf、NMTID）粘贴到下方"))
+                .font(AnimeFont.fixed(size: 11.5))
+                .foregroundStyle(Color.primary.opacity(0.5))
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .lineSpacing(3)
+            TextEditor(text: $cookieText)
+                .font(.system(size: 12, design: .monospaced))
+                .frame(height: 120)
+                .padding(8)
+                .scrollContentBackground(.hidden)
+                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay {
+                    if cookieText.isEmpty {
+                        Text("MUSIC_U=xxxxxxxx; __csrf=xxxxxxxx")
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(Color.primary.opacity(0.28))
+                            .padding(.leading, 12)
+                            .padding(.top, 16)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .allowsHitTesting(false)
+                    }
+                }
+            HStack(spacing: 10) {
+                Button {
+                    if let value = UIPasteboard.general.string, !value.isEmpty {
+                        cookieText = value
+                    }
+                } label: {
+                    Label(L("粘贴剪贴板"), systemImage: "doc.on.clipboard")
+                        .font(AnimeFont.fixed(size: 12.5))
+                        .foregroundStyle(AnimeColor.blue)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 42)
+                        .background(AnimeColor.blue.opacity(0.12), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                Button {
+                    cookieText = ""
+                } label: {
+                    Text(L("清空"))
+                        .font(AnimeFont.fixed(size: 12.5))
+                        .foregroundStyle(Color.primary.opacity(0.6))
+                        .frame(width: 86, height: 42)
+                        .background(Color.primary.opacity(0.06), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            Button {
+                loginWithCookie()
+            } label: {
+                HStack(spacing: 8) {
+                    if loading { ProgressView().tint(.white) }
+                    Text(loading ? L("正在登录…") : L("Cookie 登录"))
+                        .font(AnimeFont.fixed(size: 15))
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .background(AnimeColor.blue.opacity(loading ? 0.6 : 1), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(loading || cookieText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding(16)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -1198,6 +918,30 @@ struct NeteaseLoginSheet: View {
         Task {
             do {
                 try await session.loginCellphoneCaptcha(phone: p, captcha: c)
+                await MainActor.run {
+                    loading = false
+                    dismiss()
+                }
+            } catch {
+                await MainActor.run {
+                    loading = false
+                    errorText = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func loginWithCookie() {
+        let value = cookieText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else {
+            errorText = L("Cookie 中缺少 MUSIC_U")
+            return
+        }
+        errorText = nil
+        loading = true
+        Task {
+            do {
+                try await session.loginWithCookie(value)
                 await MainActor.run {
                     loading = false
                     dismiss()

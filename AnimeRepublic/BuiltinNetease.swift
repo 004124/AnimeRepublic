@@ -768,13 +768,54 @@ final class NeteaseSession: ObservableObject {
         return (code, message)
     }
 
-    func refreshProfile() async {
-        guard cookies["MUSIC_U"] != nil else {
+    /// 直接使用浏览器/其他客户端获取的 Cookie 登录（至少包含 MUSIC_U）
+    func loginWithCookie(_ raw: String) async throws {
+        var cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let range = cleaned.range(of: "cookie:", options: [.caseInsensitive]) {
+            cleaned = String(cleaned[range.upperBound...])
+        }
+        cleaned = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard cleaned.contains("MUSIC_U=") else {
+            throw AnimeError.message(L("Cookie 中缺少 MUSIC_U"))
+        }
+        var parsed: [String: String] = [:]
+        let normalized = cleaned.replacingOccurrences(of: "\r", with: ";").replacingOccurrences(of: "\n", with: ";")
+        for pair in normalized.split(separator: ";") {
+            let parts = pair.split(separator: "=", maxSplits: 1).map { String($0).trimmingCharacters(in: .whitespaces) }
+            if parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty {
+                parsed[parts[0]] = parts[1]
+            }
+        }
+        guard let musicU = parsed["MUSIC_U"], !musicU.isEmpty else {
+            throw AnimeError.message(L("Cookie 中缺少 MUSIC_U"))
+        }
+        for (k, v) in parsed { cookies[k] = v }
+        persistCookies()
+        DispatchQueue.main.async { [weak self] in
+            self?.pendingVerifyURL = nil
+            self?.isLoggedIn = true
+        }
+        let ok = await refreshProfile()
+        if !ok {
+            cookies.removeValue(forKey: "MUSIC_U")
+            cookies.removeValue(forKey: "MUSIC_A")
+            persistCookies()
             DispatchQueue.main.async { [weak self] in
+                self?.isLoggedIn = false
+                self?.profile = nil
+            }
+            throw AnimeError.message(L("Cookie 无效或已过期，请重新获取 MUSIC_U"))
+        }
+    }
+
+    @discardableResult
+    func refreshProfile() async -> Bool {
+        guard cookies["MUSIC_U"] != nil else {
+            await MainActor.run { [weak self] in
                 self?.profile = nil
                 self?.isLoggedIn = false
             }
-            return
+            return false
         }
         do {
             let obj: [String: Any]
@@ -787,15 +828,22 @@ final class NeteaseSession: ObservableObject {
                 let data = NeteaseProfile(userId: ncmStr(p["userId"]),
                                           nickname: ncmStr(p["nickname"]).isEmpty ? L("网易云用户") : ncmStr(p["nickname"]),
                                           avatarUrl: ncmHTTPS(ncmStr(p["avatarUrl"])))
-                saveProfile(data)
+                await MainActor.run { [weak self] in
+                    self?.profile = data
+                    self?.isLoggedIn = true
+                    self?.persistProfile()
+                }
+                return true
             } else {
-                DispatchQueue.main.async { [weak self] in
+                await MainActor.run { [weak self] in
                     self?.profile = nil
                     self?.isLoggedIn = false
                 }
+                return false
             }
         } catch {
             // 保持本地缓存的登录态，网络恢复后重试
+            return await MainActor.run { [weak self] in self?.profile != nil }
         }
     }
 

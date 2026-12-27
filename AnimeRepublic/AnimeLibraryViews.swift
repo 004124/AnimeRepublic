@@ -184,9 +184,15 @@ struct AnimeHistoryList: View {
     @EnvironmentObject private var toast: AnimeToastCenter
     @State private var chromeToken = UUID().uuidString
     @State private var confirmClear = false
+    @State private var musicRequest: MusicPlayRequest?
+    @State private var openingMusicId: String?
 
     private var records: [WatchRecord] {
-        musicOnly ? library.history.filter { $0.play == "kuwo" || $0.play == "netease" || $0.sourceName.contains("酷我") || $0.sourceName.contains("网易云") } : library.history
+        musicOnly ? library.history.filter { isMusicRecord($0) } : library.history
+    }
+
+    private func isMusicRecord(_ rec: WatchRecord) -> Bool {
+        rec.play == "kuwo" || rec.play == "netease" || rec.sourceName.contains("酷我") || rec.sourceName.contains("网易云")
     }
 
     private var recordGroups: [(key: Double, title: String, records: [WatchRecord])] {
@@ -281,6 +287,11 @@ struct AnimeHistoryList: View {
         .toolbar(.hidden, for: .tabBar)
         .onAppear { AppChromeState.shared.hideDock(chromeToken) }
         .onDisappear { AppChromeState.shared.showDock(chromeToken) }
+        .fullScreenCover(item: $musicRequest) { req in
+            MusicPlayerView(request: req, onClose: { musicRequest = nil })
+                .environmentObject(library)
+                .environment(\.layoutDirection, .leftToRight)
+        }
     }
 
     private var clearButton: some View {
@@ -304,63 +315,22 @@ struct AnimeHistoryList: View {
 
     private func historyRow(_ rec: WatchRecord) -> some View {
         HStack(spacing: 10) {
-            NavigationLink {
-                AnimeDetailView(item: itemFor(rec), autoResume: true)
-            } label: {
-                HStack(spacing: 12) {
-                    AnimeImage(urlString: rec.pic, corner: 10)
-                        .frame(width: 60, height: 80)
-
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack(spacing: 6) {
-                            Text(rec.name)
-                                .font(AnimeFont.s(size: 14, weight: .semibold))
-                                .foregroundStyle(Color.primary.opacity(0.92))
-                                .lineLimit(1)
-                            Spacer(minLength: 0)
-                            Text(AnimeDateSection.time(for: rec.updatedAt))
-                                .font(AnimeFont.s(size: 10.5, weight: .medium))
-                                .foregroundStyle(Color.primary.opacity(0.42))
-                        }
-                        Text(rec.play == "kuwo" || rec.sourceName.contains("酷我")
-                             ? "听到 第 \(rec.episode + 1) 首 · \(rec.residualText)"
-                             : "看到 第 \(rec.episode + 1) 集 · \(rec.residualText)")
-                            .font(AnimeFont.s(size: 11.5))
-                            .foregroundStyle(Color.primary.opacity(0.5))
-                            .lineLimit(1)
-                        HStack(spacing: 6) {
-                            AnimeTag(text: rec.sourceName, color: AnimeColor.blue)
-                            Text(L("继续观看"))
-                                .font(AnimeFont.s(size: 11.5, weight: .semibold))
-                                .foregroundStyle(AnimeColor.blue)
-                        }
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(Color.primary.opacity(0.08))
-                                Capsule().fill(AnimeColor.blue)
-                                    .frame(width: max(4, geo.size.width * rec.progress))
-                            }
-                        }
-                        .frame(height: 3.5)
-                    }
-
-                    Spacer(minLength: 0)
-
-                    Image(systemName: "chevron.right")
-                        .font(AnimeFont.s(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.primary.opacity(0.3))
+            if isMusicRecord(rec) {
+                Button {
+                    Task { await openMusicRecord(rec) }
+                } label: {
+                    historyRowContent(rec)
                 }
-                .padding(10)
-                .background(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.86),
-                            in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+                .buttonStyle(.plain)
+                .disabled(openingMusicId != nil)
+            } else {
+                NavigationLink {
+                    AnimeDetailView(item: itemFor(rec), autoResume: true)
+                } label: {
+                    historyRowContent(rec)
                 }
-                .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
 
             Button {
                 library.removeHistory(rec.animeId)
@@ -373,6 +343,128 @@ struct AnimeHistoryList: View {
                     .background(Color.primary.opacity(0.07), in: Circle())
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    private func historyRowContent(_ rec: WatchRecord) -> some View {
+        let music = isMusicRecord(rec)
+        return HStack(spacing: 12) {
+            AnimeImage(urlString: rec.pic, corner: 10)
+                .frame(width: 60, height: 80)
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Text(rec.name)
+                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .foregroundStyle(Color.primary.opacity(0.92))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(AnimeDateSection.time(for: rec.updatedAt))
+                        .font(AnimeFont.s(size: 10.5, weight: .medium))
+                        .foregroundStyle(Color.primary.opacity(0.42))
+                }
+                Text(music
+                     ? "听到 第 \(rec.episode + 1) 首 · \(rec.residualText)"
+                     : "看到 第 \(rec.episode + 1) 集 · \(rec.residualText)")
+                    .font(AnimeFont.s(size: 11.5))
+                    .foregroundStyle(Color.primary.opacity(0.5))
+                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    AnimeTag(text: rec.sourceName, color: AnimeColor.blue)
+                    if openingMusicId == rec.id {
+                        ProgressView()
+                            .scaleEffect(0.7)
+                    } else {
+                        Text(L(music ? "继续播放" : "继续观看"))
+                            .font(AnimeFont.s(size: 11.5, weight: .semibold))
+                            .foregroundStyle(AnimeColor.blue)
+                    }
+                }
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.primary.opacity(0.08))
+                        Capsule().fill(AnimeColor.blue)
+                            .frame(width: max(4, geo.size.width * rec.progress))
+                    }
+                }
+                .frame(height: 3.5)
+            }
+
+            Spacer(minLength: 0)
+
+            Image(systemName: "chevron.right")
+                .font(AnimeFont.s(size: 12, weight: .semibold))
+                .foregroundStyle(Color.primary.opacity(0.3))
+        }
+        .padding(10)
+        .background(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.86),
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+        }
+        .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
+        .contentShape(Rectangle())
+    }
+
+    private func openMusicRecord(_ rec: WatchRecord) async {
+        guard openingMusicId == nil else { return }
+        await MainActor.run { openingMusicId = rec.id }
+        do {
+            let request: MusicPlayRequest
+            if rec.play == "netease" || rec.sourceName.contains("网易云") {
+                var songId = rec.animeId
+                if songId.hasPrefix("netease-") { songId = String(songId.dropFirst(8)) }
+                else if songId.hasPrefix("netease:") { songId = String(songId.dropFirst(8)) }
+                guard !songId.isEmpty else { throw AnimeError.message("无效的网易云歌曲记录") }
+                let source = AnimeSource(id: "netease",
+                                         name: L("网易云音乐"),
+                                         play: "netease",
+                                         quality: "",
+                                         episodes: [rec.name],
+                                         directURLs: ["netease:\(songId)"])
+                request = MusicPlayRequest(animeId: rec.animeId,
+                                           name: rec.name,
+                                           pic: rec.pic,
+                                           source: source,
+                                           startIndex: 0,
+                                           resumePosition: rec.position,
+                                           siteSubID: rec.siteSubID ?? "",
+                                           siteKey: "netease",
+                                           siteName: L("网易云音乐"))
+            } else {
+                var site: TVBoxSite?
+                if let subID = rec.siteSubID, let key = rec.siteKey {
+                    site = SubscriptionStore.shared.site(subID: subID, key: key)
+                }
+                if site == nil {
+                    site = SubscriptionStore.shared.subscriptions.flatMap { $0.sites }.first { $0.key == "hanxiaoquan" }
+                }
+                let detail = try await ContentService.detail(id: rec.animeId, site: site)
+                let sources = await ContentService.buildSources(detail: detail, site: site)
+                guard let matched = sources.first(where: { $0.play == rec.play && (rec.quality.isEmpty || $0.quality.isEmpty || $0.quality == rec.quality) }) ?? sources.first else {
+                    throw AnimeError.message("无法获取音乐播放线路")
+                }
+                let index = min(max(rec.episode, 0), max(matched.episodes.count - 1, 0))
+                request = MusicPlayRequest(animeId: rec.animeId,
+                                           name: rec.name,
+                                           pic: rec.pic,
+                                           source: matched,
+                                           startIndex: index,
+                                           resumePosition: rec.position,
+                                           siteSubID: rec.siteSubID ?? "",
+                                           siteKey: rec.siteKey ?? "",
+                                           siteName: rec.siteName ?? "")
+            }
+            await MainActor.run {
+                openingMusicId = nil
+                musicRequest = request
+            }
+        } catch {
+            await MainActor.run {
+                openingMusicId = nil
+                toast.show(error.localizedDescription)
+            }
         }
     }
 }
