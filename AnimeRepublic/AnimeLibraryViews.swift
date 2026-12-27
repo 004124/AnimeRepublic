@@ -186,7 +186,7 @@ struct AnimeHistoryList: View {
     @State private var confirmClear = false
 
     private var records: [WatchRecord] {
-        musicOnly ? library.history.filter { $0.play == "kuwo" || $0.sourceName.contains("酷我") } : library.history
+        musicOnly ? library.history.filter { $0.play == "kuwo" || $0.play == "netease" || $0.sourceName.contains("酷我") || $0.sourceName.contains("网易云") } : library.history
     }
 
     private var recordGroups: [(key: Double, title: String, records: [WatchRecord])] {

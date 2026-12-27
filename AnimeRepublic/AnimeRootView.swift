@@ -33,6 +33,7 @@ enum AnimeTab: String, CaseIterable, Identifiable {
     case home
     case more
     case live
+    case music
     case settings
 
     var id: String { rawValue }
@@ -42,6 +43,7 @@ enum AnimeTab: String, CaseIterable, Identifiable {
         case .home: return L("首页")
         case .more: return L("发现")
         case .live: return L("直播")
+        case .music: return L("音乐")
         case .settings: return L("我的")
         }
     }
@@ -51,6 +53,7 @@ enum AnimeTab: String, CaseIterable, Identifiable {
         case .home: return "house.fill"
         case .live: return "tv.fill"
         case .more: return "square.grid.2x2.fill"
+        case .music: return "music.note"
         case .settings: return "person.crop.circle.fill"
         }
     }
@@ -80,6 +83,7 @@ struct AnimeRootView: View {
                 tabPage(.home) { AnimeHomeView() }
                 tabPage(.more) { AnimeMoreView() }
                 tabPage(.live) { AnimeLiveView() }
+                tabPage(.music) { AnimeMusicView() }
                 tabPage(.settings) { AnimeSettingsView() }
             }
             .tint(AnimeColor.blue)

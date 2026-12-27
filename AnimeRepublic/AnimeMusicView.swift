@@ -1,0 +1,1073 @@
+import SwiftUI
+import UIKit
+
+// MARK: - 音乐页（网易云音乐在线搜索 / 试听 / 评论 / 账号登录）
+
+struct AnimeMusicView: View {
+    @ObservedObject private var session = NeteaseSession.shared
+    @EnvironmentObject private var library: AnimeLibrary
+    @EnvironmentObject private var toast: AnimeToastCenter
+
+    @State private var keyword = ""
+    @State private var lastQuery = ""
+    @State private var songs: [NeteaseSong] = []
+    @State private var total = 0
+    @State private var offset = 0
+    @State private var loading = false
+    @State private var loadingMore = false
+    @State private var errorText: String?
+    @State private var hasSearched = false
+    @State private var listTitle = ""
+    @State private var selectedPlaylistID = ""
+
+    @State private var recommendSongs: [NeteaseSong] = []
+    @State private var loadingRecommend = false
+    @State private var recommendError: String?
+
+    @State private var playlists: [NeteasePlaylist] = []
+    @State private var loadingPlaylists = false
+
+    @State private var musicRequest: MusicPlayRequest?
+    @State private var commentTarget: NeteaseSong?
+    @State private var showLogin = false
+    @State private var didLoad = false
+
+    private let pageSize = 30
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AnimeBackground()
+                ScrollView(showsIndicators: false) {
+                    LazyVStack(spacing: 12) {
+                        header
+                        searchBar
+                        if session.isLoggedIn && !playlists.isEmpty && !hasSearched {
+                            playlistSection
+                        }
+                        content
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 120)
+                }
+                .refreshable {
+                    if hasSearched {
+                        if !selectedPlaylistID.isEmpty {
+                            await loadPlaylist(id: selectedPlaylistID, title: listTitle)
+                        } else {
+                            await performSearch(reset: true)
+                        }
+                    } else {
+                        await loadRecommend()
+                    }
+                }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .task {
+            if !didLoad {
+                didLoad = true
+                await loadRecommend()
+                if session.isLoggedIn {
+                    await session.refreshProfile()
+                    await loadPlaylists()
+                }
+            }
+        }
+        .task(id: session.isLoggedIn) {
+            guard didLoad else { return }
+            if session.isLoggedIn {
+                await session.refreshProfile()
+                await loadPlaylists()
+            } else {
+                await MainActor.run { playlists = [] }
+            }
+        }
+        .fullScreenCover(item: $musicRequest) { req in
+            MusicPlayerView(request: req, onClose: { musicRequest = nil })
+                .environmentObject(library)
+                .environment(\.layoutDirection, .leftToRight)
+        }
+        .sheet(item: $commentTarget) { song in
+            NeteaseCommentsSheet(song: song)
+        }
+        .sheet(isPresented: $showLogin) {
+            NeteaseLoginSheet()
+        }
+    }
+
+    // MARK: 头部
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("音乐")
+                    .font(AnimeFont.s(size: 26, weight: .heavy))
+                    .foregroundStyle(Color.primary)
+                Text(session.isLoggedIn ? "网易云音乐 · \(session.profile?.nickname ?? "已登录")" : "网易云音乐 · 在线搜索试听")
+                    .font(AnimeFont.s(size: 12))
+                    .foregroundStyle(Color.primary.opacity(0.48))
+            }
+            Spacer(minLength: 0)
+            if session.isLoggedIn {
+                Menu {
+                    Button {
+                        Task { await loadPlaylists() }
+                    } label: {
+                        Label("刷新我的歌单", systemImage: "arrow.clockwise")
+                    }
+                    Button(role: .destructive) {
+                        Task {
+                            await session.logout()
+                            toast.show("已退出网易云账号")
+                        }
+                    } label: {
+                        Label("退出登录", systemImage: "rectangle.portrait.and.arrow.right")
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        NeteaseAvatarView(urlString: session.profile?.avatarUrl ?? "", size: 28)
+                        Text(session.profile?.nickname ?? "我的")
+                            .font(AnimeFont.s(size: 12, weight: .semibold))
+                            .foregroundStyle(Color.primary.opacity(0.86))
+                            .lineLimit(1)
+                            .frame(maxWidth: 90, alignment: .leading)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Color.primary.opacity(0.45))
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(height: 36)
+                    .background(Color.primary.opacity(0.06), in: Capsule())
+                }
+            } else {
+                Button {
+                    showLogin = true
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "person.crop.circle")
+                        Text("登录")
+                    }
+                    .font(AnimeFont.s(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .frame(height: 34)
+                    .background(AnimeColor.blue, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    // MARK: 搜索栏
+
+    private var searchBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(AnimeFont.s(size: 14, weight: .semibold))
+                .foregroundStyle(AnimeColor.blue)
+            TextField("搜索歌曲 / 歌手 / 专辑", text: $keyword)
+                .font(AnimeFont.s(size: 14))
+                .foregroundStyle(Color.primary)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .onSubmit { Task { await performSearch(reset: true) } }
+            if !keyword.isEmpty {
+                Button {
+                    keyword = ""
+                    resetToRecommend()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Color.primary.opacity(0.3))
+                }
+                .buttonStyle(.plain)
+            }
+            Button {
+                Task { await performSearch(reset: true) }
+            } label: {
+                Text("搜索")
+                    .font(AnimeFont.s(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(AnimeColor.blue, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(loading)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+        }
+    }
+
+    // MARK: 我的歌单
+
+    private var playlistSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("我的歌单", systemImage: "music.note.list")
+                    .font(AnimeFont.s(size: 14, weight: .bold))
+                    .foregroundStyle(Color.primary.opacity(0.9))
+                Spacer()
+                if loadingPlaylists { ProgressView() }
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(playlists) { list in
+                        Button {
+                            Task { await loadPlaylist(id: list.id, title: list.name) }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                NeteaseCoverView(urlString: list.cover, size: 108, corner: 12)
+                                Text(list.name)
+                                    .font(AnimeFont.s(size: 11.5, weight: .semibold))
+                                    .foregroundStyle(Color.primary.opacity(0.85))
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                                    .frame(width: 108, alignment: .leading)
+                                Text("\(list.trackCount) 首")
+                                    .font(AnimeFont.s(size: 10))
+                                    .foregroundStyle(Color.primary.opacity(0.42))
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+        }
+    }
+
+    // MARK: 内容
+
+    @ViewBuilder
+    private var content: some View {
+        if loading && songs.isEmpty {
+            VStack(spacing: 10) {
+                ProgressView()
+                Text("正在加载歌曲…")
+                    .font(AnimeFont.s(size: 12))
+                    .foregroundStyle(Color.primary.opacity(0.5))
+            }
+            .padding(.top, 42)
+        } else if let errorText, songs.isEmpty {
+            VStack(spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(AnimeFont.s(size: 28))
+                    .foregroundStyle(AnimeColor.orange)
+                Text(errorText)
+                    .font(AnimeFont.s(size: 13))
+                    .foregroundStyle(Color.primary.opacity(0.62))
+                    .multilineTextAlignment(.center)
+                Button("重试") {
+                    if hasSearched, !selectedPlaylistID.isEmpty {
+                        Task { await loadPlaylist(id: selectedPlaylistID, title: listTitle) }
+                    } else if hasSearched {
+                        Task { await performSearch(reset: true) }
+                    } else {
+                        Task { await loadRecommend() }
+                    }
+                }
+                .font(AnimeFont.s(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 8)
+                .background(AnimeColor.blue, in: Capsule())
+                .buttonStyle(.plain)
+            }
+            .padding(.top, 42)
+        } else if hasSearched {
+            VStack(spacing: 10) {
+                HStack {
+                    Text(listTitle)
+                        .font(AnimeFont.s(size: 14, weight: .bold))
+                        .foregroundStyle(Color.primary.opacity(0.9))
+                        .lineLimit(1)
+                    Spacer()
+                    Button("返回推荐") { resetToRecommend() }
+                        .font(AnimeFont.s(size: 12, weight: .semibold))
+                        .foregroundStyle(AnimeColor.blue)
+                        .buttonStyle(.plain)
+                }
+                songList(songs)
+                if loadingMore {
+                    ProgressView().padding(.vertical, 10)
+                } else if selectedPlaylistID.isEmpty && songs.count < total {
+                    Button("加载更多") { Task { await loadMore() } }
+                        .font(AnimeFont.s(size: 13, weight: .semibold))
+                        .foregroundStyle(AnimeColor.blue)
+                        .padding(.vertical, 8)
+                        .buttonStyle(.plain)
+                } else if !songs.isEmpty {
+                    Text("共 \(selectedPlaylistID.isEmpty ? max(total, songs.count) : songs.count) 首")
+                        .font(AnimeFont.s(size: 11))
+                        .foregroundStyle(Color.primary.opacity(0.38))
+                        .padding(.vertical, 6)
+                }
+            }
+        } else if loadingRecommend && recommendSongs.isEmpty {
+            VStack(spacing: 10) {
+                ProgressView()
+                Text("正在加载热门推荐…")
+                    .font(AnimeFont.s(size: 12))
+                    .foregroundStyle(Color.primary.opacity(0.5))
+            }
+            .padding(.top, 42)
+        } else if let recommendError, recommendSongs.isEmpty {
+            VStack(spacing: 10) {
+                Text(recommendError)
+                    .font(AnimeFont.s(size: 13))
+                    .foregroundStyle(Color.primary.opacity(0.55))
+                    .multilineTextAlignment(.center)
+                Button("重新加载") { Task { await loadRecommend() } }
+                    .font(AnimeFont.s(size: 13, weight: .semibold))
+                    .foregroundStyle(AnimeColor.blue)
+                    .buttonStyle(.plain)
+            }
+            .padding(.top, 36)
+        } else if recommendSongs.isEmpty {
+            VStack(spacing: 10) {
+                Image(systemName: "music.note.list")
+                    .font(.system(size: 30, weight: .light))
+                    .foregroundStyle(Color.primary.opacity(0.28))
+                Text("输入歌名或歌手开始搜索")
+                    .font(AnimeFont.s(size: 13))
+                    .foregroundStyle(Color.primary.opacity(0.5))
+                Text("支持在线试听、查看歌曲评论、登录后浏览我的歌单")
+                    .font(AnimeFont.s(size: 11))
+                    .foregroundStyle(Color.primary.opacity(0.35))
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.top, 36)
+        } else {
+            VStack(spacing: 10) {
+                HStack {
+                    Label("热门推荐", systemImage: "flame.fill")
+                        .font(AnimeFont.s(size: 14, weight: .bold))
+                        .foregroundStyle(Color.primary.opacity(0.9))
+                    Spacer()
+                    Button {
+                        Task { await loadRecommend() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(AnimeColor.blue)
+                    }
+                    .buttonStyle(.plain)
+                }
+                songList(recommendSongs)
+            }
+        }
+    }
+
+    private func songList(_ list: [NeteaseSong]) -> some View {
+        LazyVStack(spacing: 8) {
+            ForEach(list) { song in
+                songRow(song)
+            }
+        }
+    }
+
+    private func songRow(_ song: NeteaseSong) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                play(song)
+            } label: {
+                HStack(spacing: 10) {
+                    NeteaseCoverView(urlString: song.pic, size: 52, corner: 10)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(song.name)
+                            .font(AnimeFont.s(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.primary.opacity(0.92))
+                            .lineLimit(1)
+                        Text([song.artist, song.album].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(AnimeFont.s(size: 11.5))
+                            .foregroundStyle(Color.primary.opacity(0.52))
+                            .lineLimit(1)
+                        HStack(spacing: 6) {
+                            Text(durationText(song.duration))
+                                .font(AnimeFont.s(size: 10.5))
+                                .foregroundStyle(Color.primary.opacity(0.38))
+                            if song.fee == 1 {
+                                Text("VIP")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(.orange)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1.5)
+                                    .background(Color.orange.opacity(0.14), in: Capsule())
+                            }
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                commentTarget = song
+            } label: {
+                Image(systemName: "text.bubble")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.primary.opacity(0.55))
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("查看评论")
+
+            Button {
+                play(song)
+            } label: {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(AnimeColor.blue)
+                    .frame(width: 34, height: 34)
+                    .background(AnimeColor.blue.opacity(0.14), in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("播放")
+        }
+        .padding(10)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.05), lineWidth: 1)
+        }
+    }
+
+    // MARK: 数据操作
+
+    private func performSearch(reset: Bool) async {
+        let key = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        await MainActor.run {
+            loading = true
+            errorText = nil
+            if reset {
+                songs = []
+                offset = 0
+                total = 0
+                lastQuery = key
+                selectedPlaylistID = ""
+                listTitle = "搜索“\(key)”"
+                hasSearched = true
+            }
+        }
+        do {
+            let res = try await session.search(keywords: key, limit: pageSize, offset: reset ? 0 : offset)
+            await MainActor.run {
+                if reset {
+                    songs = res.songs
+                } else {
+                    let existing = Set(songs.map(\.id))
+                    songs.append(contentsOf: res.songs.filter { !existing.contains($0.id) })
+                }
+                offset = songs.count
+                total = res.total
+                loading = false
+                loadingMore = false
+            }
+        } catch {
+            await MainActor.run {
+                errorText = error.localizedDescription
+                loading = false
+                loadingMore = false
+            }
+        }
+    }
+
+    private func loadMore() async {
+        guard !loadingMore, !loading, !lastQuery.isEmpty, selectedPlaylistID.isEmpty, songs.count < total else { return }
+        await MainActor.run { loadingMore = true }
+        do {
+            let res = try await session.search(keywords: lastQuery, limit: pageSize, offset: songs.count)
+            await MainActor.run {
+                let existing = Set(songs.map(\.id))
+                songs.append(contentsOf: res.songs.filter { !existing.contains($0.id) })
+                offset = songs.count
+                total = res.total
+                loadingMore = false
+                if res.songs.isEmpty { total = songs.count }
+            }
+        } catch {
+            await MainActor.run { loadingMore = false }
+        }
+    }
+
+    private func loadRecommend() async {
+        await MainActor.run {
+            loadingRecommend = true
+            recommendError = nil
+        }
+        do {
+            let list = try await session.recommendSongs(limit: 20)
+            await MainActor.run {
+                recommendSongs = list
+                loadingRecommend = false
+            }
+        } catch {
+            await MainActor.run {
+                recommendError = error.localizedDescription
+                loadingRecommend = false
+            }
+        }
+    }
+
+    private func loadPlaylists() async {
+        guard let uid = session.profile?.userId, !uid.isEmpty else { return }
+        await MainActor.run { loadingPlaylists = true }
+        do {
+            let list = try await session.userPlaylists(userId: uid)
+            await MainActor.run {
+                playlists = list
+                loadingPlaylists = false
+            }
+        } catch {
+            await MainActor.run { loadingPlaylists = false }
+        }
+    }
+
+    private func loadPlaylist(id: String, title: String) async {
+        await MainActor.run {
+            loading = true
+            errorText = nil
+            songs = []
+            total = 0
+            offset = 0
+            selectedPlaylistID = id
+            listTitle = title
+            hasSearched = true
+        }
+        do {
+            let res = try await session.playlistSongs(id: id)
+            await MainActor.run {
+                songs = res.songs
+                total = res.songs.count
+                offset = res.songs.count
+                if !res.name.isEmpty { listTitle = res.name }
+                loading = false
+            }
+        } catch {
+            await MainActor.run {
+                errorText = error.localizedDescription
+                loading = false
+            }
+        }
+    }
+
+    private func resetToRecommend() {
+        keyword = ""
+        songs = []
+        total = 0
+        offset = 0
+        errorText = nil
+        hasSearched = false
+        selectedPlaylistID = ""
+        listTitle = ""
+    }
+
+    private func play(_ song: NeteaseSong) {
+        let source = AnimeSource(id: "netease",
+                                 name: "网易云音乐",
+                                 play: "netease",
+                                 quality: "",
+                                 episodes: [song.displayTitle],
+                                 directURLs: ["netease:\(song.id)"])
+        musicRequest = MusicPlayRequest(animeId: "netease-\(song.id)",
+                                        name: song.name,
+                                        pic: song.pic,
+                                        source: source,
+                                        startIndex: 0,
+                                        siteSubID: "",
+                                        siteKey: "netease",
+                                        siteName: "网易云音乐")
+    }
+
+    private func durationText(_ ms: Int) -> String {
+        let total = max(0, ms / 1000)
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+// MARK: - 评论弹层
+
+struct NeteaseCommentsSheet: View {
+    let song: NeteaseSong
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var comments: [NeteaseComment] = []
+    @State private var loading = true
+    @State private var errorText: String?
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AnimeBackground()
+                ScrollView(showsIndicators: false) {
+                    LazyVStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 10) {
+                            NeteaseCoverView(urlString: song.pic, size: 46, corner: 9)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(song.name)
+                                    .font(AnimeFont.s(size: 15, weight: .bold))
+                                    .foregroundStyle(Color.primary)
+                                    .lineLimit(1)
+                                Text(song.artist)
+                                    .font(AnimeFont.s(size: 12))
+                                    .foregroundStyle(Color.primary.opacity(0.5))
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                        }
+                        .padding(12)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                        if loading && comments.isEmpty {
+                            ProgressView()
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 50)
+                        } else if let errorText, comments.isEmpty {
+                            VStack(spacing: 10) {
+                                Text(errorText)
+                                    .font(AnimeFont.s(size: 13))
+                                    .foregroundStyle(Color.primary.opacity(0.55))
+                                    .multilineTextAlignment(.center)
+                                Button("重新加载") { Task { await load() } }
+                                    .font(AnimeFont.s(size: 13, weight: .semibold))
+                                    .foregroundStyle(AnimeColor.blue)
+                                    .buttonStyle(.plain)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 40)
+                        } else if comments.isEmpty {
+                            Text("暂无评论")
+                                .font(AnimeFont.s(size: 13))
+                                .foregroundStyle(Color.primary.opacity(0.45))
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 50)
+                        } else {
+                            Text("热门评论 \(comments.filter { $0.isHot }.count) · 最新评论 \(comments.filter { !$0.isHot }.count)")
+                                .font(AnimeFont.s(size: 11.5, weight: .semibold))
+                                .foregroundStyle(Color.primary.opacity(0.42))
+                                .padding(.top, 2)
+                            ForEach(comments) { comment in
+                                commentRow(comment)
+                            }
+                        }
+                    }
+                    .padding(16)
+                    .padding(.bottom, 30)
+                }
+                .refreshable { await load() }
+            }
+            .navigationTitle("歌曲评论")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("关闭") { dismiss() }
+                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                }
+            }
+            .task {
+                if comments.isEmpty { await load() }
+            }
+        }
+        .presentationDetents([.large])
+    }
+
+    private func commentRow(_ comment: NeteaseComment) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            NeteaseAvatarView(urlString: comment.avatar, size: 34)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Text(comment.nickname)
+                        .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                        .foregroundStyle(Color.primary.opacity(0.86))
+                        .lineLimit(1)
+                    if comment.isHot {
+                        Text("热门")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(Color.orange.opacity(0.14), in: Capsule())
+                    }
+                    Spacer(minLength: 0)
+                }
+                Text(comment.content)
+                    .font(AnimeFont.s(size: 13.5))
+                    .foregroundStyle(Color.primary.opacity(0.82))
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 10) {
+                    Text(dateText(comment.time))
+                        .font(AnimeFont.s(size: 10.5))
+                        .foregroundStyle(Color.primary.opacity(0.35))
+                    if comment.likedCount > 0 {
+                        Label("\(comment.likedCount)", systemImage: "hand.thumbsup")
+                            .font(AnimeFont.s(size: 10.5))
+                            .foregroundStyle(Color.primary.opacity(0.4))
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.05), lineWidth: 1)
+        }
+    }
+
+    private func load() async {
+        await MainActor.run {
+            loading = true
+            errorText = nil
+        }
+        do {
+            let list = try await NeteaseSession.shared.comments(songId: song.id, limit: 30, offset: 0)
+            await MainActor.run {
+                comments = list
+                loading = false
+            }
+        } catch {
+            await MainActor.run {
+                errorText = error.localizedDescription
+                loading = false
+            }
+        }
+    }
+
+    private func dateText(_ ts: TimeInterval) -> String {
+        guard ts > 0 else { return "" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return formatter.string(from: Date(timeIntervalSince1970: ts))
+    }
+}
+
+// MARK: - 登录弹层
+
+struct NeteaseLoginSheet: View {
+    @ObservedObject private var session = NeteaseSession.shared
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var mode = 0
+    @State private var phone = ""
+    @State private var password = ""
+    @State private var loading = false
+    @State private var errorText: String?
+
+    @State private var qrKey = ""
+    @State private var qrImage: UIImage?
+    @State private var qrStatus = "正在生成二维码…"
+    @State private var qrTask: Task<Void, Never>?
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AnimeBackground()
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 16) {
+                        Picker("登录方式", selection: $mode) {
+                            Text("手机号登录").tag(0)
+                            Text("扫码登录").tag(1)
+                        }
+                        .pickerStyle(.segmented)
+
+                        if mode == 0 {
+                            phoneLoginForm
+                        } else {
+                            qrLoginPanel
+                        }
+
+                        if let errorText {
+                            Text(errorText)
+                                .font(AnimeFont.s(size: 12))
+                                .foregroundStyle(Color.red.opacity(0.85))
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 8)
+                        }
+                    }
+                    .padding(20)
+                    .padding(.top, 10)
+                }
+            }
+            .navigationTitle("登录网易云音乐")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("关闭") { dismiss() }
+                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                }
+            }
+            .onChange(of: mode) { _, newValue in
+                errorText = nil
+                if newValue == 1 {
+                    startQR()
+                } else {
+                    qrTask?.cancel()
+                    qrTask = nil
+                }
+            }
+            .onDisappear {
+                qrTask?.cancel()
+                qrTask = nil
+            }
+        }
+        .presentationDetents([.large])
+    }
+
+    private var phoneLoginForm: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "iphone")
+                    .foregroundStyle(AnimeColor.blue)
+                TextField("手机号", text: $phone)
+                    .keyboardType(.numberPad)
+                    .textContentType(.telephoneNumber)
+                    .font(AnimeFont.s(size: 14))
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 48)
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            HStack(spacing: 8) {
+                Image(systemName: "lock")
+                    .foregroundStyle(AnimeColor.blue)
+                SecureField("密码", text: $password)
+                    .textContentType(.password)
+                    .font(AnimeFont.s(size: 14))
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 48)
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            Button {
+                loginPhone()
+            } label: {
+                HStack(spacing: 8) {
+                    if loading { ProgressView().tint(.white) }
+                    Text(loading ? "正在登录…" : "登录")
+                        .font(AnimeFont.s(size: 15, weight: .bold))
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .background(AnimeColor.blue.opacity(loading ? 0.6 : 1), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(loading || phone.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
+
+            Text("账号密码仅用于向网易云音乐接口登录，Cookie 只保存在本机；若触发安全验证请改用扫码登录。")
+                .font(AnimeFont.s(size: 11))
+                .foregroundStyle(Color.primary.opacity(0.4))
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+        }
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var qrLoginPanel: some View {
+        VStack(spacing: 12) {
+            if let qrImage {
+                Image(uiImage: qrImage)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 230, height: 230)
+                    .padding(14)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            } else {
+                ProgressView()
+                    .frame(width: 230, height: 230)
+            }
+            Text(qrStatus)
+                .font(AnimeFont.s(size: 13, weight: .semibold))
+                .foregroundStyle(Color.primary.opacity(0.8))
+                .multilineTextAlignment(.center)
+            Text("打开网易云音乐 App → 扫一扫 → 确认登录")
+                .font(AnimeFont.s(size: 11.5))
+                .foregroundStyle(Color.primary.opacity(0.45))
+                .multilineTextAlignment(.center)
+            Button {
+                startQR()
+            } label: {
+                Label("刷新二维码", systemImage: "arrow.clockwise")
+                    .font(AnimeFont.s(size: 13, weight: .semibold))
+                    .foregroundStyle(AnimeColor.blue)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .onAppear {
+            if qrImage == nil { startQR() }
+        }
+    }
+
+    private func loginPhone() {
+        let p = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        errorText = nil
+        loading = true
+        Task {
+            do {
+                try await session.loginCellphone(phone: p, password: password)
+                await MainActor.run {
+                    loading = false
+                    dismiss()
+                }
+            } catch {
+                await MainActor.run {
+                    loading = false
+                    errorText = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func startQR() {
+        qrTask?.cancel()
+        errorText = nil
+        qrImage = nil
+        qrStatus = "正在生成二维码…"
+        qrTask = Task {
+            do {
+                let key = try await session.qrKey()
+                let image = NeteaseSession.qrImage(from: "https://music.163.com/login?codekey=\(key)")
+                await MainActor.run {
+                    qrKey = key
+                    qrImage = image
+                    qrStatus = "等待扫码…"
+                }
+                await pollQR(key: key)
+            } catch {
+                await MainActor.run {
+                    errorText = error.localizedDescription
+                    qrStatus = "二维码生成失败"
+                }
+            }
+        }
+    }
+
+    private func pollQR(key: String) async {
+        for _ in 0..<150 {
+            if Task.isCancelled { return }
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            if Task.isCancelled { return }
+            do {
+                let res = try await session.qrCheck(key: key)
+                switch res.code {
+                case 800:
+                    await MainActor.run {
+                        qrStatus = "二维码已过期，请点击刷新"
+                        qrImage = nil
+                    }
+                    return
+                case 801:
+                    await MainActor.run { qrStatus = "等待扫码…" }
+                case 802:
+                    await MainActor.run { qrStatus = "已扫码，请在手机上确认登录" }
+                case 803:
+                    await MainActor.run {
+                        qrStatus = "登录成功"
+                        dismiss()
+                    }
+                    return
+                default:
+                    await MainActor.run {
+                        qrStatus = res.message.isEmpty ? "等待扫码…" : res.message
+                    }
+                }
+            } catch {
+                // 网络抖动时继续轮询
+            }
+        }
+        await MainActor.run { qrStatus = "二维码已失效，请刷新" }
+    }
+}
+
+// MARK: - 封面 / 头像小图
+
+struct NeteaseCoverView: View {
+    let urlString: String
+    let size: CGFloat
+    var corner: CGFloat = 10
+
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Color.primary.opacity(0.07)
+                Image(systemName: "music.note")
+                    .font(.system(size: size * 0.32, weight: .semibold))
+                    .foregroundStyle(Color.primary.opacity(0.28))
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .task(id: urlString) {
+            guard !urlString.isEmpty else { image = nil; return }
+            if let cached = AnimeImageLoader.shared.cached(urlString) {
+                image = cached
+                return
+            }
+            image = await AnimeImageLoader.shared.load(urlString, maxPixel: max(size, 60) * 3)
+        }
+    }
+}
+
+struct NeteaseAvatarView: View {
+    let urlString: String
+    let size: CGFloat
+
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Color.primary.opacity(0.08)
+                Image(systemName: "person.fill")
+                    .font(.system(size: size * 0.45, weight: .semibold))
+                    .foregroundStyle(Color.primary.opacity(0.4))
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .task(id: urlString) {
+            guard !urlString.isEmpty else { image = nil; return }
+            if let cached = AnimeImageLoader.shared.cached(urlString) {
+                image = cached
+                return
+            }
+            image = await AnimeImageLoader.shared.load(urlString, maxPixel: max(size, 40) * 3)
+        }
+    }
+}

@@ -1,0 +1,549 @@
+import Foundation
+import CommonCrypto
+import UIKit
+import CoreImage
+
+// MARK: - 网易云音乐数据模型
+
+struct NeteaseSong: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let artist: String
+    let album: String
+    let pic: String
+    let duration: Int // 毫秒
+    let fee: Int
+
+    var displayTitle: String {
+        artist.isEmpty ? name : "\(name) - \(artist)"
+    }
+}
+
+struct NeteaseComment: Identifiable, Hashable {
+    let id: String
+    let nickname: String
+    let avatar: String
+    let content: String
+    let time: TimeInterval
+    let likedCount: Int
+    let isHot: Bool
+}
+
+struct NeteasePlaylist: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let cover: String
+    let trackCount: Int
+    let creator: String
+}
+
+struct NeteaseProfile: Codable, Equatable {
+    var userId: String
+    var nickname: String
+    var avatarUrl: String
+}
+
+private func ncmStr(_ any: Any?) -> String {
+    if let s = any as? String { return s }
+    if let n = any as? NSNumber { return n.stringValue }
+    return ""
+}
+
+private func ncmInt(_ any: Any?) -> Int {
+    if let n = any as? NSNumber { return n.intValue }
+    if let s = any as? String { return Int(s) ?? 0 }
+    return 0
+}
+
+private func ncmHTTPS(_ raw: String) -> String {
+    if raw.isEmpty { return "" }
+    if raw.hasPrefix("//") { return "https:" + raw }
+    if raw.hasPrefix("http://") { return "https://" + raw.dropFirst(7) }
+    return raw
+}
+
+// MARK: - 网易云音乐会话 / API 客户端（基于 eapi 协议）
+
+final class NeteaseSession: ObservableObject {
+    static let shared = NeteaseSession()
+
+    @Published private(set) var profile: NeteaseProfile?
+    @Published private(set) var isLoggedIn: Bool = false
+
+    private var cookies: [String: String] = [:]
+    private let deviceId: String
+    private let nmtid: String
+    private let defaults = UserDefaults.standard
+    private static let cookieKey = "anime.netease.cookie"
+    private static let profileKey = "anime.netease.profile"
+    private static let deviceKey = "anime.netease.deviceId"
+
+    private let session: URLSession
+    private let userAgent = "NeteaseMusic 9.0.90/5038 (iPhone; iOS 16.2; zh_CN)"
+
+    private init() {
+        if let saved = defaults.string(forKey: Self.deviceKey), !saved.isEmpty {
+            deviceId = saved
+        } else {
+            let newId = UUID().uuidString.replacingOccurrences(of: "-", with: "")
+            defaults.set(newId, forKey: Self.deviceKey)
+            deviceId = newId
+        }
+        nmtid = "00O" + String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(38))
+
+        if let savedCookie = defaults.string(forKey: Self.cookieKey), !savedCookie.isEmpty {
+            for pair in savedCookie.split(separator: ";") {
+                let parts = pair.split(separator: "=", maxSplits: 1).map { String($0).trimmingCharacters(in: .whitespaces) }
+                if parts.count == 2, !parts[0].isEmpty {
+                    cookies[parts[0]] = parts[1]
+                }
+            }
+        }
+        if let data = defaults.data(forKey: Self.profileKey),
+           let savedProfile = try? JSONDecoder().decode(NeteaseProfile.self, from: data) {
+            profile = savedProfile
+        }
+        isLoggedIn = cookies["MUSIC_U"] != nil
+
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 16
+        config.timeoutIntervalForResource = 28
+        config.httpShouldSetCookies = false
+        config.httpCookieAcceptPolicy = .never
+        self.session = URLSession(configuration: config, delegate: AnimeSessionDelegate.shared, delegateQueue: nil)
+    }
+
+    // MARK: Cookie / Header
+
+    private func persistCookies() {
+        let joined = cookies.map { "\($0.key)=\($0.value)" }.joined(separator: "; ")
+        defaults.set(joined, forKey: Self.cookieKey)
+    }
+
+    private func persistProfile() {
+        if let profile, let data = try? JSONEncoder().encode(profile) {
+            defaults.set(data, forKey: Self.profileKey)
+        } else {
+            defaults.removeObject(forKey: Self.profileKey)
+        }
+    }
+
+    private func cookieString() -> String {
+        var c = cookies
+        if c["os"] == nil { c["os"] = "iPhone OS" }
+        if c["osver"] == nil { c["osver"] = "16.2" }
+        if c["appver"] == nil { c["appver"] = "9.0.90" }
+        if c["versioncode"] == nil { c["versioncode"] = "140" }
+        if c["deviceId"] == nil { c["deviceId"] = deviceId }
+        if c["channel"] == nil { c["channel"] = "distribution" }
+        if c["buildver"] == nil { c["buildver"] = "20261227" }
+        if c["resolution"] == nil { c["resolution"] = "1920x1080" }
+        if c["NMTID"] == nil { c["NMTID"] = nmtid }
+        if c["__csrf"] == nil { c["__csrf"] = "" }
+        return c.map { "\($0.key)=\($0.value)" }.joined(separator: "; ")
+    }
+
+    private func headerDict() -> [String: Any] {
+        [
+            "osver": "16.2",
+            "deviceId": deviceId,
+            "os": "iPhone OS",
+            "appver": "9.0.90",
+            "versioncode": "140",
+            "mobilename": "",
+            "buildver": "20261227",
+            "resolution": "1920x1080",
+            "__csrf": cookies["__csrf"] ?? "",
+            "channel": "distribution",
+            "requestId": "\(Int(Date().timeIntervalSince1970 * 1000))_\(Int.random(in: 0..<1000))",
+            "NMTID": cookies["NMTID"] ?? nmtid
+        ]
+    }
+
+    private func absorbCookies(from response: HTTPURLResponse, url: URL) {
+        var found: [String: String] = [:]
+        var fields: [String: String] = [:]
+        for (key, value) in response.allHeaderFields {
+            if let k = key as? String, let v = value as? String { fields[k] = v }
+        }
+        for cookie in HTTPCookie.cookies(withResponseHeaderFields: fields, for: url) {
+            if !cookie.value.isEmpty { found[cookie.name] = cookie.value }
+        }
+        let regex = try? NSRegularExpression(pattern: "(?i)(MUSIC_U|MUSIC_A|MUSIC_R_U|__csrf|NMTID)=([^;,\\s]+)")
+        for (key, value) in response.allHeaderFields {
+            guard let k = key as? String, k.lowercased() == "set-cookie", let s = value as? String else { continue }
+            let ns = s as NSString
+            for m in regex?.matches(in: s, range: NSRange(location: 0, length: ns.length)) ?? [] where m.numberOfRanges >= 3 {
+                found[ns.substring(with: m.range(at: 1))] = ns.substring(with: m.range(at: 2))
+            }
+        }
+        guard !found.isEmpty else { return }
+        for (k, v) in found { cookies[k] = v }
+        persistCookies()
+        let loggedIn = cookies["MUSIC_U"] != nil
+        DispatchQueue.main.async { [weak self] in
+            self?.isLoggedIn = loggedIn
+        }
+    }
+
+    // MARK: eapi 加密请求
+
+    private static func aesECBEncryptHex(_ text: String, key: String) -> String? {
+        let data = Data(text.utf8)
+        let keyData = Data(key.utf8)
+        let outCapacity = data.count + kCCBlockSizeAES128
+        var out = Data(count: outCapacity)
+        var outLen = 0
+        let status = out.withUnsafeMutableBytes { outBuf -> CCCryptorStatus in
+            data.withUnsafeBytes { inBuf -> CCCryptorStatus in
+                keyData.withUnsafeBytes { keyBuf -> CCCryptorStatus in
+                    CCCrypt(CCOperation(kCCEncrypt),
+                            CCAlgorithm(kCCAlgorithmAES),
+                            CCOptions(kCCOptionPKCS7Padding | kCCOptionECBMode),
+                            keyBuf.baseAddress, keyData.count,
+                            nil,
+                            inBuf.baseAddress, data.count,
+                            outBuf.baseAddress, outCapacity, &outLen)
+                }
+            }
+        }
+        guard status == kCCSuccess else { return nil }
+        return out.prefix(outLen).map { String(format: "%02X", $0) }.joined()
+    }
+
+    private static func jsonString(_ object: [String: Any]) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: object, options: []),
+              let text = String(data: data, encoding: .utf8) else { return "{}" }
+        return text
+    }
+
+    private static func eapiParams(path: String, body: [String: Any]) -> String? {
+        let text = jsonString(body)
+        let digest = AnimeCrypto.md5Hex("nobody\(path)use\(text)md5forencrypt")
+        let payload = "\(path)-36cd479b6b5-\(text)-36cd479b6b5-\(digest)"
+        return aesECBEncryptHex(payload, key: "e82ckenh8dichen8")
+    }
+
+    func post(_ path: String, _ data: [String: Any] = [:]) async throws -> [String: Any] {
+        var payload = data
+        payload["header"] = headerDict()
+        guard let params = Self.eapiParams(path: path, body: payload) else {
+            throw AnimeError.message("网易云请求参数加密失败")
+        }
+        let suffix = path.hasPrefix("/api/") ? String(path.dropFirst(4)) : path
+        guard let url = URL(string: "https://interfacepc.music.163.com/eapi" + suffix) else {
+            throw AnimeError.message("网易云接口地址无效")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 16
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(cookieString(), forHTTPHeaderField: "Cookie")
+        request.httpBody = Data("params=\(params)".utf8)
+
+        let (responseData, response) = try await session.data(for: request)
+        if let http = response as? HTTPURLResponse {
+            absorbCookies(from: http, url: url)
+            if http.statusCode >= 400 {
+                throw AnimeError.message("网易云返回 HTTP \(http.statusCode)")
+            }
+        }
+        guard let obj = try? JSONSerialization.jsonObject(with: responseData) as? [String: Any] else {
+            throw AnimeError.message("网易云返回数据格式异常")
+        }
+        let code = ncmInt(obj["code"])
+        if code == 301 {
+            throw AnimeError.message("网易云需要登录账号")
+        }
+        if code == -462 {
+            throw AnimeError.message("网易云触发安全验证，请改用扫码登录或在官方 App 完成验证后重试")
+        }
+        return obj
+    }
+
+    private static func checkCode(_ obj: [String: Any], fallback: String) throws {
+        let code = ncmInt(obj["code"])
+        if code != 200 {
+            var message = ncmStr(obj["message"])
+            if message.isEmpty { message = ncmStr(obj["msg"]) }
+            if message.isEmpty, let data = obj["data"] as? [String: Any] {
+                let block = ncmStr(data["blockText"]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !block.isEmpty { message = block }
+            }
+            if message.isEmpty { message = "\(fallback)（code \(code)）" }
+            throw AnimeError.message(message)
+        }
+    }
+
+    // MARK: 歌曲映射
+
+    private static func mapSong(_ row: [String: Any], fallbackId: String = "") -> NeteaseSong? {
+        let id = ncmStr(row["id"]).isEmpty ? fallbackId : ncmStr(row["id"])
+        guard !id.isEmpty else { return nil }
+        let name = ncmStr(row["name"])
+        guard !name.isEmpty else { return nil }
+        let artists = row["ar"] as? [[String: Any]] ?? row["artists"] as? [[String: Any]] ?? []
+        let artist = artists.compactMap { ncmStr($0["name"]) }.filter { !$0.isEmpty }.joined(separator: " / ")
+        let album = row["al"] as? [String: Any] ?? row["album"] as? [String: Any] ?? [:]
+        let albumName = ncmStr(album["name"])
+        let pic = ncmHTTPS(ncmStr(album["picUrl"]).isEmpty ? ncmStr(row["picUrl"]) : ncmStr(album["picUrl"]))
+        let duration = ncmInt(row["dt"]) > 0 ? ncmInt(row["dt"]) : ncmInt(row["duration"])
+        let fee = ncmInt(row["fee"])
+        return NeteaseSong(id: id, name: name, artist: artist, album: albumName, pic: pic, duration: duration, fee: fee)
+    }
+
+    // MARK: 搜索 / 推荐
+
+    func search(keywords: String, limit: Int = 30, offset: Int = 0) async throws -> (songs: [NeteaseSong], total: Int) {
+        let keyword = keywords.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !keyword.isEmpty else { return ([], 0) }
+        let obj = try await post("/api/cloudsearch/pc", [
+            "s": keyword, "type": 1, "limit": limit, "offset": offset, "total": true
+        ])
+        try Self.checkCode(obj, fallback: "搜索失败")
+        let result = obj["result"] as? [String: Any] ?? [:]
+        let rows = result["songs"] as? [[String: Any]] ?? []
+        let songs = rows.compactMap { Self.mapSong($0) }
+        let total = max(ncmInt(result["songCount"]), songs.count)
+        return (songs, total)
+    }
+
+    func recommendSongs(limit: Int = 20) async throws -> [NeteaseSong] {
+        let obj = try await post("/api/personalized/newsong", ["type": "recommend", "limit": limit, "areaId": 0])
+        try Self.checkCode(obj, fallback: "获取推荐失败")
+        let rows = obj["result"] as? [[String: Any]] ?? []
+        var out: [NeteaseSong] = []
+        for row in rows {
+            if let song = row["song"] as? [String: Any],
+               let item = Self.mapSong(song, fallbackId: ncmStr(row["id"])) {
+                out.append(item)
+            } else if let item = Self.mapSong(row) {
+                out.append(item)
+            }
+        }
+        return out
+    }
+
+    // MARK: 歌单
+
+    func userPlaylists(userId: String) async throws -> [NeteasePlaylist] {
+        guard !userId.isEmpty else { return [] }
+        let obj = try await post("/api/user/playlist", ["uid": userId, "limit": 50, "offset": 0, "includeVideo": true])
+        try Self.checkCode(obj, fallback: "获取歌单失败")
+        let rows = obj["playlist"] as? [[String: Any]] ?? []
+        return rows.compactMap { row in
+            let id = ncmStr(row["id"])
+            guard !id.isEmpty else { return nil }
+            let creator = row["creator"] as? [String: Any] ?? [:]
+            return NeteasePlaylist(id: id,
+                                   name: ncmStr(row["name"]),
+                                   cover: ncmHTTPS(ncmStr(row["coverImgUrl"])),
+                                   trackCount: ncmInt(row["trackCount"]),
+                                   creator: ncmStr(creator["nickname"]))
+        }
+    }
+
+    func playlistSongs(id: String) async throws -> (name: String, songs: [NeteaseSong]) {
+        let obj = try await post("/api/v6/playlist/detail", ["id": id, "n": 1000, "s": 8])
+        try Self.checkCode(obj, fallback: "获取歌单详情失败")
+        let playlist = obj["playlist"] as? [String: Any] ?? [:]
+        let tracks = playlist["tracks"] as? [[String: Any]] ?? []
+        return (ncmStr(playlist["name"]), tracks.compactMap { Self.mapSong($0) })
+    }
+
+    // MARK: 播放地址 / 歌词 / 评论
+
+    func songURL(songId: String, level: String? = nil) async throws -> String {
+        let chosen = level ?? (isLoggedIn ? "exhigh" : "standard")
+        let obj = try await post("/api/song/enhance/player/url/v1", [
+            "ids": "[\(songId)]",
+            "level": chosen,
+            "encodeType": "flac"
+        ])
+        let rows = obj["data"] as? [[String: Any]] ?? []
+        guard let first = rows.first else { throw AnimeError.message("网易云未返回播放地址") }
+        let url = ncmStr(first["url"])
+        if url.isEmpty {
+            if ncmInt(first["fee"]) == 1 {
+                throw AnimeError.message("该歌曲需要网易云会员或已下架，可登录会员账号后重试")
+            }
+            throw AnimeError.message("该歌曲暂无版权或需要登录网易云账号")
+        }
+        return url
+    }
+
+    func lyrics(songId: String) async throws -> [MusicLyricLine] {
+        let obj = try await post("/api/song/lyric", ["id": songId, "lv": 1, "kv": 1, "tv": -1])
+        let lrc = obj["lrc"] as? [String: Any] ?? [:]
+        let raw = ncmStr(lrc["lyric"])
+        return Self.parseLRC(raw)
+    }
+
+    static func parseLRC(_ raw: String) -> [MusicLyricLine] {
+        guard !raw.isEmpty else { return [] }
+        let regex = try? NSRegularExpression(pattern: "\\[(\\d{1,3}):(\\d{1,2}(?:\\.\\d{1,3})?)\\]")
+        var lines: [MusicLyricLine] = []
+        for row in raw.components(separatedBy: .newlines) {
+            let line = row.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !line.isEmpty else { continue }
+            let ns = line as NSString
+            let matches = regex?.matches(in: line, range: NSRange(location: 0, length: ns.length)) ?? []
+            guard !matches.isEmpty else { continue }
+            var text = line
+            if let last = matches.last {
+                let end = last.range.location + last.range.length
+                if end < ns.length { text = ns.substring(from: end) } else { text = "" }
+            }
+            text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty { continue }
+            for m in matches where m.numberOfRanges >= 3 {
+                let minutes = Double(ns.substring(with: m.range(at: 1))) ?? 0
+                let seconds = Double(ns.substring(with: m.range(at: 2))) ?? 0
+                lines.append(MusicLyricLine(time: minutes * 60 + seconds, text: text))
+            }
+        }
+        return lines.sorted { $0.time < $1.time }
+    }
+
+    func comments(songId: String, limit: Int = 30, offset: Int = 0) async throws -> [NeteaseComment] {
+        let obj = try await post("/api/v1/resource/comments/R_SO_4_\(songId)", [
+            "rid": songId, "limit": limit, "offset": offset, "beforeTime": 0
+        ])
+        try Self.checkCode(obj, fallback: "获取评论失败")
+        func parse(_ rows: [[String: Any]], hot: Bool) -> [NeteaseComment] {
+            rows.compactMap { row in
+                let content = ncmStr(row["content"])
+                guard !content.isEmpty else { return nil }
+                let user = row["user"] as? [String: Any] ?? [:]
+                let id = ncmStr(row["commentId"]).isEmpty ? ncmStr(row["id"]) : ncmStr(row["commentId"])
+                let timeMs = ncmInt(row["time"])
+                return NeteaseComment(id: id.isEmpty ? UUID().uuidString : id,
+                                      nickname: ncmStr(user["nickname"]).isEmpty ? "网易云用户" : ncmStr(user["nickname"]),
+                                      avatar: ncmHTTPS(ncmStr(user["avatarUrl"])),
+                                      content: content,
+                                      time: Double(timeMs) / 1000.0,
+                                      likedCount: ncmInt(row["likedCount"]),
+                                      isHot: hot)
+            }
+        }
+        let hot = parse(obj["hotComments"] as? [[String: Any]] ?? [], hot: true)
+        let latest = parse(obj["comments"] as? [[String: Any]] ?? [], hot: false)
+        var seen = Set<String>()
+        return (hot + latest).filter { seen.insert($0.id).inserted }
+    }
+
+    // MARK: 登录
+
+    func loginCellphone(phone: String, password: String) async throws {
+        let trimmedPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedPhone.isEmpty, !password.isEmpty else {
+            throw AnimeError.message("请输入手机号和密码")
+        }
+        let obj = try await post("/api/w/login/cellphone", [
+            "type": "1",
+            "https": "true",
+            "phone": trimmedPhone,
+            "countrycode": "86",
+            "password": AnimeCrypto.md5Hex(password),
+            "remember": "true",
+            "secureCaptcha": ""
+        ])
+        try Self.checkCode(obj, fallback: "登录失败")
+        guard cookies["MUSIC_U"] != nil else {
+            throw AnimeError.message("登录成功但未收到 MUSIC_U Cookie，请尝试扫码登录")
+        }
+        if let p = obj["profile"] as? [String: Any] {
+            let data = NeteaseProfile(userId: ncmStr(p["userId"]),
+                                      nickname: ncmStr(p["nickname"]),
+                                      avatarUrl: ncmHTTPS(ncmStr(p["avatarUrl"])))
+            saveProfile(data)
+        } else {
+            await refreshProfile()
+        }
+    }
+
+    func qrKey() async throws -> String {
+        let obj = try await post("/api/login/qrcode/unikey", ["type": 1])
+        try Self.checkCode(obj, fallback: "获取登录二维码失败")
+        let key = ncmStr(obj["unikey"])
+        guard !key.isEmpty else { throw AnimeError.message("未获取到二维码 key") }
+        return key
+    }
+
+    func qrCheck(key: String) async throws -> (code: Int, message: String) {
+        let obj = try await post("/api/login/qrcode/client/login", ["key": key, "type": 1])
+        let code = ncmInt(obj["code"])
+        let message = ncmStr(obj["message"]).isEmpty ? ncmStr(obj["msg"]) : ncmStr(obj["message"])
+        if code == 803 {
+            await refreshProfile()
+        }
+        return (code, message)
+    }
+
+    func refreshProfile() async {
+        guard cookies["MUSIC_U"] != nil else {
+            DispatchQueue.main.async { [weak self] in
+                self?.profile = nil
+                self?.isLoggedIn = false
+            }
+            return
+        }
+        do {
+            let obj = try await post("/api/w/nuser/account/get", [:])
+            if let p = obj["profile"] as? [String: Any], !ncmStr(p["userId"]).isEmpty {
+                let data = NeteaseProfile(userId: ncmStr(p["userId"]),
+                                          nickname: ncmStr(p["nickname"]).isEmpty ? "网易云用户" : ncmStr(p["nickname"]),
+                                          avatarUrl: ncmHTTPS(ncmStr(p["avatarUrl"])))
+                saveProfile(data)
+            } else {
+                DispatchQueue.main.async { [weak self] in
+                    self?.profile = nil
+                    self?.isLoggedIn = false
+                }
+            }
+        } catch {
+            // 保持本地缓存的登录态，网络恢复后重试
+        }
+    }
+
+    private func saveProfile(_ data: NeteaseProfile) {
+        DispatchQueue.main.async { [weak self] in
+            self?.profile = data
+            self?.isLoggedIn = true
+            self?.persistProfile()
+        }
+    }
+
+    func logout() async {
+        _ = try? await post("/api/logout", [:])
+        cookies.removeAll()
+        persistCookies()
+        defaults.removeObject(forKey: Self.profileKey)
+        DispatchQueue.main.async { [weak self] in
+            self?.profile = nil
+            self?.isLoggedIn = false
+        }
+    }
+
+    // MARK: 二维码图片
+
+    static func qrImage(from text: String, size: CGFloat = 240) -> UIImage? {
+        guard let data = text.data(using: .utf8), let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(data, forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let output = filter.outputImage else { return nil }
+        let extent = output.extent
+        let scale = size / max(extent.width, extent.height)
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let context = CIContext()
+        guard let cg = context.createCGImage(scaled, from: scaled.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+}
+
+// MARK: - 音乐源辅助
+
+enum BuiltinNetease {
+    static var isLoggedIn: Bool { NeteaseSession.shared.isLoggedIn }
+}

@@ -245,12 +245,24 @@ final class MusicPlayerViewModel: ObservableObject {
                     self.updateLyricIndex(for: self.currentTime)
                 }
             }
+        } else if raw.hasPrefix("netease:") {
+            let songId = String(raw.dropFirst(8))
+            Task {
+                let loaded = (try? await NeteaseSession.shared.lyrics(songId: songId)) ?? []
+                await MainActor.run {
+                    guard myLyricToken == self.lyricLoadToken else { return }
+                    self.lyrics = loaded
+                    self.updateLyricIndex(for: self.currentTime)
+                }
+            }
         }
         Task {
             do {
                 let urlString: String
                 if raw.hasPrefix("kuwo:") {
                     urlString = try await BuiltinHanxiaoquan.playURL(songId: String(raw.dropFirst(5)))
+                } else if raw.hasPrefix("netease:") {
+                    urlString = try await NeteaseSession.shared.songURL(songId: String(raw.dropFirst(8)))
                 } else if raw.hasPrefix("http") {
                     urlString = raw
                 } else if !request.source.drpyExt.isEmpty {

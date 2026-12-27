@@ -15,51 +15,53 @@
 		00000000000000000000000C /* AnimeLibraryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000B /* AnimeLibraryViews.swift */; };
 		00000000000000000000000E /* AnimeLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000D /* AnimeLocalization.swift */; };
 		000000000000000000000010 /* AnimeMoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000F /* AnimeMoreView.swift */; };
-		000000000000000000000012 /* AnimePlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000011 /* AnimePlayerView.swift */; };
-		000000000000000000000014 /* AnimeRepublicApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000013 /* AnimeRepublicApp.swift */; };
-		000000000000000000000016 /* AnimeRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000015 /* AnimeRootView.swift */; };
-		000000000000000000000018 /* AnimeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000017 /* AnimeStore.swift */; };
-		00000000000000000000001A /* AnimeTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000019 /* AnimeTheme.swift */; };
-		00000000000000000000001C /* AnimeTipView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001B /* AnimeTipView.swift */; };
-		00000000000000000000001E /* BuiltinBasbas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001D /* BuiltinBasbas.swift */; };
-		000000000000000000000020 /* BuiltinBaxlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001F /* BuiltinBaxlan.swift */; };
-		000000000000000000000022 /* BuiltinHanju.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000021 /* BuiltinHanju.swift */; };
-		000000000000000000000024 /* BuiltinHanxiaoquan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000023 /* BuiltinHanxiaoquan.swift */; };
-		000000000000000000000026 /* BuiltinKoznak.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000025 /* BuiltinKoznak.swift */; };
-		000000000000000000000028 /* BuiltinSinzar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000027 /* BuiltinSinzar.swift */; };
-		00000000000000000000002A /* BuiltinWangwang.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000029 /* BuiltinWangwang.swift */; };
-		00000000000000000000002C /* BuiltinZoklan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002B /* BuiltinZoklan.swift */; };
-		00000000000000000000002E /* ContentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002D /* ContentService.swift */; };
-		000000000000000000000030 /* DrpyEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002F /* DrpyEngine.swift */; };
-		000000000000000000000032 /* DrpyShim.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000031 /* DrpyShim.swift */; };
-		000000000000000000000034 /* LiveTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000033 /* LiveTab.swift */; };
-		000000000000000000000036 /* MP4RemuxServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000035 /* MP4RemuxServer.swift */; };
-		000000000000000000000038 /* MediaProxyServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000037 /* MediaProxyServer.swift */; };
-		00000000000000000000003A /* MusicPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000039 /* MusicPlayerView.swift */; };
-		00000000000000000000003C /* PlayerSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003B /* PlayerSettingsView.swift */; };
-		00000000000000000000003E /* RemoteNoticePopupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003D /* RemoteNoticePopupView.swift */; };
-		000000000000000000000040 /* RemuxHLSServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003F /* RemuxHLSServer.swift */; };
-		000000000000000000000042 /* SubscriptionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000041 /* SubscriptionStore.swift */; };
-		000000000000000000000044 /* SubscriptionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000043 /* SubscriptionViews.swift */; };
-		000000000000000000000046 /* SupportChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000045 /* SupportChatView.swift */; };
-		000000000000000000000048 /* TSRemuxer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000047 /* TSRemuxer.swift */; };
-		00000000000000000000004A /* UserProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000049 /* UserProfileStore.swift */; };
-		00000000000000000000004C /* VLCPlayerScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004B /* VLCPlayerScreen.swift */; };
-		00000000000000000000005E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005D /* Assets.xcassets */; };
-		000000000000000000000062 /* MobileVLCKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 000000000000000000000061 /* MobileVLCKit.xcframework */; };
-		000000000000000000000063 /* MobileVLCKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 000000000000000000000061 /* MobileVLCKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		00000000000000000000004E /* Uyfonts11.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004D /* Uyfonts11.ttf */; };
-		000000000000000000000050 /* ch.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004F /* ch.ttf */; };
-		000000000000000000000052 /* drpy_all.js in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000051 /* drpy_all.js */; };
-		000000000000000000000054 /* kugou.js in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000053 /* kugou.js */; };
-		000000000000000000000056 /* logo.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000055 /* logo.jpg */; };
-		000000000000000000000058 /* logo.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000057 /* logo.png */; };
-		00000000000000000000005A /* sinzar.js in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000059 /* sinzar.js */; };
-		00000000000000000000005C /* uy.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005B /* uy.ttf */; };
+		000000000000000000000012 /* AnimeMusicView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000011 /* AnimeMusicView.swift */; };
+		000000000000000000000014 /* AnimePlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000013 /* AnimePlayerView.swift */; };
+		000000000000000000000016 /* AnimeRepublicApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000015 /* AnimeRepublicApp.swift */; };
+		000000000000000000000018 /* AnimeRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000017 /* AnimeRootView.swift */; };
+		00000000000000000000001A /* AnimeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000019 /* AnimeStore.swift */; };
+		00000000000000000000001C /* AnimeTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001B /* AnimeTheme.swift */; };
+		00000000000000000000001E /* AnimeTipView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001D /* AnimeTipView.swift */; };
+		000000000000000000000020 /* BuiltinBasbas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001F /* BuiltinBasbas.swift */; };
+		000000000000000000000022 /* BuiltinBaxlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000021 /* BuiltinBaxlan.swift */; };
+		000000000000000000000024 /* BuiltinHanju.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000023 /* BuiltinHanju.swift */; };
+		000000000000000000000026 /* BuiltinHanxiaoquan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000025 /* BuiltinHanxiaoquan.swift */; };
+		000000000000000000000028 /* BuiltinKoznak.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000027 /* BuiltinKoznak.swift */; };
+		00000000000000000000002A /* BuiltinNetease.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000029 /* BuiltinNetease.swift */; };
+		00000000000000000000002C /* BuiltinSinzar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002B /* BuiltinSinzar.swift */; };
+		00000000000000000000002E /* BuiltinWangwang.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002D /* BuiltinWangwang.swift */; };
+		000000000000000000000030 /* BuiltinZoklan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002F /* BuiltinZoklan.swift */; };
+		000000000000000000000032 /* ContentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000031 /* ContentService.swift */; };
+		000000000000000000000034 /* DrpyEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000033 /* DrpyEngine.swift */; };
+		000000000000000000000036 /* DrpyShim.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000035 /* DrpyShim.swift */; };
+		000000000000000000000038 /* LiveTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000037 /* LiveTab.swift */; };
+		00000000000000000000003A /* MP4RemuxServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000039 /* MP4RemuxServer.swift */; };
+		00000000000000000000003C /* MediaProxyServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003B /* MediaProxyServer.swift */; };
+		00000000000000000000003E /* MusicPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003D /* MusicPlayerView.swift */; };
+		000000000000000000000040 /* PlayerSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003F /* PlayerSettingsView.swift */; };
+		000000000000000000000042 /* RemoteNoticePopupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000041 /* RemoteNoticePopupView.swift */; };
+		000000000000000000000044 /* RemuxHLSServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000043 /* RemuxHLSServer.swift */; };
+		000000000000000000000046 /* SubscriptionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000045 /* SubscriptionStore.swift */; };
+		000000000000000000000048 /* SubscriptionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000047 /* SubscriptionViews.swift */; };
+		00000000000000000000004A /* SupportChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000049 /* SupportChatView.swift */; };
+		00000000000000000000004C /* TSRemuxer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004B /* TSRemuxer.swift */; };
+		00000000000000000000004E /* UserProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004D /* UserProfileStore.swift */; };
+		000000000000000000000050 /* VLCPlayerScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004F /* VLCPlayerScreen.swift */; };
+		000000000000000000000062 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000061 /* Assets.xcassets */; };
+		000000000000000000000066 /* MobileVLCKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 000000000000000000000065 /* MobileVLCKit.xcframework */; };
+		000000000000000000000067 /* MobileVLCKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 000000000000000000000065 /* MobileVLCKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		000000000000000000000052 /* Uyfonts11.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000051 /* Uyfonts11.ttf */; };
+		000000000000000000000054 /* ch.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000053 /* ch.ttf */; };
+		000000000000000000000056 /* drpy_all.js in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000055 /* drpy_all.js */; };
+		000000000000000000000058 /* kugou.js in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000057 /* kugou.js */; };
+		00000000000000000000005A /* logo.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000059 /* logo.jpg */; };
+		00000000000000000000005C /* logo.png in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005B /* logo.png */; };
+		00000000000000000000005E /* sinzar.js in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005D /* sinzar.js */; };
+		000000000000000000000060 /* uy.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005F /* uy.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		000000000000000000000060 /* AnimeRepublic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AnimeRepublic.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000064 /* AnimeRepublic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AnimeRepublic.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000001 /* AnimeAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeAPI.swift; sourceTree = "<group>"; };
 		000000000000000000000003 /* AnimeCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeCrypto.swift; sourceTree = "<group>"; };
 		000000000000000000000005 /* AnimeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeDetailView.swift; sourceTree = "<group>"; };
@@ -68,57 +70,59 @@
 		00000000000000000000000B /* AnimeLibraryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeLibraryViews.swift; sourceTree = "<group>"; };
 		00000000000000000000000D /* AnimeLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeLocalization.swift; sourceTree = "<group>"; };
 		00000000000000000000000F /* AnimeMoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeMoreView.swift; sourceTree = "<group>"; };
-		000000000000000000000011 /* AnimePlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimePlayerView.swift; sourceTree = "<group>"; };
-		000000000000000000000013 /* AnimeRepublicApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeRepublicApp.swift; sourceTree = "<group>"; };
-		000000000000000000000015 /* AnimeRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeRootView.swift; sourceTree = "<group>"; };
-		000000000000000000000017 /* AnimeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeStore.swift; sourceTree = "<group>"; };
-		000000000000000000000019 /* AnimeTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeTheme.swift; sourceTree = "<group>"; };
-		00000000000000000000001B /* AnimeTipView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeTipView.swift; sourceTree = "<group>"; };
-		00000000000000000000001D /* BuiltinBasbas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinBasbas.swift; sourceTree = "<group>"; };
-		00000000000000000000001F /* BuiltinBaxlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinBaxlan.swift; sourceTree = "<group>"; };
-		000000000000000000000021 /* BuiltinHanju.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinHanju.swift; sourceTree = "<group>"; };
-		000000000000000000000023 /* BuiltinHanxiaoquan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinHanxiaoquan.swift; sourceTree = "<group>"; };
-		000000000000000000000025 /* BuiltinKoznak.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinKoznak.swift; sourceTree = "<group>"; };
-		000000000000000000000027 /* BuiltinSinzar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinSinzar.swift; sourceTree = "<group>"; };
-		000000000000000000000029 /* BuiltinWangwang.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinWangwang.swift; sourceTree = "<group>"; };
-		00000000000000000000002B /* BuiltinZoklan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinZoklan.swift; sourceTree = "<group>"; };
-		00000000000000000000002D /* ContentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentService.swift; sourceTree = "<group>"; };
-		00000000000000000000002F /* DrpyEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrpyEngine.swift; sourceTree = "<group>"; };
-		000000000000000000000031 /* DrpyShim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrpyShim.swift; sourceTree = "<group>"; };
-		000000000000000000000033 /* LiveTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveTab.swift; sourceTree = "<group>"; };
-		000000000000000000000035 /* MP4RemuxServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MP4RemuxServer.swift; sourceTree = "<group>"; };
-		000000000000000000000037 /* MediaProxyServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaProxyServer.swift; sourceTree = "<group>"; };
-		000000000000000000000039 /* MusicPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicPlayerView.swift; sourceTree = "<group>"; };
-		00000000000000000000003B /* PlayerSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerSettingsView.swift; sourceTree = "<group>"; };
-		00000000000000000000003D /* RemoteNoticePopupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteNoticePopupView.swift; sourceTree = "<group>"; };
-		00000000000000000000003F /* RemuxHLSServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemuxHLSServer.swift; sourceTree = "<group>"; };
-		000000000000000000000041 /* SubscriptionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionStore.swift; sourceTree = "<group>"; };
-		000000000000000000000043 /* SubscriptionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionViews.swift; sourceTree = "<group>"; };
-		000000000000000000000045 /* SupportChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupportChatView.swift; sourceTree = "<group>"; };
-		000000000000000000000047 /* TSRemuxer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TSRemuxer.swift; sourceTree = "<group>"; };
-		000000000000000000000049 /* UserProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserProfileStore.swift; sourceTree = "<group>"; };
-		00000000000000000000004B /* VLCPlayerScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VLCPlayerScreen.swift; sourceTree = "<group>"; };
-		00000000000000000000004D /* Uyfonts11.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/Uyfonts11.ttf; sourceTree = "<group>"; };
-		00000000000000000000004F /* ch.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/ch.ttf; sourceTree = "<group>"; };
-		000000000000000000000051 /* drpy_all.js */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/drpy_all.js; sourceTree = "<group>"; };
-		000000000000000000000053 /* kugou.js */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/kugou.js; sourceTree = "<group>"; };
-		000000000000000000000055 /* logo.jpg */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/logo.jpg; sourceTree = "<group>"; };
-		000000000000000000000057 /* logo.png */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/logo.png; sourceTree = "<group>"; };
-		000000000000000000000059 /* sinzar.js */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/sinzar.js; sourceTree = "<group>"; };
-		00000000000000000000005B /* uy.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/uy.ttf; sourceTree = "<group>"; };
-		00000000000000000000005D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		00000000000000000000005F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		000000000000000000000061 /* MobileVLCKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MobileVLCKit.xcframework; path = Vendor/MobileVLCKit.xcframework; sourceTree = SOURCE_ROOT; };
+		000000000000000000000011 /* AnimeMusicView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeMusicView.swift; sourceTree = "<group>"; };
+		000000000000000000000013 /* AnimePlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimePlayerView.swift; sourceTree = "<group>"; };
+		000000000000000000000015 /* AnimeRepublicApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeRepublicApp.swift; sourceTree = "<group>"; };
+		000000000000000000000017 /* AnimeRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeRootView.swift; sourceTree = "<group>"; };
+		000000000000000000000019 /* AnimeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeStore.swift; sourceTree = "<group>"; };
+		00000000000000000000001B /* AnimeTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeTheme.swift; sourceTree = "<group>"; };
+		00000000000000000000001D /* AnimeTipView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeTipView.swift; sourceTree = "<group>"; };
+		00000000000000000000001F /* BuiltinBasbas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinBasbas.swift; sourceTree = "<group>"; };
+		000000000000000000000021 /* BuiltinBaxlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinBaxlan.swift; sourceTree = "<group>"; };
+		000000000000000000000023 /* BuiltinHanju.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinHanju.swift; sourceTree = "<group>"; };
+		000000000000000000000025 /* BuiltinHanxiaoquan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinHanxiaoquan.swift; sourceTree = "<group>"; };
+		000000000000000000000027 /* BuiltinKoznak.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinKoznak.swift; sourceTree = "<group>"; };
+		000000000000000000000029 /* BuiltinNetease.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinNetease.swift; sourceTree = "<group>"; };
+		00000000000000000000002B /* BuiltinSinzar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinSinzar.swift; sourceTree = "<group>"; };
+		00000000000000000000002D /* BuiltinWangwang.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinWangwang.swift; sourceTree = "<group>"; };
+		00000000000000000000002F /* BuiltinZoklan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinZoklan.swift; sourceTree = "<group>"; };
+		000000000000000000000031 /* ContentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentService.swift; sourceTree = "<group>"; };
+		000000000000000000000033 /* DrpyEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrpyEngine.swift; sourceTree = "<group>"; };
+		000000000000000000000035 /* DrpyShim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrpyShim.swift; sourceTree = "<group>"; };
+		000000000000000000000037 /* LiveTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveTab.swift; sourceTree = "<group>"; };
+		000000000000000000000039 /* MP4RemuxServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MP4RemuxServer.swift; sourceTree = "<group>"; };
+		00000000000000000000003B /* MediaProxyServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaProxyServer.swift; sourceTree = "<group>"; };
+		00000000000000000000003D /* MusicPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicPlayerView.swift; sourceTree = "<group>"; };
+		00000000000000000000003F /* PlayerSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerSettingsView.swift; sourceTree = "<group>"; };
+		000000000000000000000041 /* RemoteNoticePopupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteNoticePopupView.swift; sourceTree = "<group>"; };
+		000000000000000000000043 /* RemuxHLSServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemuxHLSServer.swift; sourceTree = "<group>"; };
+		000000000000000000000045 /* SubscriptionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionStore.swift; sourceTree = "<group>"; };
+		000000000000000000000047 /* SubscriptionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionViews.swift; sourceTree = "<group>"; };
+		000000000000000000000049 /* SupportChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupportChatView.swift; sourceTree = "<group>"; };
+		00000000000000000000004B /* TSRemuxer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TSRemuxer.swift; sourceTree = "<group>"; };
+		00000000000000000000004D /* UserProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserProfileStore.swift; sourceTree = "<group>"; };
+		00000000000000000000004F /* VLCPlayerScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VLCPlayerScreen.swift; sourceTree = "<group>"; };
+		000000000000000000000051 /* Uyfonts11.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/Uyfonts11.ttf; sourceTree = "<group>"; };
+		000000000000000000000053 /* ch.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/ch.ttf; sourceTree = "<group>"; };
+		000000000000000000000055 /* drpy_all.js */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/drpy_all.js; sourceTree = "<group>"; };
+		000000000000000000000057 /* kugou.js */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/kugou.js; sourceTree = "<group>"; };
+		000000000000000000000059 /* logo.jpg */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/logo.jpg; sourceTree = "<group>"; };
+		00000000000000000000005B /* logo.png */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/logo.png; sourceTree = "<group>"; };
+		00000000000000000000005D /* sinzar.js */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/sinzar.js; sourceTree = "<group>"; };
+		00000000000000000000005F /* uy.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/uy.ttf; sourceTree = "<group>"; };
+		000000000000000000000061 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		000000000000000000000063 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		000000000000000000000065 /* MobileVLCKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MobileVLCKit.xcframework; path = Vendor/MobileVLCKit.xcframework; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		00000000000000000000006C /* Embed Frameworks */ = {
+		000000000000000000000070 /* Embed Frameworks */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 10;
 			files = (
-				000000000000000000000063 /* MobileVLCKit.xcframework in Embed Frameworks */,
+				000000000000000000000067 /* MobileVLCKit.xcframework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -126,27 +130,27 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		00000000000000000000006A /* Frameworks */ = {
+		00000000000000000000006E /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				000000000000000000000062 /* MobileVLCKit.xcframework in Frameworks */,
+				000000000000000000000066 /* MobileVLCKit.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		000000000000000000000064 = {
+		000000000000000000000068 = {
 			isa = PBXGroup;
 			children = (
-				000000000000000000000065 /* AnimeRepublic */,
-				000000000000000000000061 /* MobileVLCKit.xcframework */,
-				000000000000000000000066 /* Products */,
+				000000000000000000000069 /* AnimeRepublic */,
+				000000000000000000000065 /* MobileVLCKit.xcframework */,
+				00000000000000000000006A /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		000000000000000000000065 /* AnimeRepublic */ = {
+		000000000000000000000069 /* AnimeRepublic */ = {
 			isa = PBXGroup;
 			children = (
 				000000000000000000000001 /* AnimeAPI.swift */,
@@ -157,54 +161,56 @@
 				00000000000000000000000B /* AnimeLibraryViews.swift */,
 				00000000000000000000000D /* AnimeLocalization.swift */,
 				00000000000000000000000F /* AnimeMoreView.swift */,
-				000000000000000000000011 /* AnimePlayerView.swift */,
-				000000000000000000000013 /* AnimeRepublicApp.swift */,
-				000000000000000000000015 /* AnimeRootView.swift */,
-				000000000000000000000017 /* AnimeStore.swift */,
-				000000000000000000000019 /* AnimeTheme.swift */,
-				00000000000000000000001B /* AnimeTipView.swift */,
-				00000000000000000000001D /* BuiltinBasbas.swift */,
-				00000000000000000000001F /* BuiltinBaxlan.swift */,
-				000000000000000000000021 /* BuiltinHanju.swift */,
-				000000000000000000000023 /* BuiltinHanxiaoquan.swift */,
-				000000000000000000000025 /* BuiltinKoznak.swift */,
-				000000000000000000000027 /* BuiltinSinzar.swift */,
-				000000000000000000000029 /* BuiltinWangwang.swift */,
-				00000000000000000000002B /* BuiltinZoklan.swift */,
-				00000000000000000000002D /* ContentService.swift */,
-				00000000000000000000002F /* DrpyEngine.swift */,
-				000000000000000000000031 /* DrpyShim.swift */,
-				000000000000000000000033 /* LiveTab.swift */,
-				000000000000000000000035 /* MP4RemuxServer.swift */,
-				000000000000000000000037 /* MediaProxyServer.swift */,
-				000000000000000000000039 /* MusicPlayerView.swift */,
-				00000000000000000000003B /* PlayerSettingsView.swift */,
-				00000000000000000000003D /* RemoteNoticePopupView.swift */,
-				00000000000000000000003F /* RemuxHLSServer.swift */,
-				000000000000000000000041 /* SubscriptionStore.swift */,
-				000000000000000000000043 /* SubscriptionViews.swift */,
-				000000000000000000000045 /* SupportChatView.swift */,
-				000000000000000000000047 /* TSRemuxer.swift */,
-				000000000000000000000049 /* UserProfileStore.swift */,
-				00000000000000000000004B /* VLCPlayerScreen.swift */,
-				00000000000000000000005D /* Assets.xcassets */,
-				00000000000000000000005F /* Info.plist */,
-				00000000000000000000004D /* Uyfonts11.ttf */,
-				00000000000000000000004F /* ch.ttf */,
-				000000000000000000000051 /* drpy_all.js */,
-				000000000000000000000053 /* kugou.js */,
-				000000000000000000000055 /* logo.jpg */,
-				000000000000000000000057 /* logo.png */,
-				000000000000000000000059 /* sinzar.js */,
-				00000000000000000000005B /* uy.ttf */,
+				000000000000000000000011 /* AnimeMusicView.swift */,
+				000000000000000000000013 /* AnimePlayerView.swift */,
+				000000000000000000000015 /* AnimeRepublicApp.swift */,
+				000000000000000000000017 /* AnimeRootView.swift */,
+				000000000000000000000019 /* AnimeStore.swift */,
+				00000000000000000000001B /* AnimeTheme.swift */,
+				00000000000000000000001D /* AnimeTipView.swift */,
+				00000000000000000000001F /* BuiltinBasbas.swift */,
+				000000000000000000000021 /* BuiltinBaxlan.swift */,
+				000000000000000000000023 /* BuiltinHanju.swift */,
+				000000000000000000000025 /* BuiltinHanxiaoquan.swift */,
+				000000000000000000000027 /* BuiltinKoznak.swift */,
+				000000000000000000000029 /* BuiltinNetease.swift */,
+				00000000000000000000002B /* BuiltinSinzar.swift */,
+				00000000000000000000002D /* BuiltinWangwang.swift */,
+				00000000000000000000002F /* BuiltinZoklan.swift */,
+				000000000000000000000031 /* ContentService.swift */,
+				000000000000000000000033 /* DrpyEngine.swift */,
+				000000000000000000000035 /* DrpyShim.swift */,
+				000000000000000000000037 /* LiveTab.swift */,
+				000000000000000000000039 /* MP4RemuxServer.swift */,
+				00000000000000000000003B /* MediaProxyServer.swift */,
+				00000000000000000000003D /* MusicPlayerView.swift */,
+				00000000000000000000003F /* PlayerSettingsView.swift */,
+				000000000000000000000041 /* RemoteNoticePopupView.swift */,
+				000000000000000000000043 /* RemuxHLSServer.swift */,
+				000000000000000000000045 /* SubscriptionStore.swift */,
+				000000000000000000000047 /* SubscriptionViews.swift */,
+				000000000000000000000049 /* SupportChatView.swift */,
+				00000000000000000000004B /* TSRemuxer.swift */,
+				00000000000000000000004D /* UserProfileStore.swift */,
+				00000000000000000000004F /* VLCPlayerScreen.swift */,
+				000000000000000000000061 /* Assets.xcassets */,
+				000000000000000000000063 /* Info.plist */,
+				000000000000000000000051 /* Uyfonts11.ttf */,
+				000000000000000000000053 /* ch.ttf */,
+				000000000000000000000055 /* drpy_all.js */,
+				000000000000000000000057 /* kugou.js */,
+				000000000000000000000059 /* logo.jpg */,
+				00000000000000000000005B /* logo.png */,
+				00000000000000000000005D /* sinzar.js */,
+				00000000000000000000005F /* uy.ttf */,
 			);
 			path = AnimeRepublic;
 			sourceTree = "<group>";
 		};
-		000000000000000000000066 /* Products */ = {
+		00000000000000000000006A /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				000000000000000000000060 /* AnimeRepublic.app */,
+				000000000000000000000064 /* AnimeRepublic.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -212,14 +218,14 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		000000000000000000000067 /* AnimeRepublic */ = {
+		00000000000000000000006B /* AnimeRepublic */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 00000000000000000000006E /* Build configuration list for PBXNativeTarget "AnimeRepublic" */;
+			buildConfigurationList = 000000000000000000000072 /* Build configuration list for PBXNativeTarget "AnimeRepublic" */;
 			buildPhases = (
-				000000000000000000000069 /* Sources */,
-				00000000000000000000006A /* Frameworks */,
-				00000000000000000000006C /* Embed Frameworks */,
-				00000000000000000000006B /* Resources */,
+				00000000000000000000006D /* Sources */,
+				00000000000000000000006E /* Frameworks */,
+				000000000000000000000070 /* Embed Frameworks */,
+				00000000000000000000006F /* Resources */,
 			);
 			buildRules = (
 			);
@@ -227,25 +233,25 @@
 			);
 			name = AnimeRepublic;
 			productName = AnimeRepublic;
-			productReference = 000000000000000000000060 /* AnimeRepublic.app */;
+			productReference = 000000000000000000000064 /* AnimeRepublic.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		000000000000000000000068 /* Project object */ = {
+		00000000000000000000006C /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 1500;
 				LastUpgradeCheck = 1500;
 				TargetAttributes = {
-					000000000000000000000067 = {
+					00000000000000000000006B = {
 						CreatedOnToolsVersion = 15.0;
 					};
 				};
 			};
-			buildConfigurationList = 00000000000000000000006D /* Build configuration list for PBXProject "AnimeRepublic" */;
+			buildConfigurationList = 000000000000000000000071 /* Build configuration list for PBXProject "AnimeRepublic" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -254,37 +260,37 @@
 				Base,
 				"zh-Hans",
 			);
-			mainGroup = 000000000000000000000064;
-			productRefGroup = 000000000000000000000066 /* Products */;
+			mainGroup = 000000000000000000000068;
+			productRefGroup = 00000000000000000000006A /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				000000000000000000000067 /* AnimeRepublic */,
+				00000000000000000000006B /* AnimeRepublic */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		00000000000000000000006B /* Resources */ = {
+		00000000000000000000006F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				00000000000000000000005E /* Assets.xcassets in Resources */,
-				00000000000000000000004E /* Uyfonts11.ttf in Resources */,
-				000000000000000000000050 /* ch.ttf in Resources */,
-				000000000000000000000052 /* drpy_all.js in Resources */,
-				000000000000000000000054 /* kugou.js in Resources */,
-				000000000000000000000056 /* logo.jpg in Resources */,
-				000000000000000000000058 /* logo.png in Resources */,
-				00000000000000000000005A /* sinzar.js in Resources */,
-				00000000000000000000005C /* uy.ttf in Resources */,
+				000000000000000000000062 /* Assets.xcassets in Resources */,
+				000000000000000000000052 /* Uyfonts11.ttf in Resources */,
+				000000000000000000000054 /* ch.ttf in Resources */,
+				000000000000000000000056 /* drpy_all.js in Resources */,
+				000000000000000000000058 /* kugou.js in Resources */,
+				00000000000000000000005A /* logo.jpg in Resources */,
+				00000000000000000000005C /* logo.png in Resources */,
+				00000000000000000000005E /* sinzar.js in Resources */,
+				000000000000000000000060 /* uy.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		000000000000000000000069 /* Sources */ = {
+		00000000000000000000006D /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -296,43 +302,45 @@
 				00000000000000000000000C /* AnimeLibraryViews.swift in Sources */,
 				00000000000000000000000E /* AnimeLocalization.swift in Sources */,
 				000000000000000000000010 /* AnimeMoreView.swift in Sources */,
-				000000000000000000000012 /* AnimePlayerView.swift in Sources */,
-				000000000000000000000014 /* AnimeRepublicApp.swift in Sources */,
-				000000000000000000000016 /* AnimeRootView.swift in Sources */,
-				000000000000000000000018 /* AnimeStore.swift in Sources */,
-				00000000000000000000001A /* AnimeTheme.swift in Sources */,
-				00000000000000000000001C /* AnimeTipView.swift in Sources */,
-				00000000000000000000001E /* BuiltinBasbas.swift in Sources */,
-				000000000000000000000020 /* BuiltinBaxlan.swift in Sources */,
-				000000000000000000000022 /* BuiltinHanju.swift in Sources */,
-				000000000000000000000024 /* BuiltinHanxiaoquan.swift in Sources */,
-				000000000000000000000026 /* BuiltinKoznak.swift in Sources */,
-				000000000000000000000028 /* BuiltinSinzar.swift in Sources */,
-				00000000000000000000002A /* BuiltinWangwang.swift in Sources */,
-				00000000000000000000002C /* BuiltinZoklan.swift in Sources */,
-				00000000000000000000002E /* ContentService.swift in Sources */,
-				000000000000000000000030 /* DrpyEngine.swift in Sources */,
-				000000000000000000000032 /* DrpyShim.swift in Sources */,
-				000000000000000000000034 /* LiveTab.swift in Sources */,
-				000000000000000000000036 /* MP4RemuxServer.swift in Sources */,
-				000000000000000000000038 /* MediaProxyServer.swift in Sources */,
-				00000000000000000000003A /* MusicPlayerView.swift in Sources */,
-				00000000000000000000003C /* PlayerSettingsView.swift in Sources */,
-				00000000000000000000003E /* RemoteNoticePopupView.swift in Sources */,
-				000000000000000000000040 /* RemuxHLSServer.swift in Sources */,
-				000000000000000000000042 /* SubscriptionStore.swift in Sources */,
-				000000000000000000000044 /* SubscriptionViews.swift in Sources */,
-				000000000000000000000046 /* SupportChatView.swift in Sources */,
-				000000000000000000000048 /* TSRemuxer.swift in Sources */,
-				00000000000000000000004A /* UserProfileStore.swift in Sources */,
-				00000000000000000000004C /* VLCPlayerScreen.swift in Sources */,
+				000000000000000000000012 /* AnimeMusicView.swift in Sources */,
+				000000000000000000000014 /* AnimePlayerView.swift in Sources */,
+				000000000000000000000016 /* AnimeRepublicApp.swift in Sources */,
+				000000000000000000000018 /* AnimeRootView.swift in Sources */,
+				00000000000000000000001A /* AnimeStore.swift in Sources */,
+				00000000000000000000001C /* AnimeTheme.swift in Sources */,
+				00000000000000000000001E /* AnimeTipView.swift in Sources */,
+				000000000000000000000020 /* BuiltinBasbas.swift in Sources */,
+				000000000000000000000022 /* BuiltinBaxlan.swift in Sources */,
+				000000000000000000000024 /* BuiltinHanju.swift in Sources */,
+				000000000000000000000026 /* BuiltinHanxiaoquan.swift in Sources */,
+				000000000000000000000028 /* BuiltinKoznak.swift in Sources */,
+				00000000000000000000002A /* BuiltinNetease.swift in Sources */,
+				00000000000000000000002C /* BuiltinSinzar.swift in Sources */,
+				00000000000000000000002E /* BuiltinWangwang.swift in Sources */,
+				000000000000000000000030 /* BuiltinZoklan.swift in Sources */,
+				000000000000000000000032 /* ContentService.swift in Sources */,
+				000000000000000000000034 /* DrpyEngine.swift in Sources */,
+				000000000000000000000036 /* DrpyShim.swift in Sources */,
+				000000000000000000000038 /* LiveTab.swift in Sources */,
+				00000000000000000000003A /* MP4RemuxServer.swift in Sources */,
+				00000000000000000000003C /* MediaProxyServer.swift in Sources */,
+				00000000000000000000003E /* MusicPlayerView.swift in Sources */,
+				000000000000000000000040 /* PlayerSettingsView.swift in Sources */,
+				000000000000000000000042 /* RemoteNoticePopupView.swift in Sources */,
+				000000000000000000000044 /* RemuxHLSServer.swift in Sources */,
+				000000000000000000000046 /* SubscriptionStore.swift in Sources */,
+				000000000000000000000048 /* SubscriptionViews.swift in Sources */,
+				00000000000000000000004A /* SupportChatView.swift in Sources */,
+				00000000000000000000004C /* TSRemuxer.swift in Sources */,
+				00000000000000000000004E /* UserProfileStore.swift in Sources */,
+				000000000000000000000050 /* VLCPlayerScreen.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		00000000000000000000006F /* Debug */ = {
+		000000000000000000000073 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -360,7 +368,7 @@
 			};
 			name = Debug;
 		};
-		000000000000000000000070 /* Release */ = {
+		000000000000000000000074 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -383,13 +391,13 @@
 			};
 			name = Release;
 		};
-		000000000000000000000071 /* Debug */ = {
+		000000000000000000000075 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 130;
+				CURRENT_PROJECT_VERSION = 131;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AnimeRepublic/Info.plist;
@@ -406,7 +414,7 @@
 					"-lxml2",
 					"-liconv",
 				);
-				MARKETING_VERSION = 1.8.61;
+				MARKETING_VERSION = 1.8.62;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -416,13 +424,13 @@
 			};
 			name = Debug;
 		};
-		000000000000000000000072 /* Release */ = {
+		000000000000000000000076 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 130;
+				CURRENT_PROJECT_VERSION = 131;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AnimeRepublic/Info.plist;
@@ -439,7 +447,7 @@
 					"-lxml2",
 					"-liconv",
 				);
-				MARKETING_VERSION = 1.8.61;
+				MARKETING_VERSION = 1.8.62;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -452,25 +460,25 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		00000000000000000000006D /* Build configuration list for PBXProject "AnimeRepublic" */ = {
+		000000000000000000000071 /* Build configuration list for PBXProject "AnimeRepublic" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				00000000000000000000006F /* Debug */,
-				000000000000000000000070 /* Release */,
+				000000000000000000000073 /* Debug */,
+				000000000000000000000074 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		00000000000000000000006E /* Build configuration list for PBXNativeTarget "AnimeRepublic" */ = {
+		000000000000000000000072 /* Build configuration list for PBXNativeTarget "AnimeRepublic" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				000000000000000000000071 /* Debug */,
-				000000000000000000000072 /* Release */,
+				000000000000000000000075 /* Debug */,
+				000000000000000000000076 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = 000000000000000000000068 /* Project object */;
+	rootObject = 00000000000000000000006C /* Project object */;
 }
