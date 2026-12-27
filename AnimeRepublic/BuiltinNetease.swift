@@ -70,6 +70,7 @@ final class NeteaseSession: ObservableObject {
     @Published private(set) var profile: NeteaseProfile?
     @Published private(set) var isLoggedIn: Bool = false
     @Published private(set) var pendingVerifyURL: String?
+    @Published var remoteBase: String = ""
 
     private var cookies: [String: String] = [:]
     private let deviceId: String
@@ -78,6 +79,7 @@ final class NeteaseSession: ObservableObject {
     private static let cookieKey = "anime.netease.cookie"
     private static let profileKey = "anime.netease.profile"
     private static let deviceKey = "anime.netease.deviceId"
+    private static let remoteBaseKey = "anime.netease.remoteBase"
 
     private let session: URLSession
     private let userAgent = "NeteaseMusic 9.0.90/5038 (iPhone; iOS 16.2; zh_CN)"
@@ -104,6 +106,7 @@ final class NeteaseSession: ObservableObject {
            let savedProfile = try? JSONDecoder().decode(NeteaseProfile.self, from: data) {
             profile = savedProfile
         }
+        remoteBase = defaults.string(forKey: Self.remoteBaseKey) ?? ""
         isLoggedIn = cookies["MUSIC_U"] != nil
 
         let config = URLSessionConfiguration.ephemeral
@@ -112,6 +115,76 @@ final class NeteaseSession: ObservableObject {
         config.httpShouldSetCookies = false
         config.httpCookieAcceptPolicy = .never
         self.session = URLSession(configuration: config, delegate: AnimeSessionDelegate.shared, delegateQueue: nil)
+    }
+
+    private var activeRemoteBase: String {
+        let value = remoteBase.isEmpty ? (UserDefaults.standard.string(forKey: Self.remoteBaseKey) ?? "") : remoteBase
+        return value.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func setRemoteBase(_ raw: String) {
+        var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        while value.hasSuffix("/") { value.removeLast() }
+        if !value.isEmpty && !value.lowercased().hasPrefix("http") { value = "http://" + value }
+        UserDefaults.standard.set(value, forKey: Self.remoteBaseKey)
+        if Thread.isMainThread {
+            remoteBase = value
+        } else {
+            DispatchQueue.main.async { [weak self] in self?.remoteBase = value }
+        }
+    }
+
+    private func mergeCookieString(_ raw: String) {
+        var changed = false
+        for pair in raw.split(separator: ";") {
+            let parts = pair.split(separator: "=", maxSplits: 1).map { String($0).trimmingCharacters(in: .whitespaces) }
+            if parts.count == 2, !parts[0].isEmpty {
+                cookies[parts[0]] = parts[1]
+                changed = true
+            }
+        }
+        guard changed else { return }
+        persistCookies()
+        let loggedIn = cookies["MUSIC_U"] != nil
+        DispatchQueue.main.async { [weak self] in self?.isLoggedIn = loggedIn }
+    }
+
+    private func remoteCall(_ path: String, _ params: [String: String] = [:]) async throws -> [String: Any] {
+        let base = activeRemoteBase
+        var cleaned = path
+        while cleaned.hasPrefix("/") { cleaned.removeFirst() }
+        guard let baseURL = URL(string: base) else {
+            throw AnimeError.message("自建 API 地址无效")
+        }
+        let targetURL = baseURL.appendingPathComponent(cleaned)
+        guard var components = URLComponents(url: targetURL, resolvingAgainstBaseURL: false) else {
+            throw AnimeError.message("自建 API 地址无效")
+        }
+        if !params.isEmpty {
+            components.queryItems = params.map { URLQueryItem(name: $0.key, value: $0.value) }
+        }
+        guard let url = components.url else {
+            throw AnimeError.message("自建 API 地址无效")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 18
+        request.setValue(cookieString(), forHTTPHeaderField: "Cookie")
+        request.setValue("GreasyTV-iOS", forHTTPHeaderField: "User-Agent")
+        let (body, response) = try await session.data(for: request)
+        if let http = response as? HTTPURLResponse {
+            absorbCookies(from: http, url: url)
+            if http.statusCode >= 400 {
+                throw AnimeError.message("自建 API 返回 HTTP \(http.statusCode)")
+            }
+        }
+        guard let obj = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            throw AnimeError.message("自建 API 返回数据格式异常")
+        }
+        if let cookie = obj["cookie"] as? String, !cookie.isEmpty {
+            mergeCookieString(cookie)
+        }
+        return obj
     }
 
     // MARK: Cookie / Header
@@ -259,11 +332,11 @@ final class NeteaseSession: ObservableObject {
     private static func checkCode(_ obj: [String: Any], fallback: String) throws {
         let code = ncmInt(obj["code"])
         if code != 200 {
-            if code == 301 { throw AnimeError.message("网易云需要登录账号") }
+            if code == 301 { throw AnimeError.message(L("网易云需要登录账号")) }
             if code == -462 {
                 let block = ((obj["data"] as? [String: Any])?["blockText"] as? String)?
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                throw AnimeError.message(block.isEmpty ? "网易云触发安全验证，请尝试验证码登录或稍后重试" : block)
+                throw AnimeError.message(block.isEmpty ? L("网易云触发安全验证，请尝试验证码登录或稍后重试") : block)
             }
             var message = ncmStr(obj["message"])
             if message.isEmpty { message = ncmStr(obj["msg"]) }
@@ -319,10 +392,17 @@ final class NeteaseSession: ObservableObject {
     func search(keywords: String, limit: Int = 30, offset: Int = 0) async throws -> (songs: [NeteaseSong], total: Int) {
         let keyword = keywords.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !keyword.isEmpty else { return ([], 0) }
-        let obj = try await post("/api/cloudsearch/pc", [
-            "s": keyword, "type": 1, "limit": limit, "offset": offset, "total": true
-        ])
-        try Self.checkCode(obj, fallback: "搜索失败")
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/cloudsearch", [
+                "keywords": keyword, "type": "1", "limit": "\(limit)", "offset": "\(offset)"
+            ])
+        } else {
+            obj = try await post("/api/cloudsearch/pc", [
+                "s": keyword, "type": 1, "limit": limit, "offset": offset, "total": true
+            ])
+        }
+        try Self.checkCode(obj, fallback: L("搜索失败"))
         let result = obj["result"] as? [String: Any] ?? [:]
         let rows = result["songs"] as? [[String: Any]] ?? []
         let songs = rows.compactMap { Self.mapSong($0) }
@@ -331,8 +411,13 @@ final class NeteaseSession: ObservableObject {
     }
 
     func recommendSongs(limit: Int = 20) async throws -> [NeteaseSong] {
-        let obj = try await post("/api/personalized/newsong", ["type": "recommend", "limit": limit, "areaId": 0])
-        try Self.checkCode(obj, fallback: "获取推荐失败")
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/personalized/newsong", ["limit": "\(limit)"])
+        } else {
+            obj = try await post("/api/personalized/newsong", ["type": "recommend", "limit": limit, "areaId": 0])
+        }
+        try Self.checkCode(obj, fallback: L("获取推荐失败"))
         let rows = obj["result"] as? [[String: Any]] ?? []
         var out: [NeteaseSong] = []
         for row in rows {
@@ -350,8 +435,13 @@ final class NeteaseSession: ObservableObject {
 
     func userPlaylists(userId: String) async throws -> [NeteasePlaylist] {
         guard !userId.isEmpty else { return [] }
-        let obj = try await post("/api/user/playlist", ["uid": userId, "limit": 50, "offset": 0, "includeVideo": true])
-        try Self.checkCode(obj, fallback: "获取歌单失败")
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/user/playlist", ["uid": userId, "limit": "50", "offset": "0"])
+        } else {
+            obj = try await post("/api/user/playlist", ["uid": userId, "limit": 50, "offset": 0, "includeVideo": true])
+        }
+        try Self.checkCode(obj, fallback: L("获取歌单失败"))
         let rows = obj["playlist"] as? [[String: Any]] ?? []
         return rows.compactMap { row in
             let id = ncmStr(row["id"])
@@ -366,8 +456,13 @@ final class NeteaseSession: ObservableObject {
     }
 
     func playlistSongs(id: String) async throws -> (name: String, songs: [NeteaseSong]) {
-        let obj = try await post("/api/v6/playlist/detail", ["id": id, "n": 1000, "s": 8])
-        try Self.checkCode(obj, fallback: "获取歌单详情失败")
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/playlist/detail", ["id": id])
+        } else {
+            obj = try await post("/api/v6/playlist/detail", ["id": id, "n": 1000, "s": 8])
+        }
+        try Self.checkCode(obj, fallback: L("获取歌单详情失败"))
         let playlist = obj["playlist"] as? [String: Any] ?? [:]
         let tracks = playlist["tracks"] as? [[String: Any]] ?? []
         return (ncmStr(playlist["name"]), tracks.compactMap { Self.mapSong($0) })
@@ -377,27 +472,37 @@ final class NeteaseSession: ObservableObject {
 
     func songURL(songId: String, level: String? = nil) async throws -> String {
         let chosen = level ?? (isLoggedIn ? "exhigh" : "standard")
-        let obj = try await post("/api/song/enhance/player/url/v1", [
-            "ids": "[\(songId)]",
-            "level": chosen,
-            "encodeType": "flac"
-        ])
-        try Self.checkCode(obj, fallback: "获取播放地址失败")
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/song/url/v1", ["id": songId, "level": chosen])
+        } else {
+            obj = try await post("/api/song/enhance/player/url/v1", [
+                "ids": "[\(songId)]",
+                "level": chosen,
+                "encodeType": "flac"
+            ])
+        }
+        try Self.checkCode(obj, fallback: L("获取播放地址失败"))
         let rows = obj["data"] as? [[String: Any]] ?? []
-        guard let first = rows.first else { throw AnimeError.message("网易云未返回播放地址") }
+        guard let first = rows.first else { throw AnimeError.message(L("网易云未返回播放地址")) }
         let url = ncmStr(first["url"])
         if url.isEmpty {
             if ncmInt(first["fee"]) == 1 {
-                throw AnimeError.message("该歌曲需要网易云会员或已下架，可登录会员账号后重试")
+                throw AnimeError.message(L("该歌曲需要网易云会员或已下架，可登录会员账号后重试"))
             }
-            throw AnimeError.message("该歌曲暂无版权或需要登录网易云账号")
+            throw AnimeError.message(L("该歌曲暂无版权或需要登录网易云账号"))
         }
         return url
     }
 
     func lyrics(songId: String) async throws -> [MusicLyricLine] {
-        let obj = try await post("/api/song/lyric", ["id": songId, "lv": 1, "kv": 1, "tv": -1])
-        try Self.checkCode(obj, fallback: "获取歌词失败")
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/lyric", ["id": songId])
+        } else {
+            obj = try await post("/api/song/lyric", ["id": songId, "lv": 1, "kv": 1, "tv": -1])
+        }
+        try Self.checkCode(obj, fallback: L("获取歌词失败"))
         let lrc = obj["lrc"] as? [String: Any] ?? [:]
         let raw = ncmStr(lrc["lyric"])
         return Self.parseLRC(raw)
@@ -430,10 +535,15 @@ final class NeteaseSession: ObservableObject {
     }
 
     func comments(songId: String, limit: Int = 30, offset: Int = 0) async throws -> [NeteaseComment] {
-        let obj = try await post("/api/v1/resource/comments/R_SO_4_\(songId)", [
-            "rid": songId, "limit": limit, "offset": offset, "beforeTime": 0
-        ])
-        try Self.checkCode(obj, fallback: "获取评论失败")
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/comment/music", ["id": songId, "limit": "\(limit)", "offset": "\(offset)"])
+        } else {
+            obj = try await post("/api/v1/resource/comments/R_SO_4_\(songId)", [
+                "rid": songId, "limit": limit, "offset": offset, "beforeTime": 0
+            ])
+        }
+        try Self.checkCode(obj, fallback: L("获取评论失败"))
         func parse(_ rows: [[String: Any]], hot: Bool) -> [NeteaseComment] {
             rows.compactMap { row in
                 let content = ncmStr(row["content"])
@@ -442,7 +552,7 @@ final class NeteaseSession: ObservableObject {
                 let id = ncmStr(row["commentId"]).isEmpty ? ncmStr(row["id"]) : ncmStr(row["commentId"])
                 let timeMs = ncmInt(row["time"])
                 return NeteaseComment(id: id.isEmpty ? UUID().uuidString : id,
-                                      nickname: ncmStr(user["nickname"]).isEmpty ? "网易云用户" : ncmStr(user["nickname"]),
+                                      nickname: ncmStr(user["nickname"]).isEmpty ? L("网易云用户") : ncmStr(user["nickname"]),
                                       avatar: ncmHTTPS(ncmStr(user["avatarUrl"])),
                                       content: content,
                                       time: Double(timeMs) / 1000.0,
@@ -461,25 +571,31 @@ final class NeteaseSession: ObservableObject {
     func loginCellphone(phone: String, password: String) async throws {
         let trimmedPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedPhone.isEmpty, !password.isEmpty else {
-            throw AnimeError.message("请输入手机号和密码")
+            throw AnimeError.message(L("请输入手机号和密码"))
         }
-        let obj = try await post("/api/w/login/cellphone", [
-            "type": "1",
-            "https": "true",
-            "phone": trimmedPhone,
-            "countrycode": "86",
-            "password": AnimeCrypto.md5Hex(password),
-            "remember": "true",
-            "secureCaptcha": ""
-        ])
+        DispatchQueue.main.async { [weak self] in self?.pendingVerifyURL = nil }
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/login/cellphone", ["phone": trimmedPhone, "password": password])
+        } else {
+            obj = try await post("/api/w/login/cellphone", [
+                "type": "1",
+                "https": "true",
+                "phone": trimmedPhone,
+                "countrycode": "86",
+                "password": AnimeCrypto.md5Hex(password),
+                "remember": "true",
+                "secureCaptcha": ""
+            ])
+        }
         if ncmInt(obj["code"]) == -462 {
             captureVerifyURL(obj)
-            throw AnimeError.message("网易云触发安全验证，请改用验证码登录或稍后重试")
+            throw AnimeError.message(L("网易云触发安全验证，请改用验证码登录或稍后重试"))
         }
-        try Self.checkCode(obj, fallback: "登录失败")
+        try Self.checkCode(obj, fallback: L("登录失败"))
         DispatchQueue.main.async { [weak self] in self?.pendingVerifyURL = nil }
         guard cookies["MUSIC_U"] != nil else {
-            throw AnimeError.message("登录成功但未收到 MUSIC_U Cookie，请尝试扫码登录")
+            throw AnimeError.message(L("登录成功但未收到 MUSIC_U Cookie，请尝试扫码登录"))
         }
         if let p = obj["profile"] as? [String: Any] {
             let data = NeteaseProfile(userId: ncmStr(p["userId"]),
@@ -494,21 +610,26 @@ final class NeteaseSession: ObservableObject {
     /// 发送短信验证码（验证码登录）
     func sendCaptcha(phone: String) async throws {
         let trimmedPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedPhone.isEmpty else { throw AnimeError.message("请输入手机号") }
+        guard !trimmedPhone.isEmpty else { throw AnimeError.message(L("请输入手机号")) }
         let base: [String: Any] = [
             "ctcode": "86",
             "secrete": "music_middleuser_pclogin",
             "cellphone": trimmedPhone
         ]
+        if !activeRemoteBase.isEmpty {
+            let obj = try await remoteCall("/captcha/sent", ["phone": trimmedPhone])
+            try Self.checkCode(obj, fallback: L("验证码发送失败"))
+            return
+        }
         do {
             let obj = try await post("/api/middle/captcha/sent/v1", base.merging(["scene": "0"]) { _, new in new })
-            try Self.checkCode(obj, fallback: "验证码发送失败")
+            try Self.checkCode(obj, fallback: L("验证码发送失败"))
         } catch {
             let primaryError = error
             // 旧版发送接口兜底
             do {
                 let obj = try await post("/api/sms/captcha/sent", base)
-                try Self.checkCode(obj, fallback: "验证码发送失败")
+                try Self.checkCode(obj, fallback: L("验证码发送失败"))
             } catch {
                 throw primaryError
             }
@@ -519,27 +640,33 @@ final class NeteaseSession: ObservableObject {
     func loginCellphoneCaptcha(phone: String, captcha: String) async throws {
         let trimmedPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedCode = captcha.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedPhone.isEmpty else { throw AnimeError.message("请输入手机号") }
-        guard !trimmedCode.isEmpty else { throw AnimeError.message("请输入短信验证码") }
-        let obj = try await post("/api/w/login/cellphone", [
-            "type": "1",
-            "https": "true",
-            "phone": trimmedPhone,
-            "countrycode": "86",
-            "captcha": trimmedCode,
-            "remember": "true",
-            "secureCaptcha": ""
-        ])
+        guard !trimmedPhone.isEmpty else { throw AnimeError.message(L("请输入手机号")) }
+        guard !trimmedCode.isEmpty else { throw AnimeError.message(L("请输入短信验证码")) }
+        DispatchQueue.main.async { [weak self] in self?.pendingVerifyURL = nil }
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/login/cellphone", ["phone": trimmedPhone, "captcha": trimmedCode])
+        } else {
+            obj = try await post("/api/w/login/cellphone", [
+                "type": "1",
+                "https": "true",
+                "phone": trimmedPhone,
+                "countrycode": "86",
+                "captcha": trimmedCode,
+                "remember": "true",
+                "secureCaptcha": ""
+            ])
+        }
         if ncmInt(obj["code"]) == -462 {
             captureVerifyURL(obj)
             let block = ((obj["data"] as? [String: Any])?["blockText"] as? String)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            throw AnimeError.message(block.isEmpty ? "网易云触发安全验证，请稍后重试或更换网络" : block)
+            throw AnimeError.message(block.isEmpty ? L("网易云触发安全验证，请稍后重试或更换网络") : block)
         }
-        try Self.checkCode(obj, fallback: "验证码登录失败")
+        try Self.checkCode(obj, fallback: L("验证码登录失败"))
         DispatchQueue.main.async { [weak self] in self?.pendingVerifyURL = nil }
         guard cookies["MUSIC_U"] != nil else {
-            throw AnimeError.message("登录成功但未收到 MUSIC_U Cookie，请尝试扫码登录")
+            throw AnimeError.message(L("登录成功但未收到 MUSIC_U Cookie，请尝试扫码登录"))
         }
         if let p = obj["profile"] as? [String: Any] {
             let data = NeteaseProfile(userId: ncmStr(p["userId"]),
@@ -552,15 +679,31 @@ final class NeteaseSession: ObservableObject {
     }
 
     func qrKey() async throws -> String {
-        let obj = try await post("/api/login/qrcode/unikey", ["type": 1])
-        try Self.checkCode(obj, fallback: "获取登录二维码失败")
-        let key = ncmStr(obj["unikey"])
-        guard !key.isEmpty else { throw AnimeError.message("未获取到二维码 key") }
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/login/qr/key", ["type": "3"])
+        } else {
+            obj = try await post("/api/login/qrcode/unikey", ["type": 3])
+        }
+        try Self.checkCode(obj, fallback: L("获取登录二维码失败"))
+        var key = ncmStr(obj["unikey"])
+        if key.isEmpty, let data = obj["data"] as? [String: Any] {
+            key = ncmStr(data["unikey"])
+            if key.isEmpty, let inner = data["data"] as? [String: Any] {
+                key = ncmStr(inner["unikey"])
+            }
+        }
+        guard !key.isEmpty else { throw AnimeError.message(L("未获取到二维码 key")) }
         return key
     }
 
     func qrCheck(key: String) async throws -> (code: Int, message: String) {
-        let obj = try await post("/api/login/qrcode/client/login", ["key": key, "type": 1])
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/login/qr/check", ["key": key, "type": "3"])
+        } else {
+            obj = try await post("/api/login/qrcode/client/login", ["key": key, "type": 3])
+        }
         let code = ncmInt(obj["code"])
         var message = ncmStr(obj["message"]).isEmpty ? ncmStr(obj["msg"]) : ncmStr(obj["message"])
         if code == -462 && message.isEmpty {
@@ -581,10 +724,15 @@ final class NeteaseSession: ObservableObject {
             return
         }
         do {
-            let obj = try await post("/api/w/nuser/account/get", [:])
+            let obj: [String: Any]
+            if !activeRemoteBase.isEmpty {
+                obj = try await remoteCall("/user/account")
+            } else {
+                obj = try await post("/api/w/nuser/account/get", [:])
+            }
             if let p = obj["profile"] as? [String: Any], !ncmStr(p["userId"]).isEmpty {
                 let data = NeteaseProfile(userId: ncmStr(p["userId"]),
-                                          nickname: ncmStr(p["nickname"]).isEmpty ? "网易云用户" : ncmStr(p["nickname"]),
+                                          nickname: ncmStr(p["nickname"]).isEmpty ? L("网易云用户") : ncmStr(p["nickname"]),
                                           avatarUrl: ncmHTTPS(ncmStr(p["avatarUrl"])))
                 saveProfile(data)
             } else {
@@ -607,7 +755,11 @@ final class NeteaseSession: ObservableObject {
     }
 
     func logout() async {
-        _ = try? await post("/api/logout", [:])
+        if !activeRemoteBase.isEmpty {
+            _ = try? await remoteCall("/logout")
+        } else {
+            _ = try? await post("/api/logout", [:])
+        }
         cookies.removeAll()
         persistCookies()
         defaults.removeObject(forKey: Self.profileKey)
