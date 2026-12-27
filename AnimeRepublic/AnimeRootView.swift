@@ -245,12 +245,12 @@ struct AnimeTabBar: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            // 托盘：胶囊弧度，使用原选中胶囊的白色 tint 玻璃材质
+            // 托盘：与 Dock 上方音乐播放器相同的原生 .regular 液态玻璃
             Capsule(style: .continuous)
                 .fill(.clear)
                 .frame(maxWidth: .infinity)
                 .frame(height: barHeight)
-                .glassEffect(.regular.tint(Color.white.opacity(0.20)), in: .capsule)
+                .glassEffect(.regular, in: .capsule)
                 .shadow(color: Color.black.opacity(0.06), radius: 16, x: 0, y: 7)
 
             // 选中项胶囊：使用原托盘的无 tint 玻璃材质（仅随点击切换移动）
