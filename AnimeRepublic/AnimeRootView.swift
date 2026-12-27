@@ -253,6 +253,8 @@ private struct TabBarFontBridge: UIViewControllerRepresentable {
     }
 
     final class Controller: UIViewController {
+        private var sizedItems = Set<ObjectIdentifier>()
+
         override func loadView() {
             view = UIView()
             view.backgroundColor = .clear
@@ -289,6 +291,14 @@ private struct TabBarFontBridge: UIViewControllerRepresentable {
                     for item in bar.items ?? [] {
                         item.setTitleTextAttributes([.font: font], for: .normal)
                         item.setTitleTextAttributes([.font: font], for: .selected)
+                        let itemID = ObjectIdentifier(item)
+                        if !sizedItems.contains(itemID) {
+                            item.image = smallerTabIcon(item.image)
+                            if item.selectedImage != nil {
+                                item.selectedImage = smallerTabIcon(item.selectedImage)
+                            }
+                            sizedItems.insert(itemID)
+                        }
                     }
                     let itemAppearance = UITabBarItemAppearance()
                     itemAppearance.normal.titleTextAttributes = [.font: font]
@@ -307,6 +317,21 @@ private struct TabBarFontBridge: UIViewControllerRepresentable {
                     bar.setNeedsLayout()
                 }
             }
+        }
+
+        /// 仅缩小底部 TabBar 图标，文字尺寸与字体保持不变
+        private func smallerTabIcon(_ image: UIImage?) -> UIImage? {
+            guard let image else { return nil }
+            let config = UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold)
+            if let configured = image.applyingSymbolConfiguration(config) {
+                return configured.withRenderingMode(.alwaysTemplate)
+            }
+            let size = CGSize(width: image.size.width * 0.82, height: image.size.height * 0.82)
+            let renderer = UIGraphicsImageRenderer(size: size)
+            let resized = renderer.image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            return resized.withRenderingMode(.alwaysTemplate)
         }
     }
 }
