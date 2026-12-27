@@ -83,6 +83,7 @@ struct AnimeRootView: View {
                 tabPage(.settings) { AnimeSettingsView() }
             }
             .tint(AnimeColor.blue)
+            .background(TabBarFontBridge())
         }
         .overlay {
             if remoteStore.isDeviceBlocked {
@@ -169,7 +170,12 @@ struct AnimeRootView: View {
     private func tabPage<Content: View>(_ item: AnimeTab, @ViewBuilder content: () -> Content) -> some View {
         content()
             .tabItem {
-                Label(item.title, systemImage: item.icon)
+                Label {
+                    Text(item.title)
+                        .font(AnimeFont.s(size: 10.5))
+                } icon: {
+                    Image(systemName: item.icon)
+                }
             }
             .tag(item)
             .badge(item == .settings && (remoteStore.hasUnreadNotice || remoteStore.remoteSupportUnread > 0) ? 1 : 0)
@@ -233,5 +239,74 @@ extension AnimeRootView {
         }
         .transition(.opacity)
         .zIndex(999)
+    }
+}
+
+/// 将全局自定义字体应用到系统 TabView / UITabBarController 的标题项（不改动液态玻璃背景）。
+private struct TabBarFontBridge: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller {
+        Controller()
+    }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.applyFont()
+    }
+
+    final class Controller: UIViewController {
+        override func loadView() {
+            view = UIView()
+            view.backgroundColor = .clear
+            view.isUserInteractionEnabled = false
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            applyFont()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                self?.applyFont()
+            }
+        }
+
+        func applyFont() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                let font = AnimeFont.tabBarUIFont(size: 10.5)
+                let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                let windows = scenes.flatMap { $0.windows }
+                var rootViews: [UIView] = windows.compactMap { $0.rootViewController?.view }
+                if let ownView = self.view { rootViews.append(ownView) }
+                var bars: [UITabBar] = []
+                var visited = Set<ObjectIdentifier>()
+                func walk(_ view: UIView) {
+                    let id = ObjectIdentifier(view)
+                    guard !visited.contains(id) else { return }
+                    visited.insert(id)
+                    if let bar = view as? UITabBar { bars.append(bar) }
+                    for sub in view.subviews { walk(sub) }
+                }
+                rootViews.forEach(walk)
+                for bar in bars {
+                    for item in bar.items ?? [] {
+                        item.setTitleTextAttributes([.font: font], for: .normal)
+                        item.setTitleTextAttributes([.font: font], for: .selected)
+                    }
+                    let itemAppearance = UITabBarItemAppearance()
+                    itemAppearance.normal.titleTextAttributes = [.font: font]
+                    itemAppearance.selected.titleTextAttributes = [.font: font]
+                    let appearance = bar.standardAppearance
+                    appearance.stackedLayoutAppearance = itemAppearance
+                    appearance.inlineLayoutAppearance = itemAppearance
+                    appearance.compactInlineLayoutAppearance = itemAppearance
+                    bar.standardAppearance = appearance
+                    if let scrollAppearance = bar.scrollEdgeAppearance {
+                        scrollAppearance.stackedLayoutAppearance = itemAppearance
+                        scrollAppearance.inlineLayoutAppearance = itemAppearance
+                        scrollAppearance.compactInlineLayoutAppearance = itemAppearance
+                        bar.scrollEdgeAppearance = scrollAppearance
+                    }
+                    bar.setNeedsLayout()
+                }
+            }
+        }
     }
 }

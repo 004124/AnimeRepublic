@@ -442,9 +442,28 @@ enum AnimeFont {
         UIBarButtonItem.appearance().setTitleTextAttributes([.font: buttonFont], for: .normal)
         UIBarButtonItem.appearance().setTitleTextAttributes([.font: buttonFont], for: .highlighted)
         // 系统 TabView / UITabBarController 的底部标题同样使用全局自定义字体
-        let tabFont = (useCustom ? customUIFont(size: 10.5) : nil) ?? UIFont.systemFont(ofSize: 10.5, weight: .medium)
+        let tabFont = tabBarUIFont(size: 10.5)
+        let tabItemAppearance = UITabBarItemAppearance()
+        tabItemAppearance.normal.titleTextAttributes = [.font: tabFont]
+        tabItemAppearance.selected.titleTextAttributes = [.font: tabFont]
+        tabItemAppearance.disabled.titleTextAttributes = [.font: tabFont]
+        let tabAppearance = UITabBarAppearance()
+        tabAppearance.configureWithDefaultBackground()
+        tabAppearance.stackedLayoutAppearance = tabItemAppearance
+        tabAppearance.inlineLayoutAppearance = tabItemAppearance
+        tabAppearance.compactInlineLayoutAppearance = tabItemAppearance
+        let tabBar = UITabBar.appearance()
+        tabBar.standardAppearance = tabAppearance
+        tabBar.scrollEdgeAppearance = tabAppearance
         UITabBarItem.appearance().setTitleTextAttributes([.font: tabFont], for: .normal)
         UITabBarItem.appearance().setTitleTextAttributes([.font: tabFont], for: .selected)
+    }
+
+    static func tabBarUIFont(size: CGFloat = 10.5) -> UIFont {
+        if LangStore.current != .en, let font = customUIFont(size: size) {
+            return font
+        }
+        return UIFont.systemFont(ofSize: size, weight: .medium)
     }
 
     private static func uiFont(from cg: CGFont?, size: CGFloat) -> UIFont? {
