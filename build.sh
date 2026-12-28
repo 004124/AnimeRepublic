@@ -8,20 +8,7 @@ OUT="AnimeRepublic-unsigned.ipa"
 BUILD="build"
 
 rm -rf "$BUILD" "$OUT"
-mkdir -p "$BUILD" Vendor
-
-if [ ! -d Vendor/MobileVLCKit.xcframework ]; then
-  echo "==> 下载 MobileVLCKit XCFramework（支持 MKV/AVI/FLV/RMVB 等格式）"
-  curl -fL --retry 2 "https://instaply-public-libs.s3.eu-west-1.amazonaws.com/ios/MobileVLCKit.xcframework.zip" -o "$BUILD/MobileVLCKit.xcframework.zip"
-  unzip -q "$BUILD/MobileVLCKit.xcframework.zip" -d "$BUILD/vlc-unzip"
-  VLC_XC=$(find "$BUILD/vlc-unzip" -maxdepth 3 -name "MobileVLCKit.xcframework" -type d | head -1)
-  if [ -z "$VLC_XC" ]; then
-    echo "!! 未找到解压后的 MobileVLCKit.xcframework"
-    exit 1
-  fi
-  rm -rf Vendor/MobileVLCKit.xcframework
-  cp -R "$VLC_XC" Vendor/MobileVLCKit.xcframework
-fi
+mkdir -p "$BUILD"
 
 echo "==> 编译 (Release, arm64, 不签名)"
 xcodebuild \
@@ -30,13 +17,13 @@ xcodebuild \
   -derivedDataPath "$BUILD/DerivedData" \
   -resolvePackageDependencies
 
-# 修复 FFmpegKit 自带 libshaderc_combined.framework 的非法 CFBundleIdentifier（含下划线），
+# 修复 libshaderc_combined.framework 可能存在的非法 CFBundleIdentifier（含下划线），
 # 否则 Xcode 26 的 Validate 阶段会以 "invalid CFBundleIdentifier" 直接判定构建失败。
 for SCAN_DIR in "$BUILD/DerivedData" "$HOME/Library/Developer/Xcode/DerivedData"; do
   [ -d "$SCAN_DIR" ] || continue
-  find "$SCAN_DIR" -path "*libshaderc_combined.framework/Info.plist" -print0 2>/dev/null | while IFS= read -r -d '' plist; do
+  find "$SCAN_DIR" -ipath "*libshaderc_combined.framework/Info.plist" -print0 2>/dev/null | while IFS= read -r -d '' plist; do
     chmod u+w "$plist" 2>/dev/null || true
-    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.kintan.ksplayer.libshaderc.combined" "$plist" 2>/dev/null || true
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.mpvkit.libshaderc.combined" "$plist" 2>/dev/null || true
   done || true
 done
 

@@ -31,7 +31,7 @@ struct LiveChannelRef: Hashable {
 // MARK: - 播放器视图模型
 
 final class AnimePlayerViewModel: ObservableObject {
-    let player = AVPlayer()
+    let mpv = MPVPlayerController()
     let request: PlayRequest
 
     @Published var isPlaying = false
@@ -44,30 +44,48 @@ final class AnimePlayerViewModel: ObservableObject {
     @Published var currentIndex: Int
     @Published var liveIndex: Int
     @Published var resolvedURL: String = ""
-    @Published var ksRequest: VLCPlaybackRequest?
-    @Published var vlcRequest: VLCPlaybackRequest?
 
     var onSaveProgress: ((Double, Double, Int, Bool) -> Void)?
 
-    private var timeObserver: Any?
-    private var endObserver: NSObjectProtocol?
-    private var statusObserver: NSKeyValueObservation?
     private var hideTimer: Timer?
     private var saveTimer: Timer?
     private var lastInteraction = Date()
     private var loadToken = 0
-    private var savedOnExit = false
-    private var remuxServer: RemuxHLSServer?
-    private var mp4RemuxServer: MP4RemuxHLSServer?
-    private var mediaProxy: MediaProxyServer?
 
     init(request: PlayRequest) {
         self.request = request
         self.currentIndex = request.startIndex
         self.liveIndex = request.liveIndex
-        player.allowsExternalPlayback = true
         prepareAudioSession()
-        addTimeObserver()
+        mpv.onTimeUpdate = { [weak self] time, total in
+            guard let self else { return }
+            if time.isFinite && time >= 0 { self.currentTime = time }
+            if total.isFinite && total > 0 { self.duration = total }
+        }
+        mpv.onPlayingChanged = { [weak self] playing in
+            self?.isPlaying = playing
+        }
+        mpv.onLoadingChanged = { [weak self] loading in
+            self?.isLoading = loading
+        }
+        mpv.onBuffering = { [weak self] buffering in
+            guard let self else { return }
+            if buffering {
+                self.isLoading = true
+            } else if self.errorText == nil {
+                self.isLoading = false
+            }
+        }
+        mpv.onError = { [weak self] message in
+            guard let self else { return }
+            self.isLoading = false
+            self.isPlaying = false
+            self.errorText = message
+        }
+        mpv.onEOF = { [weak self] in
+            guard let self else { return }
+            if !self.isLoading { self.nextEpisode(auto: true) }
+        }
         hideTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             self?.hideTick()
         }
@@ -78,12 +96,9 @@ final class AnimePlayerViewModel: ObservableObject {
 
     deinit {
         save(completed: false)
-        stopPlayback()
         hideTimer?.invalidate()
         saveTimer?.invalidate()
-        if let timeObserver { player.removeTimeObserver(timeObserver) }
-        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
-        statusObserver?.invalidate()
+        mpv.shutdown()
     }
 
     /// 离开播放页：保存进度并立即停止播放（防止回到首页/其它页面还有声音）
@@ -94,25 +109,9 @@ final class AnimePlayerViewModel: ObservableObject {
 
     private func stopPlayback() {
         loadToken += 1
-        remuxServer?.stop()
-        remuxServer = nil
-        mp4RemuxServer?.stop()
-        mp4RemuxServer = nil
-        mediaProxy?.stop()
-        mediaProxy = nil
-        player.pause()
-        player.replaceCurrentItem(with: nil)
+        mpv.stopPlayback()
         isPlaying = false
         isLoading = false
-        if let timeObserver {
-            player.removeTimeObserver(timeObserver)
-            self.timeObserver = nil
-        }
-        if let endObserver {
-            NotificationCenter.default.removeObserver(endObserver)
-            self.endObserver = nil
-        }
-        statusObserver?.invalidate()
         hideTimer?.invalidate()
         saveTimer?.invalidate()
     }
@@ -129,26 +128,27 @@ final class AnimePlayerViewModel: ObservableObject {
 
     func togglePlay() {
         if isPlaying {
-            player.pause()
+            mpv.pause()
             isPlaying = false
         } else {
             if duration > 0 && currentTime >= duration - 0.3 {
                 seek(to: 0)
             }
-            player.playImmediately(atRate: Float(speed))
+            mpv.play()
             isPlaying = true
         }
     }
 
     func seek(to value: Double) {
-        let clamped = min(max(value, 0), max(duration, 0))
-        player.seek(to: CMTime(seconds: clamped, preferredTimescale: 600))
+        let upper = duration > 0 ? duration : max(value, 0)
+        let clamped = min(max(value, 0), max(upper, 0))
+        mpv.seek(to: clamped)
         currentTime = clamped
     }
 
     func setSpeed(_ value: Double) {
         speed = value
-        if isPlaying { player.rate = Float(value) }
+        mpv.setSpeed(value)
     }
 
     func nextEpisode(auto: Bool = false) {
@@ -225,251 +225,46 @@ final class AnimePlayerViewModel: ObservableObject {
         try? AVAudioSession.sharedInstance().setActive(true)
     }
 
-    private func addTimeObserver() {
-        let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
-        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
-            guard let self else { return }
-            let seconds = CMTimeGetSeconds(time)
-            if seconds.isFinite && seconds >= 0 {
-                self.currentTime = seconds
-            }
-            if let itemDuration = self.player.currentItem?.duration {
-                let total = CMTimeGetSeconds(itemDuration)
-                if total.isFinite && total > 0 {
-                    self.duration = total
-                }
-            }
-        }
-    }
+    /// 解析当前集的实际播放地址（drpy / 内置源 / kuwo / 直链 / 默认 API）
+    private func resolveURLString(index: Int) async throws -> String {
+        let episode = request.source.episodes[index]
+        let vid = request.animeId
+        let play = request.source.play
+        let quality = request.source.quality
 
-    struct HLSProbeResult {
-        let mediaURL: URL
-        let isHEVC: Bool
-        let needsVLC: Bool
-    }
-
-    /// 解析 HLS：跟随 302 与 master playlist，选出真实媒体 m3u8，并判断 HEVC / 不兼容音频（AC3/EAC3/DTS）。
-    static func probeHLS(_ url: URL) async -> HLSProbeResult? {
-        var current = url
-        var text = ""
-        var masterNeedsVLC = false
-        for _ in 0..<3 {
-            var preq = URLRequest(url: current)
-            preq.timeoutInterval = 8
-            preq.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
-            guard let (pd, presp) = try? await URLSession.shared.data(for: preq), !pd.isEmpty else { return nil }
-            // 直播源经常 302 到其它域名的真实 m3u8，后续相对路径必须基于重定向后的最终地址解析
-            if let finalURL = presp.url { current = finalURL }
-            text = String(data: pd, encoding: .utf8) ?? String(decoding: pd, as: UTF8.self)
-            guard text.contains("#EXTM3U") else { return nil }
-            let lowerMaster = text.lowercased()
-            if lowerMaster.contains("ac-3") || lowerMaster.contains("ec-3") || lowerMaster.contains("dtsc") || lowerMaster.contains("dtsh") || lowerMaster.contains("dtsl") || lowerMaster.contains("dtsx") {
-                masterNeedsVLC = true
+        if request.isLive, request.liveChannels.indices.contains(liveIndex) {
+            return request.liveChannels[liveIndex].url
+        }
+        if !request.source.drpyExt.isEmpty {
+            let epId = request.source.directURLs.indices.contains(index)
+                ? request.source.directURLs[index]
+                : (request.source.episodes.indices.contains(index) ? request.source.episodes[index] : episode)
+            return try await DrpyEngine.shared.playURL(ext: request.source.drpyExt,
+                                                       flag: request.source.play,
+                                                       id: epId)
+        }
+        if request.source.directURLs.indices.contains(index) {
+            let raw = request.source.directURLs[index]
+            if raw.hasPrefix("sinzar://") {
+                let s = String(raw.dropFirst("sinzar://".count))
+                let parts = s.split(separator: "/").map(String.init)
+                let movieID = parts.first ?? vid
+                let setIndex = parts.count > 1 ? (Int(parts[1]) ?? index + 1) : index + 1
+                return try await BuiltinSinzar.resolvePlayURL(movieID: movieID, setIndex: setIndex)
             }
-            if text.contains("#EXT-X-STREAM-INF") {
-                guard let variant = TSRemuxer.bestVariantURL(text, base: current), variant != current else { return nil }
-                current = variant
-                continue
+            if raw.hasPrefix("koznak://") {
+                let rest = String(raw.dropFirst("koznak://".count))
+                let parts = rest.split(separator: "/", maxSplits: 1).map(String.init)
+                let videoID = parts.first ?? vid
+                let epIndex = parts.count > 1 ? (Int(parts[1]) ?? index) : index
+                return try await BuiltinKoznak.resolvePlayURL(videoID: videoID, index: epIndex)
             }
-            break
-        }
-        guard text.contains("#EXTM3U") else { return nil }
-        if text.contains("EXT-X-MAP") {
-            return HLSProbeResult(mediaURL: current, isHEVC: false, needsVLC: masterNeedsVLC)
-        }
-        let lines = text.components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty && !$0.hasPrefix("#") }
-        for first in lines.prefix(2) {
-            guard let segURL = URL(string: first, relativeTo: current)?.absoluteURL else { continue }
-            var sreq = URLRequest(url: segURL)
-            sreq.timeoutInterval = 8
-            sreq.setValue("bytes=0-524287", forHTTPHeaderField: "Range")
-            sreq.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
-            guard let (sd, _) = try? await URLSession.shared.data(for: sreq), !sd.isEmpty else { continue }
-            let bytes = [UInt8](sd)
-            let hevc = tsContainsHEVC(bytes)
-            let unsupportedAudio = tsHasUnsupportedAudio(bytes)
-            if hevc || unsupportedAudio || masterNeedsVLC {
-                return HLSProbeResult(mediaURL: current, isHEVC: hevc, needsVLC: true)
+            if raw.hasPrefix("kuwo:") {
+                return try await BuiltinHanxiaoquan.playURL(songId: String(raw.dropFirst(5)))
             }
+            return raw
         }
-        return HLSProbeResult(mediaURL: current, isHEVC: false, needsVLC: masterNeedsVLC)
-    }
-
-    static func isHEVCTSPlaylist(_ url: URL) async -> Bool {
-        await probeHLS(url)?.isHEVC ?? false
-    }
-
-    /// 解析 TS 的 PAT/PMT，判断是否有 stream_type 0x24 (HEVC)
-    static func tsContainsHEVC(_ data: [UInt8]) -> Bool {
-        let n = data.count
-        var off = 0
-        var pmtPid: Int? = nil
-        while off + 188 <= n {
-            if data[off] != 0x47 { off += 1; continue }
-            let pid = ((Int(data[off + 1]) & 0x1f) << 8) | Int(data[off + 2])
-            let pusi = (data[off + 1] & 0x40) != 0
-            let afc = (data[off + 3] >> 4) & 3
-            var p = off + 4
-            if afc & 2 != 0 {
-                let alen = Int(data[off + 4])
-                p += 1 + alen
-            }
-            if pusi && p < off + 188 && afc & 1 != 0 {
-                let ptr = Int(data[p])
-                p += 1 + ptr
-                if pid == 0 && p + 8 <= off + 188 {
-                    let secLen = ((Int(data[p + 1]) & 0x0f) << 8) | Int(data[p + 2])
-                    let end = min(p + 3 + secLen - 4, off + 188)
-                    var q = p + 8
-                    while q + 4 <= end {
-                        let prog = (Int(data[q]) << 8) | Int(data[q + 1])
-                        let mapPid = ((Int(data[q + 2]) & 0x1f) << 8) | Int(data[q + 3])
-                        if prog != 0 { pmtPid = mapPid }
-                        q += 4
-                    }
-                } else if let target = pmtPid, pid == target && p + 12 <= off + 188 {
-                    let secLen = ((Int(data[p + 1]) & 0x0f) << 8) | Int(data[p + 2])
-                    let end = min(p + 3 + secLen - 4, off + 188)
-                    let progInfoLen = ((Int(data[p + 10]) & 0x0f) << 8) | Int(data[p + 11])
-                    var q = p + 12 + progInfoLen
-                    while q + 5 <= end {
-                        let st = data[q]
-                        if st == 0x24 { return true }
-                        let esLen = ((Int(data[q + 3]) & 0x0f) << 8) | Int(data[q + 4])
-                        q += 5 + esLen
-                    }
-                    return false
-                }
-            }
-            off += 188
-        }
-        return false
-    }
-
-    /// 检测 TS PMT 中是否存在 AVPlayer 不支持的音频类型（AC3 0x81 / EAC3 0x87 / DTS 等）
-    static func tsHasUnsupportedAudio(_ data: [UInt8]) -> Bool {
-        let n = data.count
-        var off = 0
-        var pmtPid: Int? = nil
-        while off + 188 <= n {
-            if data[off] != 0x47 { off += 1; continue }
-            let pid = ((Int(data[off + 1]) & 0x1f) << 8) | Int(data[off + 2])
-            let pusi = (data[off + 1] & 0x40) != 0
-            let afc = (data[off + 3] >> 4) & 3
-            var p = off + 4
-            if afc & 2 != 0 && p < off + 188 {
-                let alen = Int(data[off + 4])
-                p += 1 + alen
-            }
-            if pusi && p < off + 188 && afc & 1 != 0 {
-                let ptr = Int(data[p])
-                p += 1 + ptr
-                if pid == 0 && p + 8 <= off + 188 {
-                    let secLen = ((Int(data[p + 1]) & 0x0f) << 8) | Int(data[p + 2])
-                    let end = min(p + 3 + secLen - 4, off + 188)
-                    var q = p + 8
-                    while q + 4 <= end {
-                        let prog = (Int(data[q]) << 8) | Int(data[q + 1])
-                        let mapPid = ((Int(data[q + 2]) & 0x1f) << 8) | Int(data[q + 3])
-                        if prog != 0 { pmtPid = mapPid }
-                        q += 4
-                    }
-                } else if let target = pmtPid, pid == target && p + 12 <= off + 188 {
-                    let secLen = ((Int(data[p + 1]) & 0x0f) << 8) | Int(data[p + 2])
-                    let end = min(p + 3 + secLen - 4, off + 188)
-                    let progInfoLen = ((Int(data[p + 10]) & 0x0f) << 8) | Int(data[p + 11])
-                    var q = p + 12 + progInfoLen
-                    while q + 5 <= end {
-                        let st = data[q]
-                        // 0x03/0x04 MPEG Audio、0x0f AAC ADTS、0x11 LATM AAC 可由 AVPlayer 播放
-                        let supportedAudio: Set<UInt8> = [0x03, 0x04, 0x0f, 0x11]
-                        let videoTypes: Set<UInt8> = [0x01, 0x02, 0x10, 0x1b, 0x24, 0x42, 0xea]
-                        if !videoTypes.contains(st) && !supportedAudio.contains(st) && (st == 0x81 || st == 0x87 || st == 0x8a || st == 0x82 || st == 0x85 || st == 0x86) {
-                            return true
-                        }
-                        let esLen = ((Int(data[q + 3]) & 0x0f) << 8) | Int(data[q + 4])
-                        q += 5 + esLen
-                    }
-                    return false
-                }
-            }
-            off += 188
-        }
-        return false
-    }
-
-    static func assetOptions(for url: URL) -> [String: Any] {
-        let host = url.host?.lowercased() ?? ""
-        var headerFields: [String: String] = ["User-Agent": AnimeAPI.ua]
-        // 小红书 CDN（xhscdn）带其它 Referer 会返回 403，必须不带或带小红书自己的
-        if host.contains("xhscdn") || host.contains("xiaohongshu") {
-            headerFields["Referer"] = "https://www.xiaohongshu.com/"
-        }
-        if host.contains("kuwo") {
-            headerFields["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            headerFields["Referer"] = "https://www.kuwo.cn/"
-        }
-        var options: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": headerFields]
-        let ext = url.pathExtension.lowercased()
-        // 伪装成图片扩展名的 MP4（image/png 等），或小红书 CDN 的无扩展名 MP4：强制按 video/mp4 解析
-        if ["png", "jpg", "jpeg", "webp", "gif", "bmp"].contains(ext) || host.contains("xhscdn") {
-            options["AVURLAssetOutOfBandMIMETypeKey"] = "video/mp4"
-        }
-        return options
-    }
-
-    /// 检查 MP4 等直链里的视频轨是否能被 AVPlayer 解码。
-    /// AVPlayer 只认 hvc1 标签的 HEVC、H.264/avc1/avc3、MPEG-4 Part2；
-    /// hev1 标签的 HEVC、VP9、AV1、4:2:2/4:4:4 等类型会被 AVPlayer 静默丢视频轨——结果就是有声音没画面。
-    static func avPlayerVideoTrackState(asset: AVAsset) async -> Bool? {
-        guard let tracks = try? await asset.loadTracks(withMediaType: .video) else { return nil }
-        if tracks.isEmpty { return nil }
-        for track in tracks {
-            guard let descs = try? await track.load(.formatDescriptions) else { continue }
-            for desc in descs {
-                let codec = CMFormatDescriptionGetMediaSubType(desc)
-                if codec == kCMVideoCodecType_H264
-                    || codec == kCMVideoCodecType_HEVC
-                    || codec == kCMVideoCodecType_MPEG4Video {
-                    let dims = CMVideoFormatDescriptionGetDimensions(desc)
-                    if dims.width > 0 && dims.height > 0 { return true }
-                }
-            }
-        }
-        return false
-    }
-
-    private func switchToKSPlayer(reason: String? = nil) {
-        guard ksRequest == nil, vlcRequest == nil, let u = URL(string: resolvedURL), !resolvedURL.isEmpty else {
-            if let reason { errorText = reason }
-            return
-        }
-        let opts = AnimePlayerViewModel.assetOptions(for: u)
-        let hdr = opts["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
-        let epName = request.source.episodes.indices.contains(currentIndex) ? request.source.episodes[currentIndex] : ""
-        player.pause()
-        isPlaying = false
-        player.replaceCurrentItem(with: nil)
-        errorText = nil
-        ksRequest = makeVLCRequest(urlString: resolvedURL, episodeName: epName, headers: hdr)
-    }
-
-    /// KSPlayer 解码失败时降级到 VLCKit 备用播放器
-    func fallbackToVLC(from request: VLCPlaybackRequest) {
-        guard vlcRequest == nil else { return }
-        ksRequest = nil
-        vlcRequest = request
-    }
-
-    private func makeVLCRequest(urlString: String, episodeName: String, headers: [String: String]) -> VLCPlaybackRequest {
-        VLCPlaybackRequest(url: urlString,
-                           title: request.animeName + (episodeName.isEmpty ? "" : " · " + episodeName),
-                           headers: headers,
-                           episodes: request.isLive ? [] : request.source.episodes,
-                           currentIndex: request.isLive ? 0 : currentIndex,
-                           isLive: request.isLive)
+        return try await AnimeAPI.resolvePlayURL(vid: vid, play: play, episode: episode, quality: quality)
     }
 
     private func load(index: Int, resume: Double) {
@@ -481,151 +276,19 @@ final class AnimePlayerViewModel: ObservableObject {
         errorText = nil
         currentTime = 0
         duration = 0
-        if ksRequest != nil { ksRequest = nil }
-        if vlcRequest != nil { vlcRequest = nil }
-        player.pause()
-        player.replaceCurrentItem(with: nil)
-
-        let episode = request.source.episodes[index]
-        let vid = request.animeId
-        let play = request.source.play
-        let quality = request.source.quality
+        mpv.stopPlayback()
 
         Task {
             do {
-                let urlString: String
-                if request.isLive, request.liveChannels.indices.contains(liveIndex) {
-                    urlString = request.liveChannels[liveIndex].url
-                } else if !request.source.drpyExt.isEmpty {
-                    let epId = request.source.directURLs.indices.contains(index)
-                        ? request.source.directURLs[index]
-                        : (request.source.episodes.indices.contains(index) ? request.source.episodes[index] : episode)
-                    urlString = try await DrpyEngine.shared.playURL(ext: request.source.drpyExt,
-                                                                    flag: request.source.play,
-                                                                    id: epId)
-                } else if request.source.directURLs.indices.contains(index),
-                          request.source.directURLs[index].hasPrefix("sinzar://") {
-                    let raw = String(request.source.directURLs[index].dropFirst("sinzar://".count))
-                    let parts = raw.split(separator: "/").map(String.init)
-                    let movieID = parts.first ?? vid
-                    let setIndex = parts.count > 1 ? (Int(parts[1]) ?? index + 1) : index + 1
-                    urlString = try await BuiltinSinzar.resolvePlayURL(movieID: movieID, setIndex: setIndex)
-                } else if request.source.directURLs.indices.contains(index),
-                          request.source.directURLs[index].hasPrefix("koznak://") {
-                    let raw = request.source.directURLs[index]
-                    let rest = String(raw.dropFirst("koznak://".count))
-                    let parts = rest.split(separator: "/", maxSplits: 1).map(String.init)
-                    let videoID = parts.first ?? vid
-                    let epIndex = parts.count > 1 ? (Int(parts[1]) ?? index) : index
-                    urlString = try await BuiltinKoznak.resolvePlayURL(videoID: videoID, index: epIndex)
-                } else if request.source.directURLs.indices.contains(index) {
-                    let raw = request.source.directURLs[index]
-                    if raw.hasPrefix("kuwo:") {
-                        urlString = try await BuiltinHanxiaoquan.playURL(songId: String(raw.dropFirst(5)))
-                    } else {
-                        urlString = raw
-                    }
-                } else {
-                    urlString = try await AnimeAPI.resolvePlayURL(vid: vid, play: play, episode: episode, quality: quality)
-                }
+                let urlString = try await resolveURLString(index: index)
                 guard let url = URL(string: urlString) else {
                     throw AnimeError.message("播放地址无效")
                 }
-                self.resolvedURL = urlString
-
-                // AVPlayer 不支持的封装格式先交给 KSPlayer（KSMEPlayer/FFmpeg），失败再降级 VLCKit
-                let vlcExts: Set<String> = ["mkv", "avi", "flv", "rmvb", "rm", "wmv", "mov", "ts", "webm", "mpg", "mpeg", "3gp", "m4v", "ogv"]
-                let ext = url.pathExtension.lowercased()
-                let lowerURL = urlString.lowercased()
-                let useVLC = vlcExts.contains(ext) || vlcExts.contains { lowerURL.contains(".\($0)?") || lowerURL.contains(".\($0)#") }
-                if useVLC {
-                    let opts = AnimePlayerViewModel.assetOptions(for: url)
-                    let hdr = opts["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
-                    await MainActor.run {
-                        self.ksRequest = self.makeVLCRequest(urlString: urlString,
-                                                             episodeName: episode,
-                                                             headers: hdr)
-                        self.isLoading = false
-                    }
-                    return
-                }
-                var options = AnimePlayerViewModel.assetOptions(for: url)
-                var playURL = url
-                var localRemux: RemuxHLSServer?
-                var localMP4Remux: MP4RemuxHLSServer?
-                var localProxy: MediaProxyServer?
-
-                let lower = urlString.lowercased()
-                let host = url.host?.lowercased() ?? ""
-                let pathExt = url.pathExtension.lowercased()
-
-                // iOS 的 AVPlayer 不支持 HLS(MPEG-TS 封装) 里的 HEVC(H265)：改由本地转封装服务
-                // 把 TS 分片实时转成 fMP4 HLS（HEVC + AAC）再交给 AVPlayer 播放
-                let isHLS = lower.contains(".m3u8") || request.isLive
-                if isHLS {
-                    if let probe = await AnimePlayerViewModel.probeHLS(url) {
-                        playURL = probe.mediaURL
-                        if probe.needsVLC {
-                            // HEVC-in-TS / AC3 / EAC3 / DTS 等 AVPlayer 不支持或无声的流交给 KSPlayer
-                            let hdrOpts = AnimePlayerViewModel.assetOptions(for: probe.mediaURL)
-                            let hdr = hdrOpts["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
-                            await MainActor.run {
-                                self.ksRequest = self.makeVLCRequest(urlString: probe.mediaURL.absoluteString,
-                                                                     episodeName: episode,
-                                                                     headers: hdr)
-                                self.isLoading = false
-                            }
-                            return
-                        }
-                        options = AnimePlayerViewModel.assetOptions(for: probe.mediaURL)
-                    }
-                }
-                // 直链 MP4 直接交给 AVPlayer（保留 xhscdn 的 Referer / OutOfBandMIMEType 处理），
-                // 不再对非 HLS 视频做额外探测或本地转封装，避免影响内置源正常播放。
-                // 但 AVPlayer 遇到 hev1 标签的 HEVC / VP9 / AV1 等不支持视频轨时会只播声音不出画面，
-                // 预检视频轨编码不支持时直接切到 KSPlayer（FFmpeg 内核）。
-                let probeAsset = AVURLAsset(url: playURL, options: options)
-                if !isHLS, let compatible = await AnimePlayerViewModel.avPlayerVideoTrackState(asset: probeAsset),
-                   compatible == false {
-                    let hdr = options["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
-                    await MainActor.run {
-                        guard token == self.loadToken else { return }
-                        self.player.pause()
-                        self.player.replaceCurrentItem(with: nil)
-                        self.ksRequest = self.makeVLCRequest(urlString: urlString, episodeName: episode, headers: hdr)
-                        self.isLoading = false
-                    }
-                    return
-                }
-                _ = host
-                _ = pathExt
-
+                let headers = AnimePlayerViewModel.httpHeaders(for: url)
                 await MainActor.run {
-                    guard token == self.loadToken else {
-                        localRemux?.stop()
-                        localMP4Remux?.stop()
-                        localProxy?.stop()
-                        return
-                    }
-                    self.remuxServer?.stop()
-                    self.remuxServer = localRemux
-                    self.mp4RemuxServer?.stop()
-                    self.mp4RemuxServer = localMP4Remux
-                    self.mediaProxy?.stop()
-                    self.mediaProxy = localProxy
-                    let asset = AVURLAsset(url: playURL, options: options)
-                    let item = AVPlayerItem(asset: asset)
-                    item.preferredForwardBufferDuration = 6
-                    self.observe(item: item)
-                    self.player.replaceCurrentItem(with: item)
-                    self.isLoading = false
-                    self.player.playImmediately(atRate: Float(self.speed))
-                    self.isPlaying = true
-                    if resume > 1.5 {
-                        self.player.seek(to: CMTime(seconds: resume, preferredTimescale: 600)) { _ in
-                            self.currentTime = resume
-                        }
-                    }
+                    guard token == self.loadToken else { return }
+                    self.resolvedURL = urlString
+                    self.mpv.load(url: urlString, headers: headers, startTime: resume, speed: self.speed)
                 }
             } catch {
                 await MainActor.run {
@@ -637,83 +300,36 @@ final class AnimePlayerViewModel: ObservableObject {
         }
     }
 
-    private func observe(item: AVPlayerItem) {
-        statusObserver?.invalidate()
-        statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                if item.status == .failed {
-                    self.isLoading = false
-                    // AVPlayer 加载失败时先回退到 KSPlayer（KSMEPlayer），再由其失败降级 VLCKit
-                    if self.vlcRequest == nil, self.ksRequest == nil,
-                       let u = URL(string: self.resolvedURL), !self.resolvedURL.isEmpty {
-                        let opts = AnimePlayerViewModel.assetOptions(for: u)
-                        let hdr = opts["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
-                        let epName = self.request.source.episodes.indices.contains(self.currentIndex) ? self.request.source.episodes[self.currentIndex] : ""
-                        self.ksRequest = self.makeVLCRequest(urlString: self.resolvedURL,
-                                                             episodeName: epName,
-                                                             headers: hdr)
-                        self.errorText = nil
-                    } else {
-                        self.errorText = item.error?.localizedDescription ?? "视频加载失败"
-                    }
-                } else if item.status == .readyToPlay, self.vlcRequest == nil, self.ksRequest == nil, item === self.player.currentItem {
-                    // 兜底：预检未命中（例如网络读取失败）但已进入播放时，再检查一次视频轨编码；
-                    // 发现 AVPlayer 不支持（有声音无画面）立即切 KSPlayer。
-                    let token = self.loadToken
-                    Task { [weak self] in
-                        guard let self else { return }
-                        guard let compatible = await AnimePlayerViewModel.avPlayerVideoTrackState(asset: item.asset) else { return }
-                        guard compatible == false else { return }
-                        await MainActor.run {
-                            guard token == self.loadToken, self.vlcRequest == nil, self.ksRequest == nil, item === self.player.currentItem else { return }
-                            self.switchToKSPlayer()
-                        }
-                    }
-                }
-            }
+    /// MPV 播放请求头
+    static func httpHeaders(for url: URL) -> [String: String] {
+        let host = url.host?.lowercased() ?? ""
+        var headers: [String: String] = ["User-Agent": AnimeAPI.ua]
+        // 小红书 CDN（xhscdn）带其它 Referer 会返回 403
+        if host.contains("xhscdn") || host.contains("xiaohongshu") {
+            headers["Referer"] = "https://www.xiaohongshu.com/"
         }
-        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
-        endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime,
-                                                             object: item,
-                                                             queue: .main) { [weak self] _ in
-            self?.nextEpisode(auto: true)
+        if host.contains("kuwo") {
+            headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            headers["Referer"] = "https://www.kuwo.cn/"
         }
+        return headers
+    }
+
+    static func assetOptions(for url: URL) -> [String: Any] {
+        let host = url.host?.lowercased() ?? ""
+        let headerFields = httpHeaders(for: url)
+        var options: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": headerFields]
+        let ext = url.pathExtension.lowercased()
+        if ["png", "jpg", "jpeg", "webp", "gif", "bmp"].contains(ext) || host.contains("xhscdn") {
+            options["AVURLAssetOutOfBandMIMETypeKey"] = "video/mp4"
+        }
+        return options
     }
 
     private func hideTick() {
         guard isPlaying, controlsVisible else { return }
         if Date().timeIntervalSince(lastInteraction) > 3.5 {
             withAnimation(.easeInOut(duration: 0.2)) { controlsVisible = false }
-        }
-    }
-}
-
-// MARK: - 视频画面 UIView
-
-final class AnimePlayerUIView: UIView {
-    override class var layerClass: AnyClass { AVPlayerLayer.self }
-    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
-}
-
-struct AnimePlayerSurface: UIViewRepresentable {
-    let player: AVPlayer
-    var gravity: AVLayerVideoGravity = .resizeAspect
-
-    func makeUIView(context: Context) -> AnimePlayerUIView {
-        let view = AnimePlayerUIView()
-        view.backgroundColor = .black
-        view.playerLayer.player = player
-        view.playerLayer.videoGravity = gravity
-        return view
-    }
-
-    func updateUIView(_ uiView: AnimePlayerUIView, context: Context) {
-        if uiView.playerLayer.player !== player {
-            uiView.playerLayer.player = player
-        }
-        if uiView.playerLayer.videoGravity != gravity {
-            uiView.playerLayer.videoGravity = gravity
         }
     }
 }
@@ -770,36 +386,6 @@ struct AnimePlayerView: View {
         ZStack {
             GeometryReader { geo in
                 playerBody(size: geo.size)
-            }
-            if let kreq = vm.ksRequest {
-                KSPlayerScreen(request: kreq, onProgress: { t, d in
-                    vm.currentTime = t
-                    if d > 0 { vm.duration = d }
-                }, onClose: {
-                    vm.ksRequest = nil
-                    closePlayer()
-                }, onFallbackToVLC: {
-                    vm.fallbackToVLC(from: kreq)
-                }, onSelectEpisode: { idx in
-                    vm.playEpisode(at: idx)
-                })
-                .id(kreq.id)
-                .transition(.opacity)
-                .zIndex(31)
-            }
-            if let vreq = vm.vlcRequest {
-                VLCPlayerScreen(request: vreq, onProgress: { t, d in
-                    vm.currentTime = t
-                    if d > 0 { vm.duration = d }
-                }, onClose: {
-                    vm.vlcRequest = nil
-                    closePlayer()
-                }, onSelectEpisode: { idx in
-                    vm.playEpisode(at: idx)
-                })
-                .id(vreq.id)
-                .transition(.opacity)
-                .zIndex(30)
             }
             if showEpisodes {
                 GeometryReader { geo in
@@ -1526,11 +1112,11 @@ struct AnimePlayerView: View {
             let ratio: CGFloat = aspectMode == 2 ? 16.0 / 9.0 : 4.0 / 3.0
             let w = min(size.width, size.height * ratio)
             let h = w / ratio
-            AnimePlayerSurface(player: vm.player, gravity: .resize)
+            MPVVideoSurface(controller: vm.mpv, aspectMode: aspectMode)
                 .frame(width: w, height: h)
                 .clipShape(RoundedRectangle(cornerRadius: 2))
         } else {
-            AnimePlayerSurface(player: vm.player, gravity: aspectMode == 1 ? .resizeAspectFill : .resizeAspect)
+            MPVVideoSurface(controller: vm.mpv, aspectMode: aspectMode)
                 .ignoresSafeArea()
         }
     }
