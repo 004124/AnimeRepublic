@@ -143,6 +143,7 @@ struct AnimeDetailView: View {
                 .frame(width: geo.size.width)
                 .clipped()
                 .ignoresSafeArea(edges: [.top, .bottom])
+                .contentMargins(.top, 0, for: .scrollContent)
             }
             .frame(width: geo.size.width)
             .frame(maxHeight: .infinity)
@@ -191,7 +192,7 @@ struct AnimeDetailView: View {
     // MARK: 全屏头部背景（上半清晰海报 → 下半模糊延伸 → 海报取色底色）
 
     private func heroBackdrop(width: CGFloat, height: CGFloat) -> some View {
-        let posterHeight = height * 0.56
+        let posterHeight = height * 0.60
         return ZStack(alignment: .top) {
             baseColor
 
@@ -200,10 +201,10 @@ struct AnimeDetailView: View {
                 Image(uiImage: coverImage)
                     .resizable()
                     .scaledToFill()
-                    .frame(width: width, height: height)
+                    .frame(width: width, height: height, alignment: .top)
                     .clipped()
                     .blur(radius: 42)
-                    .opacity(0.62)
+                    .opacity(0.68)
                     .mask(
                         LinearGradient(
                             stops: [
@@ -221,13 +222,14 @@ struct AnimeDetailView: View {
                 Image(uiImage: coverImage)
                     .resizable()
                     .scaledToFill()
-                    .frame(width: width, height: posterHeight)
+                    .frame(width: width, height: posterHeight, alignment: .top)
                     .clipped()
                     .mask(
                         LinearGradient(
                             stops: [
                                 .init(color: .black, location: 0.0),
-                                .init(color: .black, location: 0.68),
+                                .init(color: .black, location: 0.72),
+                                .init(color: .black.opacity(0.35), location: 0.88),
                                 .init(color: .clear, location: 1.0)
                             ],
                             startPoint: .top, endPoint: .bottom
@@ -238,9 +240,9 @@ struct AnimeDetailView: View {
             // 从清晰海报向底部取色底色过渡
             LinearGradient(
                 stops: [
-                    .init(color: .clear, location: 0.30),
-                    .init(color: baseColor.opacity(0.35), location: 0.44),
-                    .init(color: baseColor.opacity(0.88), location: 0.58),
+                    .init(color: .clear, location: 0.34),
+                    .init(color: baseColor.opacity(0.30), location: 0.48),
+                    .init(color: baseColor.opacity(0.86), location: 0.60),
                     .init(color: baseColor, location: 0.68),
                     .init(color: baseColor, location: 1.0)
                 ],

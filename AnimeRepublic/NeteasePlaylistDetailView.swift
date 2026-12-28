@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// MARK: - 歌单详情（沉浸式拼贴封面 + 毛玻璃内容层）
+// MARK: - 歌单详情（全屏沉浸式 Banner 大图 + 无缝黑色内容区）
 
 struct NeteasePlaylistSongsView: View {
     let playlist: NeteasePlaylist
@@ -18,13 +18,16 @@ struct NeteasePlaylistSongsView: View {
     @State private var loading = true
     @State private var errorText: String?
     @State private var musicRequest: MusicPlayRequest?
+    @State private var commentSong: NeteaseSong?
     @State private var liked = true
     @State private var showShare = false
     @State private var sortDescending = false
     @State private var freeOnly = false
-    @State private var showFilterMenu = false
+    @State private var bannerImage: UIImage?
 
-    private let collageTile: CGFloat = 92
+    private var topSafeInset: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.top ?? 47
+    }
 
     private var displayTitle: String {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -45,6 +48,11 @@ struct NeteasePlaylistSongsView: View {
         return ""
     }
 
+    private var bannerURL: String {
+        if let first = songs.first?.pic, !first.isEmpty { return first }
+        return playlist.cover
+    }
+
     private var displayedSongs: [NeteaseSong] {
         var list = songs
         if freeOnly { list = list.filter { $0.fee != 1 } }
@@ -62,40 +70,46 @@ struct NeteasePlaylistSongsView: View {
         return "\(max(1, minutes)) 分钟"
     }
 
-    private var collageCovers: [String] {
-        var seen = Set<String>()
-        var list: [String] = []
-        for url in songs.map(\.pic) + [playlist.cover] where !url.isEmpty {
-            if seen.insert(url).inserted { list.append(url) }
-        }
-        if list.isEmpty { list = [""] }
-        return list
-    }
-
     var body: some View {
-        ZStack(alignment: .top) {
-            backgroundView
-                .ignoresSafeArea()
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 0) {
-                    Spacer().frame(height: 172)
-                    titleBlock
-                    contentPanel
-                        .padding(.horizontal, 14)
-                        .padding(.top, 20)
+        GeometryReader { geo in
+            ZStack(alignment: .top) {
+                Color.black.ignoresSafeArea()
+                ScrollView(showsIndicators: false) {
+                    ZStack(alignment: .top) {
+                        heroBackdrop(width: geo.size.width, height: max(680, geo.size.height))
+                        VStack(spacing: 14) {
+                            Spacer().frame(height: max(225, geo.size.height * 0.27))
+                            bannerInfo
+                            songListSection
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 44)
+                    }
+                    .frame(width: geo.size.width, alignment: .top)
                 }
-                .padding(.bottom, 34)
-            }
+                .ignoresSafeArea(edges: [.top, .bottom])
+                .clipped()
 
-            topNav
+                topNav
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
         }
-        .background(Color(white: 0.055).ignoresSafeArea())
+        .ignoresSafeArea(edges: [.top, .bottom])
+        .background(Color.black)
         .preferredColorScheme(.dark)
         .environment(\.font, AnimeFont.fixed(size: 15))
         .task { await load() }
+        .task(id: bannerURL) {
+            guard !bannerURL.isEmpty else { bannerImage = nil; return }
+            let image = await AnimeImageLoader.shared.load(bannerURL, maxPixel: 1200)
+            bannerImage = image
+        }
         .sheet(isPresented: $showShare) {
             ActivityView(items: ["\(displayTitle) - \(displayCreator)"])
+        }
+        .sheet(item: $commentSong) { song in
+            NeteaseCommentsSheet(song: song)
         }
         .fullScreenCover(item: $musicRequest) { req in
             MusicPlayerView(request: req, onClose: { musicRequest = nil })
@@ -104,41 +118,70 @@ struct NeteasePlaylistSongsView: View {
         }
     }
 
-    // MARK: 背景拼贴
+    // MARK: 全屏头部大图
 
-    private var backgroundView: some View {
-        GeometryReader { geo in
-            let width = geo.size.width
-            ZStack {
-                Color(white: 0.06)
-                ZStack {
-                    ForEach(0..<24, id: \.self) { i in
-                        let row = i / 5
-                        let col = i % 5
-                        let covers = collageCovers
-                        let url = covers[(row * 3 + col) % max(covers.count, 1)]
-                        let rowShift: CGFloat = row % 2 == 0 ? 0 : -28
-                        let x = CGFloat(col) * (collageTile - 14) - 64 + rowShift + CGFloat((i * 7) % 9)
-                        let y = CGFloat(row) * (collageTile - 8) - 42 + CGFloat((i * 5) % 8)
-                        let angle = Double((i % 5 - 2) * 3 + (row % 2 == 0 ? -5 : 5))
-                        NeteaseSquareCover(urlString: url, corner: 5)
-                            .frame(width: collageTile, height: collageTile)
-                            .rotationEffect(.degrees(angle))
-                            .position(x: x + collageTile / 2, y: y + collageTile / 2)
-                    }
-                }
-                .frame(width: width, height: 500)
-                .clipped()
+    private func heroBackdrop(width: CGFloat, height: CGFloat) -> some View {
+        let mainHeight = min(max(height * 0.56, 380), 560)
+        return ZStack(alignment: .top) {
+            Color.black
 
-                LinearGradient(stops: [
-                    .init(color: Color.black.opacity(0.10), location: 0.0),
-                    .init(color: Color(white: 0.06).opacity(0.34), location: 0.34),
-                    .init(color: Color(white: 0.06).opacity(0.90), location: 0.62),
-                    .init(color: Color(white: 0.055), location: 1.0)
-                ], startPoint: .top, endPoint: .bottom)
+            if let bannerImage {
+                // 底部模糊延伸
+                Image(uiImage: bannerImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: width, height: height)
+                    .clipped()
+                    .blur(radius: 46)
+                    .opacity(0.58)
+                    .mask(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0.0),
+                                .init(color: .clear, location: 0.30),
+                                .init(color: .black, location: 0.48),
+                                .init(color: .black.opacity(0.55), location: 0.72),
+                                .init(color: .clear, location: 1.0)
+                            ],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                    )
+
+                // 顶部清晰大图：从屏幕最顶端开始，底部渐隐
+                Image(uiImage: bannerImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: width, height: mainHeight)
+                    .clipped()
+                    .mask(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .black, location: 0.0),
+                                .init(color: .black, location: 0.60),
+                                .init(color: .black.opacity(0.55), location: 0.82),
+                                .init(color: .clear, location: 1.0)
+                            ],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                    )
             }
-            .frame(width: width, height: geo.size.height)
+
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: Color.black.opacity(0.10), location: 0.28),
+                    .init(color: Color.black.opacity(0.62), location: 0.50),
+                    .init(color: Color.black.opacity(0.94), location: 0.66),
+                    .init(color: Color.black, location: 0.76),
+                    .init(color: Color.black, location: 1.0)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(width: width, height: height)
+            .allowsHitTesting(false)
         }
+        .frame(width: width, height: height)
+        .clipped()
     }
 
     // MARK: 顶部导航
@@ -152,23 +195,13 @@ struct NeteasePlaylistSongsView: View {
                     .font(AnimeFont.fixed(size: 18))
                     .fontWeight(.semibold)
                     .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(Color.black.opacity(0.18), in: Circle())
+                    .frame(width: 40, height: 40)
+                    .background(Color.black.opacity(0.22), in: Circle())
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.7))
             }
             .buttonStyle(.plain)
 
             Spacer()
-
-            Button {
-                showFilterMenu.toggle()
-            } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(AnimeFont.fixed(size: 16))
-                    .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(Color.black.opacity(0.18), in: Circle())
-            }
-            .buttonStyle(.plain)
 
             Menu {
                 Button {
@@ -185,228 +218,204 @@ struct NeteasePlaylistSongsView: View {
                 Image(systemName: "ellipsis")
                     .font(AnimeFont.fixed(size: 17))
                     .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(Color.black.opacity(0.18), in: Circle())
+                    .frame(width: 40, height: 40)
+                    .background(Color.black.opacity(0.22), in: Circle())
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.7))
             }
         }
+        .environment(\.layoutDirection, .leftToRight)
         .padding(.horizontal, 16)
-        .padding(.top, 4)
+        .padding(.top, topSafeInset + 6)
     }
 
-    // MARK: 标题区域
+    // MARK: Banner 信息与按钮
 
-    private var titleBlock: some View {
-        VStack(spacing: 10) {
-            HStack(alignment: .center, spacing: 8) {
-                Image(systemName: "heart.fill")
-                    .font(AnimeFont.fixed(size: 18))
-                    .foregroundStyle(.white)
-                Text(displayTitle)
-                    .font(AnimeFont.fixed(size: 27))
-                    .fontWeight(.bold)
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .shadow(color: .black.opacity(0.4), radius: 8, y: 2)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 22)
+    private var bannerInfo: some View {
+        VStack(spacing: 12) {
+            Text(displayTitle)
+                .font(AnimeFont.fixed(size: 26))
+                .fontWeight(.bold)
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .minimumScaleFactor(0.78)
+                .shadow(color: .black.opacity(0.45), radius: 10, y: 3)
+                .padding(.horizontal, 6)
 
             HStack(spacing: 6) {
                 NeteaseAvatarView(urlString: displayAvatar, size: 22)
                 Text(displayCreator)
                     .font(AnimeFont.fixed(size: 12.5))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(.white.opacity(0.92))
                     .lineLimit(1)
                 Image(systemName: "checkmark.seal.fill")
                     .font(AnimeFont.fixed(size: 11))
                     .foregroundStyle(Color(red: 0.32, green: 0.58, blue: 1.0))
                 Text("·")
                     .font(AnimeFont.fixed(size: 12))
-                    .foregroundStyle(.white.opacity(0.42))
+                    .foregroundStyle(.white.opacity(0.45))
                 Text("\(formatCount(playCount)) \(L("次播放"))")
                     .font(AnimeFont.fixed(size: 11.5))
-                    .foregroundStyle(.white.opacity(0.66))
+                    .foregroundStyle(.white.opacity(0.68))
             }
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-            .padding(.horizontal, 22)
-        }
-    }
 
-    // MARK: 毛玻璃内容层
-
-    private var contentPanel: some View {
-        VStack(spacing: 16) {
-            actionPills
-            playControlRow
-            Rectangle()
-                .fill(Color.white.opacity(0.07))
-                .frame(height: 0.7)
-                .padding(.horizontal, 2)
-            songListSection
-        }
-        .padding(.vertical, 16)
-        .padding(.horizontal, 12)
-        .background {
-            ZStack {
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .fill(Color(white: 0.07).opacity(0.62))
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.09), lineWidth: 0.8)
-            }
-        }
-    }
-
-    private var actionPills: some View {
-        HStack(spacing: 10) {
-            actionPill(icon: "square.and.arrow.up", title: L("分享")) {
-                showShare = true
-            }
-            actionPill(icon: "text.bubble", title: L("评论")) {
-                showFilterMenu.toggle()
-            }
-            actionPill(icon: liked ? "heart.fill" : "heart", title: liked ? L("已收藏") : L("收藏")) {
-                liked.toggle()
-            }
-        }
-    }
-
-    private func actionPill(icon: String, title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(AnimeFont.fixed(size: 13))
-                Text(title)
-                    .font(AnimeFont.fixed(size: 13))
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 40)
-            .background(.ultraThinMaterial, in: Capsule())
-            .background(Color.white.opacity(0.10), in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.7))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var playControlRow: some View {
-        HStack(spacing: 12) {
-            Button {
-                playAll()
-            } label: {
-                ZStack {
-                    Circle()
-                        .fill(.white)
-                        .frame(width: 46, height: 46)
-                    Image(systemName: "play.fill")
-                        .font(AnimeFont.fixed(size: 16))
-                        .foregroundStyle(.black)
-                        .offset(x: 1)
+            HStack(spacing: 14) {
+                Button {
+                    liked.toggle()
+                } label: {
+                    Image(systemName: liked ? "heart.fill" : "heart")
+                        .font(AnimeFont.fixed(size: 18))
+                        .foregroundStyle(liked ? .white : .white.opacity(0.9))
+                        .frame(width: 48, height: 48)
+                        .background(liked ? AnimeColor.pink.opacity(0.88) : Color.white.opacity(0.12), in: Circle())
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8))
                 }
-            }
-            .buttonStyle(.plain)
-            .disabled(songs.isEmpty)
+                .buttonStyle(.plain)
+                .accessibilityLabel(liked ? L("已收藏") : L("收藏"))
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(L("播放全部"))
-                    .font(AnimeFont.fixed(size: 15))
-                    .foregroundStyle(.white)
+                Button {
+                    playAll()
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "play.fill")
+                            .font(AnimeFont.fixed(size: 15))
+                        Text(L("播放全部"))
+                            .font(AnimeFont.fixed(size: 16))
+                            .fontWeight(.bold)
+                    }
+                    .foregroundStyle(.black)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 48)
+                    .background(Color.white, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.black.opacity(0.06), lineWidth: 1))
+                    .shadow(color: .black.opacity(songs.isEmpty ? 0 : 0.30), radius: 12, x: 0, y: 6)
+                }
+                .buttonStyle(.plain)
+                .disabled(songs.isEmpty)
+                .opacity(songs.isEmpty ? 0.5 : 1)
+
+                Button {
+                    if let first = displayedSongs.first {
+                        commentSong = first
+                    }
+                } label: {
+                    Image(systemName: "text.bubble")
+                        .font(AnimeFont.fixed(size: 18))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .frame(width: 48, height: 48)
+                        .background(Color.white.opacity(0.12), in: Circle())
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8))
+                }
+                .buttonStyle(.plain)
+                .disabled(displayedSongs.isEmpty)
+                .accessibilityLabel(L("评论"))
+            }
+            .padding(.horizontal, 2)
+            .padding(.top, 2)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: 歌曲列表（无卡片边框）
+
+    @ViewBuilder
+    private var songListSection: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 10) {
                 Text("\(songs.count) \(L("首歌曲")) · \(durationText)")
                     .font(AnimeFont.fixed(size: 11.5))
-                    .foregroundStyle(.white.opacity(0.56))
-            }
-
-            Spacer(minLength: 6)
-
-            HStack(spacing: 8) {
+                    .foregroundStyle(.white.opacity(0.55))
+                Spacer()
                 Menu {
                     Button {
                         freeOnly = false
                     } label: {
-                        Label(L("全部歌曲"), systemImage: freeOnly ? "" : "checkmark")
+                        HStack {
+                            Text(L("全部歌曲"))
+                            if !freeOnly { Image(systemName: "checkmark") }
+                        }
                     }
                     Button {
                         freeOnly = true
                     } label: {
-                        Label(L("仅免费歌曲"), systemImage: freeOnly ? "checkmark" : "")
+                        HStack {
+                            Text(L("仅免费歌曲"))
+                            if freeOnly { Image(systemName: "checkmark") }
+                        }
                     }
                 } label: {
                     Image(systemName: "line.3.horizontal.decrease")
-                        .font(AnimeFont.fixed(size: 15))
-                        .foregroundStyle(.white)
-                        .frame(width: 36, height: 36)
-                        .background(Color.white.opacity(0.10), in: Circle())
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.6))
+                        .font(AnimeFont.fixed(size: 14))
+                        .foregroundStyle(.white.opacity(0.78))
+                        .frame(width: 32, height: 32)
+                        .background(Color.white.opacity(0.08), in: Circle())
                 }
 
                 Button {
                     sortDescending.toggle()
                 } label: {
                     Image(systemName: sortDescending ? "arrow.up" : "arrow.down")
-                        .font(AnimeFont.fixed(size: 15))
-                        .foregroundStyle(.white)
-                        .frame(width: 36, height: 36)
-                        .background(Color.white.opacity(0.10), in: Circle())
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.6))
+                        .font(AnimeFont.fixed(size: 14))
+                        .foregroundStyle(.white.opacity(0.78))
+                        .frame(width: 32, height: 32)
+                        .background(Color.white.opacity(0.08), in: Circle())
                 }
                 .buttonStyle(.plain)
             }
-        }
-    }
+            .padding(.top, 4)
+            .padding(.bottom, 4)
 
-    // MARK: 歌曲列表
-
-    @ViewBuilder
-    private var songListSection: some View {
-        if loading && songs.isEmpty {
-            VStack(spacing: 10) {
-                ProgressView().tint(.white)
-                Text(L("正在加载歌曲…"))
-                    .font(AnimeFont.fixed(size: 12))
-                    .foregroundStyle(.white.opacity(0.55))
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 36)
-        } else if let errorText, songs.isEmpty {
-            VStack(spacing: 12) {
-                Text(errorText)
-                    .font(AnimeFont.fixed(size: 13))
-                    .foregroundStyle(.white.opacity(0.65))
-                    .multilineTextAlignment(.center)
-                Button(L("重试")) { Task { await load() } }
-                    .font(AnimeFont.fixed(size: 13))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 8)
-                    .background(Color.white.opacity(0.14), in: Capsule())
-                    .buttonStyle(.plain)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 36)
-        } else if displayedSongs.isEmpty {
-            Text(L("暂无歌曲"))
-                .font(AnimeFont.fixed(size: 13))
-                .foregroundStyle(.white.opacity(0.48))
+            if loading && songs.isEmpty {
+                VStack(spacing: 10) {
+                    ProgressView().tint(.white)
+                    Text(L("正在加载歌曲…"))
+                        .font(AnimeFont.fixed(size: 12))
+                        .foregroundStyle(.white.opacity(0.55))
+                }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 36)
-        } else {
-            VStack(spacing: 0) {
-                ForEach(Array(displayedSongs.enumerated()), id: \.element.id) { index, song in
-                    Button {
-                        play(startIndex: index)
-                    } label: {
-                        songRow(index: index, song: song)
-                    }
-                    .buttonStyle(.plain)
+                .padding(.vertical, 40)
+            } else if let errorText, songs.isEmpty {
+                VStack(spacing: 12) {
+                    Text(errorText)
+                        .font(AnimeFont.fixed(size: 13))
+                        .foregroundStyle(.white.opacity(0.65))
+                        .multilineTextAlignment(.center)
+                    Button(L("重试")) { Task { await load() } }
+                        .font(AnimeFont.fixed(size: 13))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 22)
+                        .padding(.vertical, 8)
+                        .background(Color.white.opacity(0.14), in: Capsule())
+                        .buttonStyle(.plain)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40)
+            } else if displayedSongs.isEmpty {
+                Text(L("暂无歌曲"))
+                    .font(AnimeFont.fixed(size: 13))
+                    .foregroundStyle(.white.opacity(0.48))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 40)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(displayedSongs.enumerated()), id: \.element.id) { index, song in
+                        Button {
+                            play(startIndex: index)
+                        } label: {
+                            songRow(index: index, song: song)
+                        }
+                        .buttonStyle(.plain)
 
-                    if index < displayedSongs.count - 1 {
-                        Rectangle()
-                            .fill(Color.white.opacity(0.07))
-                            .frame(height: 0.6)
-                            .padding(.leading, 62)
+                        if index < displayedSongs.count - 1 {
+                            Rectangle()
+                                .fill(Color.white.opacity(0.06))
+                                .frame(height: 0.6)
+                                .padding(.leading, 60)
+                        }
                     }
                 }
             }
@@ -417,7 +426,7 @@ struct NeteasePlaylistSongsView: View {
         HStack(spacing: 10) {
             Text("\(index + 1)")
                 .font(AnimeFont.fixed(size: 11.5))
-                .foregroundStyle(.white.opacity(0.42))
+                .foregroundStyle(.white.opacity(0.40))
                 .frame(width: 20, alignment: .leading)
 
             NeteaseSquareCover(urlString: song.pic, corner: 8)
@@ -440,7 +449,7 @@ struct NeteasePlaylistSongsView: View {
                 }
                 Text(song.artist.isEmpty ? L("未知歌手") : song.artist)
                     .font(AnimeFont.fixed(size: 11))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(.white.opacity(0.48))
                     .lineLimit(1)
             }
 
@@ -448,14 +457,9 @@ struct NeteasePlaylistSongsView: View {
 
             Text(durationString(song.duration))
                 .font(AnimeFont.fixed(size: 10.5))
-                .foregroundStyle(.white.opacity(0.42))
-
-            Image(systemName: "ellipsis")
-                .font(AnimeFont.fixed(size: 12))
-                .foregroundStyle(.white.opacity(0.35))
-                .frame(width: 18)
+                .foregroundStyle(.white.opacity(0.40))
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 9)
         .contentShape(Rectangle())
     }
 
@@ -486,10 +490,29 @@ struct NeteasePlaylistSongsView: View {
                 creatorAvatar = res.creatorAvatar
                 loading = false
             }
+            // 立即加载第一首歌曲大图作为 Banner
+            if let firstURL = res.songs.first?.pic, !firstURL.isEmpty {
+                let image = await AnimeImageLoader.shared.load(firstURL, maxPixel: 1200)
+                await MainActor.run {
+                    if bannerImage == nil { bannerImage = image }
+                }
+            }
+            // 并行预取列表封面（与 NeteaseSquareCover 相同的 360px 缓存键）
+            await prefetchCovers(res.songs)
         } catch {
             await MainActor.run {
                 errorText = error.localizedDescription
                 loading = false
+            }
+        }
+    }
+
+    private func prefetchCovers(_ list: [NeteaseSong]) async {
+        await withTaskGroup(of: Void.self) { group in
+            for song in list.prefix(40) where !song.pic.isEmpty {
+                group.addTask {
+                    _ = await AnimeImageLoader.shared.load(song.pic, maxPixel: 360)
+                }
             }
         }
     }
