@@ -269,7 +269,7 @@ ${sourceSection}
 \t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 \t\t\t\tASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 \t\t\t\tCODE_SIGN_STYLE = Automatic;
-\t\t\t\tCURRENT_PROJECT_VERSION = 131;
+\t\t\t\tCURRENT_PROJECT_VERSION = 132;
 \t\t\t\tENABLE_PREVIEWS = YES;
 \t\t\t\tGENERATE_INFOPLIST_FILE = NO;
 \t\t\t\tINFOPLIST_FILE = AnimeRepublic/Info.plist;
@@ -286,7 +286,7 @@ ${sourceSection}
 \t\t\t\t\t"-lxml2",
 \t\t\t\t\t"-liconv",
 \t\t\t\t);
-\t\t\t\tMARKETING_VERSION = 1.8.62;
+\t\t\t\tMARKETING_VERSION = 1.8.63;
 \t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 \t\t\t\tPRODUCT_NAME = "$(TARGET_NAME)";
 \t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -302,7 +302,7 @@ ${sourceSection}
 \t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 \t\t\t\tASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 \t\t\t\tCODE_SIGN_STYLE = Automatic;
-\t\t\t\tCURRENT_PROJECT_VERSION = 131;
+\t\t\t\tCURRENT_PROJECT_VERSION = 132;
 \t\t\t\tENABLE_PREVIEWS = YES;
 \t\t\t\tGENERATE_INFOPLIST_FILE = NO;
 \t\t\t\tINFOPLIST_FILE = AnimeRepublic/Info.plist;
@@ -319,7 +319,7 @@ ${sourceSection}
 \t\t\t\t\t"-lxml2",
 \t\t\t\t\t"-liconv",
 \t\t\t\t);
-\t\t\t\tMARKETING_VERSION = 1.8.62;
+\t\t\t\tMARKETING_VERSION = 1.8.63;
 \t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 \t\t\t\tPRODUCT_NAME = "$(TARGET_NAME)";
 \t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
