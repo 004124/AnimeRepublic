@@ -33,10 +33,11 @@ xcodebuild \
 # 修复 FFmpegKit 自带 libshaderc_combined.framework 的非法 CFBundleIdentifier（含下划线），
 # 否则 Xcode 26 的 Validate 阶段会以 "invalid CFBundleIdentifier" 直接判定构建失败。
 for SCAN_DIR in "$BUILD/DerivedData" "$HOME/Library/Developer/Xcode/DerivedData"; do
+  [ -d "$SCAN_DIR" ] || continue
   find "$SCAN_DIR" -path "*libshaderc_combined.framework/Info.plist" -print0 2>/dev/null | while IFS= read -r -d '' plist; do
     chmod u+w "$plist" 2>/dev/null || true
     /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.kintan.ksplayer.libshaderc.combined" "$plist" 2>/dev/null || true
-  done
+  done || true
 done
 
 xcodebuild \
