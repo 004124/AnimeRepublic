@@ -393,7 +393,7 @@ struct NeteasePlaylistSongsView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 40)
             } else {
-                VStack(spacing: 0) {
+                LazyVStack(spacing: 0) {
                     ForEach(Array(displayedSongs.enumerated()), id: \.element.id) { index, song in
                         Button {
                             play(startIndex: index)
@@ -501,7 +501,7 @@ struct NeteasePlaylistSongsView: View {
 
     private func prefetchCovers(_ list: [NeteaseSong]) async {
         await withTaskGroup(of: Void.self) { group in
-            for song in list.prefix(40) where !song.pic.isEmpty {
+            for song in list.prefix(12) where !song.pic.isEmpty {
                 group.addTask {
                     _ = await AnimeImageLoader.shared.load(song.pic, maxPixel: 360)
                 }
