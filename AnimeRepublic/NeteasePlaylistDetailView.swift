@@ -86,7 +86,7 @@ struct NeteasePlaylistSongsView: View {
                             songListSection
                         }
                         .padding(.horizontal, 16)
-                        .padding(.bottom, music.hasSession ? 104 : 44)
+                        .padding(.bottom, music.hasSession ? 104 + MusicDockMetrics.tabBarContentHeight : 44)
                     }
                     .frame(width: geo.size.width, alignment: .top)
                 }
@@ -106,7 +106,9 @@ struct NeteasePlaylistSongsView: View {
                     showNowPlaying = true
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 6)
+                .padding(.top, 6)
+                // 抬高到与首页 Dock（TabBar）上方同一水平位置：返回首页时播放器位置不跳动
+                .padding(.bottom, 6 + MusicDockMetrics.tabBarContentHeight)
                 .background(Color.black.opacity(0.72).ignoresSafeArea(edges: .bottom))
             }
         }
