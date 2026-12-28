@@ -7,6 +7,7 @@ struct NeteasePlaylistSongsView: View {
     let playlist: NeteasePlaylist
 
     @ObservedObject private var session = NeteaseSession.shared
+    @ObservedObject private var music = MusicPlayerViewModel.shared
     @EnvironmentObject private var library: AnimeLibrary
     @Environment(\.dismiss) private var dismiss
 
@@ -24,6 +25,7 @@ struct NeteasePlaylistSongsView: View {
     @State private var sortDescending = false
     @State private var freeOnly = false
     @State private var bannerImage: UIImage?
+    @State private var showNowPlaying = false
 
     private var topSafeInset: CGFloat {
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.top ?? 47
@@ -83,7 +85,7 @@ struct NeteasePlaylistSongsView: View {
                             songListSection
                         }
                         .padding(.horizontal, 16)
-                        .padding(.bottom, 44)
+                        .padding(.bottom, music.hasSession ? 104 : 44)
                     }
                     .frame(width: geo.size.width, alignment: .top)
                 }
@@ -97,6 +99,16 @@ struct NeteasePlaylistSongsView: View {
         }
         .ignoresSafeArea(edges: [.top, .bottom])
         .background(Color.black)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if music.hasSession {
+                MusicMiniPlayerView(vm: music) {
+                    showNowPlaying = true
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .background(Color.black.opacity(0.72).ignoresSafeArea(edges: .bottom))
+            }
+        }
         .preferredColorScheme(.dark)
         .environment(\.font, AnimeFont.fixed(size: 15))
         .task { await load() }
@@ -115,6 +127,13 @@ struct NeteasePlaylistSongsView: View {
             MusicPlayerView(request: req, onClose: { musicRequest = nil })
                 .environmentObject(library)
                 .environment(\.layoutDirection, .leftToRight)
+        }
+        .fullScreenCover(isPresented: $showNowPlaying) {
+            if music.hasSession {
+                MusicPlayerView(request: music.request, onClose: { showNowPlaying = false })
+                    .environmentObject(library)
+                    .environment(\.layoutDirection, .leftToRight)
+            }
         }
     }
 

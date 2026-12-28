@@ -17,7 +17,8 @@ func makeNeteaseMusicRequest(_ song: NeteaseSong) -> MusicPlayRequest {
                             startIndex: 0,
                             siteSubID: "",
                             siteKey: "netease",
-                            siteName: L("网易云音乐"))
+                            siteName: L("网易云音乐"),
+                            trackPics: [song.pic])
 }
 
 func makeNeteaseMusicRequest(songs: [NeteaseSong], startIndex: Int = 0) -> MusicPlayRequest? {
@@ -37,7 +38,8 @@ func makeNeteaseMusicRequest(songs: [NeteaseSong], startIndex: Int = 0) -> Music
                             startIndex: idx,
                             siteSubID: "",
                             siteKey: "netease",
-                            siteName: L("网易云音乐"))
+                            siteName: L("网易云音乐"),
+                            trackPics: songs.map { $0.pic })
 }
 
 struct NeteaseSongGrid: View {

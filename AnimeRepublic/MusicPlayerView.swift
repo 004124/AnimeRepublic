@@ -15,6 +15,7 @@ struct MusicPlayRequest: Identifiable {
     var siteSubID: String = ""
     var siteKey: String = ""
     var siteName: String = ""
+    var trackPics: [String] = []
 }
 
 enum MusicRepeatMode {
@@ -47,6 +48,7 @@ final class MusicPlayerViewModel: ObservableObject {
     @Published var repeatMode: MusicRepeatMode = .all
     @Published var lyrics: [MusicLyricLine] = []
     @Published var currentLyricIndex: Int?
+    @Published var artworkImage: UIImage?
 
     var onSaveProgress: ((Double, Double, Int, Bool) -> Void)?
 
@@ -85,9 +87,9 @@ final class MusicPlayerViewModel: ObservableObject {
         didApplyResume = false
         lastSaveAt = Date.distantPast
         artwork = nil
+        artworkImage = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
-        loadArtwork()
         load(index: currentIndex)
     }
 
@@ -213,6 +215,8 @@ final class MusicPlayerViewModel: ObservableObject {
         player.replaceCurrentItem(with: nil)
         isPlaying = false
         isLoading = false
+        artwork = nil
+        artworkImage = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     }
 
@@ -229,6 +233,7 @@ final class MusicPlayerViewModel: ObservableObject {
         isPlaying = false
         player.pause()
         player.replaceCurrentItem(with: nil)
+        loadArtwork()
 
         let raw = request.source.directURLs.indices.contains(index) ? request.source.directURLs[index] : ""
         lyrics = []
@@ -476,15 +481,31 @@ final class MusicPlayerViewModel: ObservableObject {
     }
 
     private func loadArtwork() {
-        guard !request.pic.isEmpty else { return }
+        let pic = currentPic
+        artworkImage = nil
+        artwork = nil
+        guard !pic.isEmpty else {
+            updateNowPlayingInfo()
+            return
+        }
+        let token = loadToken
         Task {
-            guard let image = await AnimeImageLoader.shared.load(request.pic, maxPixel: 900) else { return }
+            guard let image = await AnimeImageLoader.shared.load(pic, maxPixel: 900) else { return }
             let art = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
             await MainActor.run {
+                guard token == self.loadToken else { return }
                 self.artwork = art
+                self.artworkImage = image
                 self.updateNowPlayingInfo()
             }
         }
+    }
+
+    var currentPic: String {
+        if request.trackPics.indices.contains(currentIndex), !request.trackPics[currentIndex].isEmpty {
+            return request.trackPics[currentIndex]
+        }
+        return request.pic
     }
 
     private func updateNowPlayingInfo() {
@@ -511,7 +532,6 @@ struct MusicPlayerView: View {
     @Environment(\.layoutDirection) private var layoutDirection
     @EnvironmentObject private var library: AnimeLibrary
     @ObservedObject private var vm = MusicPlayerViewModel.shared
-    @State private var artwork: UIImage?
     @State private var showQueue = false
     @State private var showLyrics = false
     @State private var scrubValue: Double?
@@ -572,10 +592,6 @@ struct MusicPlayerView: View {
         .environment(\.layoutDirection, .leftToRight)
         .preferredColorScheme(.dark)
         .environment(\.font, AnimeFont.fixed(size: 15))
-        .task(id: request.pic) {
-            if request.pic.isEmpty { return }
-            artwork = await AnimeImageLoader.shared.load(request.pic, maxPixel: 900)
-        }
         .onAppear {
             vm.onSaveProgress = { position, duration, index, completed in
                 let rawNow = vm.currentRawURL
@@ -587,9 +603,10 @@ struct MusicPlayerView: View {
                     trackTitle = String(fullTitle[..<range.lowerBound])
                 }
                 let recordId = isNetease ? "netease-\(songId)" : request.animeId
+                let recordPic = isNetease ? vm.currentPic : request.pic
                 library.upsertHistory(WatchRecord(animeId: recordId,
                                                   name: isNetease ? trackTitle : request.name,
-                                                  pic: request.pic,
+                                                  pic: recordPic,
                                                   sourceName: request.source.name,
                                                   play: isNetease ? "netease" : request.source.play,
                                                   quality: isNetease ? "" : request.source.quality,
@@ -626,7 +643,7 @@ struct MusicPlayerView: View {
                            name: title,
                            artist: artist,
                            album: vm.trackAlbum,
-                           pic: request.pic,
+                           pic: vm.currentPic,
                            duration: Int(vm.duration * 1000),
                            fee: 0)
     }
@@ -635,7 +652,7 @@ struct MusicPlayerView: View {
         GeometryReader { geo in
             ZStack {
                 Color.black
-                if let artwork {
+                if let artwork = vm.artworkImage {
                     Image(uiImage: artwork)
                         .resizable()
                         .scaledToFill()
@@ -720,7 +737,7 @@ struct MusicPlayerView: View {
         GeometryReader { geo in
             let side = min(geo.size.width, 360)
             ZStack {
-                if let artwork {
+                if let artwork = vm.artworkImage {
                     Image(uiImage: artwork)
                         .resizable()
                         .scaledToFill()
@@ -1040,7 +1057,6 @@ struct MusicMiniPlayerView: View {
     @ObservedObject var vm: MusicPlayerViewModel
     var onTap: () -> Void
 
-    @State private var artwork: UIImage?
 
     var body: some View {
         // 与中文模式保持一致：封面在左、歌曲信息居中偏左、播放控制固定在右，不随语言方向镜像
@@ -1048,7 +1064,7 @@ struct MusicMiniPlayerView: View {
             Button(action: onTap) {
                 HStack(spacing: 10) {
                     ZStack {
-                        if let artwork {
+                        if let artwork = vm.artworkImage {
                             Image(uiImage: artwork)
                                 .resizable()
                                 .scaledToFill()
@@ -1122,12 +1138,6 @@ struct MusicMiniPlayerView: View {
         .shadow(color: .black.opacity(0.06), radius: 16, x: 0, y: 7)
         .environment(\.font, AnimeFont.fixed(size: 15))
         .environment(\.layoutDirection, .leftToRight)
-        .task(id: vm.request.pic) {
-            artwork = nil
-            if !vm.request.pic.isEmpty {
-                artwork = await AnimeImageLoader.shared.load(vm.request.pic, maxPixel: 160)
-            }
-        }
     }
 }
 
@@ -1136,13 +1146,12 @@ struct MusicMiniPlayerCircle: View {
     @ObservedObject var vm: MusicPlayerViewModel
     var onTap: () -> Void
 
-    @State private var artwork: UIImage?
 
     var body: some View {
         Button(action: onTap) {
             ZStack(alignment: .bottomTrailing) {
                 ZStack {
-                    if let artwork {
+                    if let artwork = vm.artworkImage {
                         Image(uiImage: artwork)
                             .resizable()
                             .scaledToFill()
@@ -1175,12 +1184,6 @@ struct MusicMiniPlayerCircle: View {
             }
         }
         .buttonStyle(.plain)
-        .task(id: vm.request.pic) {
-            artwork = nil
-            if !vm.request.pic.isEmpty {
-                artwork = await AnimeImageLoader.shared.load(vm.request.pic, maxPixel: 180)
-            }
-        }
     }
 }
 
