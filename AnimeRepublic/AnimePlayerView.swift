@@ -1,6 +1,7 @@
 import SwiftUI
 import AVFoundation
 import AVKit
+import CoreMedia
 import UIKit
 import MediaPlayer
 
@@ -418,6 +419,42 @@ final class AnimePlayerViewModel: ObservableObject {
         return options
     }
 
+    /// 检查 MP4 等直链里的视频轨是否能被 AVPlayer 解码。
+    /// AVPlayer 只认 hvc1 标签的 HEVC、H.264/avc1/avc3、MPEG-4 Part2；
+    /// hev1 标签的 HEVC、VP9、AV1、4:2:2/4:4:4 等类型会被 AVPlayer 静默丢视频轨——结果就是有声音没画面。
+    static func avPlayerVideoTrackState(asset: AVAsset) async -> Bool? {
+        guard let tracks = try? await asset.loadTracks(withMediaType: .video) else { return nil }
+        if tracks.isEmpty { return nil }
+        for track in tracks {
+            guard let descs = try? await track.load(.formatDescriptions) else { continue }
+            for desc in descs {
+                let codec = CMFormatDescriptionGetMediaSubType(desc)
+                if codec == kCMVideoCodecType_H264
+                    || codec == kCMVideoCodecType_HEVC
+                    || codec == kCMVideoCodecType_MPEG4Video {
+                    let dims = CMVideoFormatDescriptionGetDimensions(desc)
+                    if dims.width > 0 && dims.height > 0 { return true }
+                }
+            }
+        }
+        return false
+    }
+
+    private func switchToVLC(reason: String? = nil) {
+        guard vlcRequest == nil, let u = URL(string: resolvedURL), !resolvedURL.isEmpty else {
+            if let reason { errorText = reason }
+            return
+        }
+        let opts = AnimePlayerViewModel.assetOptions(for: u)
+        let hdr = opts["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
+        let epName = request.source.episodes.indices.contains(currentIndex) ? request.source.episodes[currentIndex] : ""
+        player.pause()
+        isPlaying = false
+        player.replaceCurrentItem(with: nil)
+        errorText = nil
+        vlcRequest = makeVLCRequest(urlString: resolvedURL, episodeName: epName, headers: hdr)
+    }
+
     private func makeVLCRequest(urlString: String, episodeName: String, headers: [String: String]) -> VLCPlaybackRequest {
         VLCPlaybackRequest(url: urlString,
                            title: request.animeName + (episodeName.isEmpty ? "" : " · " + episodeName),
@@ -536,6 +573,21 @@ final class AnimePlayerViewModel: ObservableObject {
                 }
                 // 直链 MP4 直接交给 AVPlayer（保留 xhscdn 的 Referer / OutOfBandMIMEType 处理），
                 // 不再对非 HLS 视频做额外探测或本地转封装，避免影响内置源正常播放。
+                // 但 AVPlayer 遇到 hev1 标签的 HEVC / VP9 / AV1 等不支持视频轨时会只播声音不出画面，
+                // 预检视频轨编码不支持时直接切到内置 VLCKit。
+                let probeAsset = AVURLAsset(url: playURL, options: options)
+                if !isHLS, let compatible = await AnimePlayerViewModel.avPlayerVideoTrackState(asset: probeAsset),
+                   compatible == false {
+                    let hdr = options["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
+                    await MainActor.run {
+                        guard token == self.loadToken else { return }
+                        self.player.pause()
+                        self.player.replaceCurrentItem(with: nil)
+                        self.vlcRequest = self.makeVLCRequest(urlString: urlString, episodeName: episode, headers: hdr)
+                        self.isLoading = false
+                    }
+                    return
+                }
                 _ = host
                 _ = pathExt
 
@@ -594,6 +646,19 @@ final class AnimePlayerViewModel: ObservableObject {
                         self.errorText = nil
                     } else {
                         self.errorText = item.error?.localizedDescription ?? "视频加载失败"
+                    }
+                } else if item.status == .readyToPlay, self.vlcRequest == nil, item === self.player.currentItem {
+                    // 兜底：预检未命中（例如网络读取失败）但已进入播放时，再检查一次视频轨编码；
+                    // 发现 AVPlayer 不支持（有声音无画面）立即切 VLCKit。
+                    let token = self.loadToken
+                    Task { [weak self] in
+                        guard let self else { return }
+                        guard let compatible = await AnimePlayerViewModel.avPlayerVideoTrackState(asset: item.asset) else { return }
+                        guard compatible == false else { return }
+                        await MainActor.run {
+                            guard token == self.loadToken, self.vlcRequest == nil, item === self.player.currentItem else { return }
+                            self.switchToVLC()
+                        }
                     }
                 }
             }
