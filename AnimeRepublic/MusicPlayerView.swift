@@ -1053,40 +1053,6 @@ final class MusicDockState: ObservableObject {
     @Published var compact = false
 }
 
-/// Dock 位置度量：全屏二级页（歌单详情）没有底部 TabBar，
-/// 用首页 TabBar 的真实高度抬升迷你播放器，让它与首页 Dock 上方位置完全对齐，返回首页时不跳位。
-enum MusicDockMetrics {
-    private static var cachedTabBarContentHeight: CGFloat?
-
-    /// 首页 TabBar 在底部安全区之上的内容高度（不含底部安全区）
-    static var tabBarContentHeight: CGFloat {
-        if let cachedTabBarContentHeight { return cachedTabBarContentHeight }
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        for scene in scenes {
-            for window in scene.windows {
-                if let bar = findTabBar(in: window.rootViewController?.view) {
-                    let barHeight = bar.convert(bar.bounds, to: window).height
-                    let content = barHeight - window.safeAreaInsets.bottom
-                    if content > 0 && content < 100 {
-                        cachedTabBarContentHeight = content
-                        return content
-                    }
-                }
-            }
-        }
-        return 49
-    }
-
-    private static func findTabBar(in view: UIView?) -> UITabBar? {
-        guard let view else { return nil }
-        if let bar = view as? UITabBar { return bar }
-        for sub in view.subviews {
-            if let hit = findTabBar(in: sub) { return hit }
-        }
-        return nil
-    }
-}
-
 /// 底部 Dock 上方的迷你音乐播放器（音乐退出全屏后继续播放）
 struct MusicMiniPlayerView: View {
     @ObservedObject var vm: MusicPlayerViewModel
