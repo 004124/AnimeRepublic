@@ -423,9 +423,16 @@ enum ContentService {
     /// drpy2 JS 规则源（api 是 .js 引擎、ext 是规则 js）
     static func isDrpySite(_ site: TVBoxSite?) -> Bool {
         guard let site else { return false }
-        if site.isSinzar || site.isKugou {
-            // 内置 Sinzar / 酷狗直接执行打包的 JS 规则；后台若下发 drpy 覆盖则走普通 drpy 路径
+        if site.isKugou {
+            // 内置酷狗直接执行打包的 JS 规则；后台若下发 drpy 覆盖则走普通 drpy 路径
             return !site.ext.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !site.ext.hasSuffix(".jar")
+        }
+        if site.isSinzar {
+            // 内置 Sinzar 默认走原生 Swift 实现（单次请求约 0.2~1 秒，搜索稳定返回）；
+            // 仅当后台把 api 覆盖成非 builtin:// 的自定义规则且 ext 非空时才走 drpy JS 规则
+            let api = site.api.trimmingCharacters(in: .whitespacesAndNewlines)
+            let ext = site.ext.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !api.hasPrefix("builtin://") && !api.isEmpty && !ext.isEmpty && !ext.hasSuffix(".jar")
         }
         guard !site.isBuiltin else { return false }
         return (site.kindLabel == "JS" || site.type == 2) && !site.ext.isEmpty && !site.ext.hasSuffix(".jar")
@@ -645,7 +652,8 @@ enum ContentService {
             for (index, item) in supported.enumerated() {
                 let site = item.site
                 group.addTask {
-                    let result = await runWithTimeout(seconds: 10) {
+                    // 并发搜索全部源：单源 30 秒超时（drpy 规则首次初始化需要加载 JS 运行时）
+                    let result = await runWithTimeout(seconds: 30) {
                         try await ContentService.search(key: key, page: page, site: site)
                     }
                     return (index, result)

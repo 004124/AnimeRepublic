@@ -11,8 +11,8 @@ import JavaScriptCore
 final class DrpyHost: NSObject, DrpyHostJSExports {
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 16
-        config.timeoutIntervalForResource = 24
+        config.timeoutIntervalForRequest = 10
+        config.timeoutIntervalForResource = 16
         config.httpShouldSetCookies = true
         config.httpCookieAcceptPolicy = .always
         return URLSession(configuration: config, delegate: AnimeSessionDelegate.shared, delegateQueue: nil)
@@ -33,6 +33,11 @@ final class DrpyHost: NSObject, DrpyHostJSExports {
               let url = AnimeURL.make(urlString) else {
             return empty
         }
+        // 单次请求超时：尊重规则里的 timeout，但限制在 4~15 秒，避免慢源长时间占住运行时
+        var requestTimeout: TimeInterval = 10
+        if let t = obj["timeout"] as? NSNumber, t.doubleValue > 0 {
+            requestTimeout = min(max(t.doubleValue / 1000.0, 4), 15)
+        }
         let method = ((obj["method"] as? String) ?? "GET").uppercased()
         var headers: [String: String] = [:]
         if let h = obj["headers"] as? [String: Any] {
@@ -52,7 +57,7 @@ final class DrpyHost: NSObject, DrpyHostJSExports {
 
         var request = URLRequest(url: url)
         request.httpMethod = method
-        request.timeoutInterval = 16
+        request.timeoutInterval = requestTimeout
         for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
 
         let ct = headers.first(where: { $0.key.lowercased() == "content-type" })?.value.lowercased() ?? ""
@@ -97,14 +102,14 @@ final class DrpyHost: NSObject, DrpyHostJSExports {
                 sem.signal()
             }
             task.resume()
-            _ = sem.wait(timeout: .now() + 20)
+            _ = sem.wait(timeout: .now() + requestTimeout + 3)
             return (dataOut, responseOut)
         }
 
         var (resultData, resultResponse) = perform(request)
         let firstStatus = (resultResponse as? HTTPURLResponse)?.statusCode ?? 0
         // 某些接口对客户端 UA 返回 403/412；GET 失败时用浏览器 UA 再试一次
-        if method == "GET", firstStatus >= 400 {
+        if method == "GET", firstStatus == 403 || firstStatus == 412 {
             var retry = request
             retry.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
             let (data2, response2) = perform(retry)
@@ -147,13 +152,113 @@ final class DrpyHost: NSObject, DrpyHostJSExports {
     }
 }
 
+// MARK: - 每个规则独立的 JS 运行时（独立线程队列 + 独立 JSContext）
+
+private final class DrpyRuntime {
+    let ext: String
+    let queue: DispatchQueue
+    var context: JSContext?
+    var busy = false
+    var lastUsed = Date()
+
+    init(ext: String, index: Int) {
+        self.ext = ext
+        self.queue = DispatchQueue(label: "com.comiccity.drpy.runtime.\(index)", qos: .userInitiated)
+    }
+}
+
+/// 运行时池：不同规则在各自 JSContext 中并发执行（不再全部挤在一条串行队列上），
+/// 同一规则复用已初始化的上下文；超过容量时淘汰最久未用的空闲运行时。
+private final class DrpyRuntimePool {
+    private let lock = NSLock()
+    private let capacity: Int
+    private var runtimes: [String: DrpyRuntime] = [:]
+    private var waiters: [(ext: String, completion: (DrpyRuntime) -> Void)] = []
+    private var seq = 0
+
+    init(capacity: Int) {
+        self.capacity = capacity
+    }
+
+    func acquire(_ ext: String, completion: @escaping (DrpyRuntime) -> Void) {
+        lock.lock()
+        if let rt = runtimes[ext], !rt.busy {
+            rt.busy = true
+            rt.lastUsed = Date()
+            lock.unlock()
+            completion(rt)
+            return
+        }
+        if runtimes[ext] == nil {
+            if runtimes.count < capacity {
+                let rt = makeLocked(ext)
+                lock.unlock()
+                completion(rt)
+                return
+            }
+            if let victim = idleVictimLocked() {
+                runtimes.removeValue(forKey: victim.ext)
+                let rt = makeLocked(ext)
+                lock.unlock()
+                completion(rt)
+                return
+            }
+        }
+        waiters.append((ext, completion))
+        lock.unlock()
+    }
+
+    func release(_ rt: DrpyRuntime) {
+        var pending: [(DrpyRuntime, (DrpyRuntime) -> Void)] = []
+        lock.lock()
+        rt.busy = false
+        rt.lastUsed = Date()
+        var i = 0
+        while i < waiters.count {
+            let w = waiters[i]
+            var granted: DrpyRuntime?
+            if let existing = runtimes[w.ext] {
+                if !existing.busy {
+                    existing.busy = true
+                    existing.lastUsed = Date()
+                    granted = existing
+                }
+            } else if runtimes.count < capacity {
+                granted = makeLocked(w.ext)
+            } else if let victim = idleVictimLocked() {
+                runtimes.removeValue(forKey: victim.ext)
+                granted = makeLocked(w.ext)
+            }
+            if let g = granted {
+                waiters.remove(at: i)
+                pending.append((g, w.completion))
+            } else {
+                i += 1
+            }
+        }
+        lock.unlock()
+        for (g, cb) in pending { cb(g) }
+    }
+
+    private func makeLocked(_ ext: String) -> DrpyRuntime {
+        seq += 1
+        let rt = DrpyRuntime(ext: ext, index: seq)
+        rt.busy = true
+        rt.lastUsed = Date()
+        runtimes[ext] = rt
+        return rt
+    }
+
+    private func idleVictimLocked() -> DrpyRuntime? {
+        runtimes.values.filter { !$0.busy }.min { $0.lastUsed < $1.lastUsed }
+    }
+}
+
 final class DrpyEngine {
     static let shared = DrpyEngine()
 
-    private let queue = DispatchQueue(label: "com.comiccity.drpy", qos: .userInitiated)
-    private var context: JSContext?
-    private var loadedExt = ""
-    private var host: DrpyHost?
+    private let host = DrpyHost()
+    private let pool = DrpyRuntimePool(capacity: 8)
     private let filterMapLock = NSLock()
     /// site.key|tid -> [f1/f2/f3: [显示名: 实际值]]
     private var drpyFilterMaps: [String: [String: [String: String]]] = [:]
@@ -186,11 +291,32 @@ final class DrpyEngine {
         return nil
     }
 
-    private func runOnQueue<T>(_ work: @escaping () throws -> T) async throws -> T {
-        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<T, Error>) in
-            queue.async {
-                do { cont.resume(returning: try work()) } catch { cont.resume(throwing: error) }
+    private func acquireRuntime(ext: String) async -> DrpyRuntime {
+        await withCheckedContinuation { continuation in
+            pool.acquire(ext) { rt in
+                continuation.resume(returning: rt)
             }
+        }
+    }
+
+    private func withRuntime<T>(ext: String, _ work: @escaping (DrpyRuntime) throws -> T) async throws -> T {
+        let rt = await acquireRuntime(ext: ext)
+        if Task.isCancelled {
+            pool.release(rt)
+            throw CancellationError()
+        }
+        do {
+            let value: T = try await withCheckedThrowingContinuation { continuation in
+                rt.queue.async {
+                    do { continuation.resume(returning: try work(rt)) }
+                    catch { continuation.resume(throwing: error) }
+                }
+            }
+            pool.release(rt)
+            return value
+        } catch {
+            pool.release(rt)
+            throw error
         }
     }
 
@@ -254,22 +380,19 @@ final class DrpyEngine {
         }
     }
 
-    private func resetContext() {
-        context = nil
-        loadedExt = ""
-        // 保留 DrpyHost 与 Cookie/会话，重建上下文重试时不会丢掉规则初始化阶段拿到的 Cookie。
+    private func resetRuntime(_ rt: DrpyRuntime) {
+        rt.context = nil
     }
 
-    private func ensureContext(ext: String) throws -> JSContext {
-        if let ctx = context, loadedExt == ext { return ctx }
+    private func ensureContext(_ rt: DrpyRuntime) throws -> JSContext {
+        if let ctx = rt.context { return ctx }
+        let ext = rt.ext
         guard let src = bundleSource() else {
             throw AnimeError.message("JS 引擎资源 drpy_all.js 缺失")
         }
         guard let ctx = JSContext() else {
             throw AnimeError.message("无法创建 JavaScript 引擎上下文")
         }
-        let host = self.host ?? DrpyHost()
-        self.host = host
         ctx.setObject(host, forKeyedSubscript: "__host" as NSString)
         ctx.evaluateScript(Self.shimJS)
         if let exc = ctx.exception {
@@ -292,16 +415,12 @@ final class DrpyEngine {
             ctx.exception = nil
             throw AnimeError.message("drpy 规则初始化失败（\(Self.ruleLabel(ext))）：\(describeJSException(exc))")
         }
-        self.context = ctx
-        self.loadedExt = ext
-        filterMapLock.lock()
-        drpyFilterMaps.removeAll()
-        filterMapLock.unlock()
+        rt.context = ctx
         return ctx
     }
 
-    private func callJSONOnce(ext: String, fn: String, args: [Any]) throws -> [String: Any] {
-        let ctx = try ensureContext(ext: ext)
+    private func callJSONOnce(_ rt: DrpyRuntime, fn: String, args: [Any]) throws -> [String: Any] {
+        let ctx = try ensureContext(rt)
         guard let drpy = ctx.objectForKeyedSubscript("__drpy"), !drpy.isUndefined, !drpy.isNull else {
             throw DrpyCallError(message: "JS 引擎缺少 __drpy 对象")
         }
@@ -328,13 +447,13 @@ final class DrpyEngine {
         return obj
     }
 
-    private func callJSON(ext: String, fn: String, args: [Any]) throws -> [String: Any] {
-        let label = Self.ruleLabel(ext)
+    private func callJSON(_ rt: DrpyRuntime, fn: String, args: [Any]) throws -> [String: Any] {
+        let label = Self.ruleLabel(rt.ext)
         var firstFailure: String?
         for attempt in 0..<2 {
-            if attempt == 1 { resetContext() }
+            if attempt == 1 { resetRuntime(rt) }
             do {
-                return try callJSONOnce(ext: ext, fn: fn, args: args)
+                return try callJSONOnce(rt, fn: fn, args: args)
             } catch {
                 let message = Self.errorMessage(error)
                 if attempt == 0 {
@@ -384,8 +503,8 @@ final class DrpyEngine {
     func categories(site: TVBoxSite) async throws -> [AnimeChannel] {
         let ext = site.ext
         let siteKey = site.key
-        return try await runOnQueue {
-            let obj = try self.callJSON(ext: ext, fn: "home", args: [true])
+        return try await withRuntime(ext: ext) { rt in
+            let obj = try self.callJSON(rt, fn: "home", args: [true])
             let arr = obj["class"] as? [[String: Any]] ?? []
             let filtersRoot = obj["filters"] as? [String: Any] ?? [:]
             var maps: [String: [String: [String: String]]] = [:]
@@ -425,8 +544,8 @@ final class DrpyEngine {
     func videos(site: TVBoxSite, tid: String, page: Int, filters: AnimeFilters = AnimeFilters()) async throws -> (items: [AnimeItem], total: Int) {
         let ext = site.ext
         let extend = buildExtend(siteKey: site.key, tid: tid, filters: filters)
-        return try await runOnQueue {
-            let obj = try self.callJSON(ext: ext, fn: "category", args: [tid, page, false, extend])
+        return try await withRuntime(ext: ext) { rt in
+            let obj = try self.callJSON(rt, fn: "category", args: [tid, page, false, extend])
             let list = obj["list"] as? [[String: Any]] ?? []
             let items = list.compactMap { self.item($0, cid: tid) }
             let total = max(Self.int(obj["total"]), items.count)
@@ -436,8 +555,8 @@ final class DrpyEngine {
 
     func search(site: TVBoxSite, key: String, page: Int) async throws -> [AnimeItem] {
         let ext = site.ext
-        return try await runOnQueue {
-            let obj = try self.callJSON(ext: ext, fn: "search", args: [key, false, page])
+        return try await withRuntime(ext: ext) { rt in
+            let obj = try self.callJSON(rt, fn: "search", args: [key, false, page])
             let list = obj["list"] as? [[String: Any]] ?? []
             return list.compactMap { self.item($0, cid: "") }
         }
@@ -445,8 +564,8 @@ final class DrpyEngine {
 
     func detail(site: TVBoxSite, id: String) async throws -> AnimeDetail {
         let ext = site.ext
-        return try await runOnQueue {
-            let obj = try self.callJSON(ext: ext, fn: "detail", args: [id])
+        return try await withRuntime(ext: ext) { rt in
+            let obj = try self.callJSON(rt, fn: "detail", args: [id])
             let list = obj["list"] as? [[String: Any]] ?? []
             guard let row = list.first else {
                 throw AnimeError.message("规则[\(Self.ruleLabel(ext))] detail 未返回详情（list 为空）：\(Self.preview(obj))")
@@ -487,8 +606,8 @@ final class DrpyEngine {
 
     /// 解析最终播放地址（drpy play：执行 lazy/js 免嗅）
     func playURL(ext: String, flag: String, id: String) async throws -> String {
-        try await runOnQueue {
-            let obj = try self.callJSON(ext: ext, fn: "play", args: [flag, id])
+        try await withRuntime(ext: ext) { rt in
+            let obj = try self.callJSON(rt, fn: "play", args: [flag, id])
             let url = Self.str(obj["url"])
             guard !url.isEmpty else {
                 let msg = Self.str(obj["msg"]).trimmingCharacters(in: .whitespacesAndNewlines)
