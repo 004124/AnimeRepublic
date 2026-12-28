@@ -26,7 +26,12 @@ fi
 echo "==> 编译 (Release, arm64, 不签名)"
 xcodebuild \
   -project "$APP.xcodeproj" \
-  -target "$APP" \
+  -scheme "$APP" \
+  -resolvePackageDependencies
+
+xcodebuild \
+  -project "$APP.xcodeproj" \
+  -scheme "$APP" \
   -configuration Release \
   -sdk iphoneos \
   -arch arm64 \

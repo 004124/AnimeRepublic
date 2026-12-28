@@ -20,6 +20,7 @@ resFiles.forEach(f => { resIds[f] = { ref: nid(), build: nid() }; });
 
 const assetRef = nid(), assetBuild = nid(), plistRef = nid(), productRef = nid();
 const vlcRef = nid(), vlcLink = nid(), vlcEmbed = nid();
+const kfPkgRef = nid(), kfProduct = nid(), kfBuild = nid();
 const grpRoot = nid(), grpSrc = nid(), grpProducts = nid();
 const targetId = nid(), projectId = nid();
 const phSources = nid(), phFrameworks = nid(), phResources = nid(), phEmbed = nid();
@@ -31,6 +32,7 @@ const buildFiles = swiftFiles
   .concat([
     `\t\t${assetBuild} /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ${assetRef} /* Assets.xcassets */; };`,
     `\t\t${vlcLink} /* MobileVLCKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ${vlcRef} /* MobileVLCKit.xcframework */; };`,
+    `\t\t${kfBuild} /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = ${kfProduct} /* Kingfisher */; };`,
     `\t\t${vlcEmbed} /* MobileVLCKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ${vlcRef} /* MobileVLCKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };`
   ])
   .join('\n');
@@ -92,6 +94,7 @@ ${resRefs}
 \t\t\tbuildActionMask = 2147483647;
 \t\t\tfiles = (
 \t\t\t\t${vlcLink} /* MobileVLCKit.xcframework in Frameworks */,
+\t\t\t\t${kfBuild} /* Kingfisher in Frameworks */,
 \t\t\t);
 \t\t\trunOnlyForDeploymentPostprocessing = 0;
 \t\t};
@@ -140,6 +143,9 @@ ${resChildren}
 \t\t\t);
 \t\t\tdependencies = (
 \t\t\t);
+\t\t\tpackageProductDependencies = (
+\t\t\t\t${kfProduct} /* Kingfisher */,
+\t\t\t);
 \t\t\tname = AnimeRepublic;
 \t\t\tproductName = AnimeRepublic;
 \t\t\tproductReference = ${productRef} /* AnimeRepublic.app */;
@@ -171,6 +177,9 @@ ${resChildren}
 \t\t\t);
 \t\t\tmainGroup = ${grpRoot};
 \t\t\tproductRefGroup = ${grpProducts} /* Products */;
+\t\t\tpackageReferences = (
+\t\t\t\t${kfPkgRef} /* XCRemoteSwiftPackageReference "Kingfisher" */,
+\t\t\t);
 \t\t\tprojectDirPath = "";
 \t\t\tprojectRoot = "";
 \t\t\ttargets = (
@@ -342,6 +351,25 @@ ${sourceSection}
 \t\t\tdefaultConfigurationName = Release;
 \t\t};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+\t\t${kfPkgRef} /* XCRemoteSwiftPackageReference "Kingfisher" */ = {
+\t\t\tisa = XCRemoteSwiftPackageReference;
+\t\t\trepositoryURL = "https://github.com/onevcat/Kingfisher.git";
+\t\t\trequirement = {
+\t\t\t\tkind = upToNextMajorVersion;
+\t\t\t\tminimumVersion = 8.0.0;
+\t\t\t};
+\t\t};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+\t\t${kfProduct} /* Kingfisher */ = {
+\t\t\tisa = XCSwiftPackageProductDependency;
+\t\t\tpackage = ${kfPkgRef} /* XCRemoteSwiftPackageReference "Kingfisher" */;
+\t\t\tproductName = Kingfisher;
+\t\t};
+/* End XCSwiftPackageProductDependency section */
 \t};
 \trootObject = ${projectId} /* Project object */;
 }
@@ -349,4 +377,25 @@ ${sourceSection}
 
 fs.mkdirSync(projDir, { recursive: true });
 fs.writeFileSync(path.join(projDir, 'project.pbxproj'), pbx);
+const schemeDir = path.join(projDir, 'xcshareddata', 'xcschemes');
+fs.mkdirSync(schemeDir, { recursive: true });
+const buildableRef = `<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="${targetId}" BuildableName="AnimeRepublic.app" BlueprintName="AnimeRepublic" ReferencedContainer="container:AnimeRepublic.xcodeproj"/>`;
+const scheme = `<?xml version="1.0" encoding="UTF-8"?>
+<Scheme LastUpgradeVersion="1500" version="1.7">
+   <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
+      <BuildActionEntries>
+         <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">
+            ${buildableRef}
+         </BuildActionEntry>
+      </BuildActionEntries>
+   </BuildAction>
+   <LaunchAction buildConfiguration="Release" selectedDebuggerIdentifier="" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.PosixSpawn" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" debugServiceExtension="internal" allowLocationSimulation="YES">
+      <BuildableProductRunnable runnableDebuggingMode="0">
+         ${buildableRef}
+      </BuildableProductRunnable>
+   </LaunchAction>
+   <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>
+</Scheme>
+`;
+fs.writeFileSync(path.join(schemeDir, 'AnimeRepublic.xcscheme'), scheme);
 console.log('wrote project.pbxproj with', swiftFiles.length, 'swift files:', swiftFiles.join(', '));

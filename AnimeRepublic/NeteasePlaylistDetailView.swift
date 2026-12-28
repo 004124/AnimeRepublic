@@ -19,7 +19,7 @@ struct NeteasePlaylistSongsView: View {
     @State private var errorText: String?
     @State private var musicRequest: MusicPlayRequest?
     @State private var commentSong: NeteaseSong?
-    @State private var liked = true
+    @State private var liked = false
     @State private var showShare = false
     @State private var sortDescending = false
     @State private var freeOnly = false
@@ -188,18 +188,9 @@ struct NeteasePlaylistSongsView: View {
 
     private var topNav: some View {
         HStack(spacing: 12) {
-            Button {
+            AnimeNavCircleButton(icon: "chevron.left", liquidGlass: true) {
                 dismiss()
-            } label: {
-                Image(systemName: "chevron.left")
-                    .font(AnimeFont.fixed(size: 18))
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .background(Color.black.opacity(0.22), in: Circle())
-                    .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.7))
             }
-            .buttonStyle(.plain)
 
             Spacer()
 
@@ -218,10 +209,11 @@ struct NeteasePlaylistSongsView: View {
                 Image(systemName: "ellipsis")
                     .font(AnimeFont.fixed(size: 17))
                     .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .background(Color.black.opacity(0.22), in: Circle())
-                    .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.7))
+                    .frame(width: 42, height: 42)
+                    .contentShape(Circle())
             }
+            .glassEffect(.regular.interactive(), in: .circle)
+            .shadow(color: Color.black.opacity(0.18), radius: 10, x: 0, y: 5)
         }
         .environment(\.layoutDirection, .leftToRight)
         .padding(.horizontal, 16)

@@ -1,4 +1,5 @@
 import SwiftUI
+import Kingfisher
 import UIKit
 
 enum AnimeColor {
@@ -85,14 +86,12 @@ struct AnimeTag: View {
 
 final class AnimeImageLoader {
     static let shared = AnimeImageLoader()
-    private let cache = NSCache<NSString, UIImage>()
-    private let session: URLSession = {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 15
-        return URLSession(configuration: config, delegate: AnimeSessionDelegate.shared, delegateQueue: nil)
-    }()
+    private init() {}
 
-    func cached(_ url: String) -> UIImage? { cache.object(forKey: url as NSString) }
+    func cached(_ urlString: String) -> UIImage? {
+        guard let safe = Self.urlCandidates(urlString).first, !safe.isEmpty else { return nil }
+        return ImageCache.default.retrieveImageInMemoryCache(forKey: safe)
+    }
 
     private static func clean(_ raw: String) -> String {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -102,7 +101,6 @@ final class AnimeImageLoader {
         return s
     }
 
-    /// 返回按优先级排列的候选地址（保留原始 http，失败时再尝试 https；反之亦然）。
     private static func urlCandidates(_ raw: String) -> [String] {
         let s = clean(raw)
         if s.hasPrefix("data:image/") { return [s] }
@@ -127,116 +125,43 @@ final class AnimeImageLoader {
         return out
     }
 
-    private func cacheResult(_ image: UIImage, maxPixel: CGFloat, key: NSString) -> UIImage {
-        let down = downscale(image, maxPixel: maxPixel)
-        cache.setObject(down, forKey: key)
-        return down
-    }
-
     func load(_ urlString: String, maxPixel: CGFloat = 600) async -> UIImage? {
         let candidates = Self.urlCandidates(urlString)
-        guard let safe = candidates.first, !safe.isEmpty else { return nil }
-        let cacheKey = "\(safe)#\(Int(maxPixel))" as NSString
-        if let hit = cache.object(forKey: cacheKey) { return hit }
-
-        // data:image/... base64 内嵌图（部分规则源直接返回）
-        if safe.hasPrefix("data:image/"), let comma = safe.firstIndex(of: ",") {
-            let meta = String(safe[..<comma]).lowercased()
-            let payload = String(safe[safe.index(after: comma)...])
+        guard let first = candidates.first, !first.isEmpty else { return nil }
+        if first.hasPrefix("data:image/"), let comma = first.firstIndex(of: ",") {
+            let meta = String(first[..<comma]).lowercased()
+            let payload = String(first[first.index(after: comma)...])
             let data: Data?
             if meta.contains(";base64") {
                 data = Data(base64Encoded: payload, options: .ignoreUnknownCharacters)
             } else {
                 data = payload.removingPercentEncoding?.data(using: .utf8)
             }
-            if let data, let image = UIImage(data: data) {
-                return cacheResult(image, maxPixel: maxPixel, key: cacheKey)
-            }
+            if let data { return UIImage(data: data) }
             return nil
         }
-
-        let urls = candidates.compactMap { URL(string: $0) }
-        guard let primaryURL = urls.first else { return nil }
-        let host = primaryURL.host?.lowercased() ?? ""
-
-        // 微信公众平台图床（mmbiz.qpic.cn / *.qpic.cn / *.qlogo.cn 等）会按 Referer 返回
-        // 「此图片来自微信公众平台，未经允许不可引用」占位图，因此必须使用等价于
-        // <meta name="referrer" content="never"> 的无 Referer 请求，并不能用占位图参与比较。
-        let isWeChatHost = host == "mmbiz.qpic.cn"
-            || host.hasSuffix(".mmbiz.qpic.cn")
-            || host == "qpic.cn" || host.hasSuffix(".qpic.cn")
-            || host == "qlogo.cn" || host.hasSuffix(".qlogo.cn")
-        if isWeChatHost {
-            // 先裸请求（无 Referer）拿原图；不带任何站点 Referer
-            for url in urls {
-                if let fetched = await fetch(url, referer: nil) {
-                    return cacheResult(fetched.image, maxPixel: maxPixel, key: cacheKey)
+        for candidate in candidates {
+            guard let url = URL(string: candidate) else { continue }
+            do {
+                let result: RetrieveImageResult = try await withCheckedThrowingContinuation { cont in
+                    KingfisherManager.shared.retrieveImage(with: url, options: [.cacheOriginalImage, .backgroundDecode]) { result in
+                        switch result {
+                        case .success(let value): cont.resume(returning: value)
+                        case .failure(let error): cont.resume(throwing: error)
+                        }
+                    }
                 }
-            }
-            // 极少数图床要求微信域 Referer 时再兜底
-            for url in urls {
-                if let fetched = await fetch(url, referer: "https://mp.weixin.qq.com/") {
-                    return cacheResult(fetched.image, maxPixel: maxPixel, key: cacheKey)
-                }
-            }
-            return nil
-        }
-
-        // 其它图床：参考 meta referrer=never，优先无 Referer 裸请求；
-        // 失败后再尝试同域 Referer / 站点 Referer（兼容防盗链图床与 http/https 候选）。
-        var attempts: [(URL, String?)] = []
-        for url in urls {
-            attempts.append((url, nil))
-        }
-        if !host.isEmpty {
-            for url in urls {
-                attempts.append((url, "https://\(host)/"))
-            }
-        }
-        for url in urls {
-            attempts.append((url, "https://www.cinemo.fun/"))
-        }
-        for (url, referer) in attempts {
-            if let fetched = await fetch(url, referer: referer) {
-                return cacheResult(fetched.image, maxPixel: maxPixel, key: cacheKey)
+                return result.image
+            } catch {
+                continue
             }
         }
         return nil
     }
 
-    private func fetch(_ url: URL, referer: String?) async -> (image: UIImage, bytes: Int)? {
-        var request = URLRequest(url: url)
-        request.setValue(AnimeAPI.ua, forHTTPHeaderField: "User-Agent")
-        request.setValue("image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
-        request.setValue("zh-CN,zh;q=0.9,en;q=0.8", forHTTPHeaderField: "Accept-Language")
-        if let referer, !referer.isEmpty {
-            request.setValue(referer, forHTTPHeaderField: "Referer")
-        }
-        guard let (data, _) = try? await session.data(for: request),
-              let image = UIImage(data: data) else { return nil }
-        return (image, data.count)
-    }
-
-    private static func pixelCount(_ image: UIImage) -> Int {
-        if let cg = image.cgImage { return cg.width * cg.height }
-        return Int(max(image.size.width, 0) * max(image.size.height, 0))
-    }
-
     func clear() {
-        cache.removeAllObjects()
-    }
-
-    private func downscale(_ image: UIImage, maxPixel: CGFloat) -> UIImage {
-        let size = image.size
-        let maxSide = max(size.width, size.height)
-        guard maxSide > maxPixel, maxSide > 0 else { return image }
-        let scale = maxPixel / maxSide
-        let newSize = CGSize(width: max(1, size.width * scale), height: max(1, size.height * scale))
-        let format = UIGraphicsImageRendererFormat.default()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: newSize, format: format).image { _ in
-            image.draw(in: CGRect(origin: .zero, size: newSize))
-        }
+        ImageCache.default.clearMemoryCache()
+        ImageCache.default.clearDiskCache()
     }
 }
 
