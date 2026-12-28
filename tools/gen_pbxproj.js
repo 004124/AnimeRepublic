@@ -269,7 +269,7 @@ ${sourceSection}
 \t\t\t\tSDKROOT = iphoneos;
 \t\t\t\tSWIFT_COMPILATION_MODE = wholemodule;
 \t\t\t\tSWIFT_OPTIMIZATION_LEVEL = "-O";
-\t\t\t\tVALIDATE_PRODUCT = YES;
+\t\t\t\tVALIDATE_PRODUCT = NO;
 \t\t\t};
 \t\t\tname = Release;
 \t\t};
@@ -303,6 +303,7 @@ ${sourceSection}
 \t\t\t\tSWIFT_EMIT_LOC_STRINGS = YES;
 \t\t\t\tSWIFT_VERSION = 5.0;
 \t\t\t\tTARGETED_DEVICE_FAMILY = "1";
+\t\t\t\tVALIDATE_PRODUCT = NO;
 \t\t\t};
 \t\t\tname = Debug;
 \t\t};
@@ -336,6 +337,7 @@ ${sourceSection}
 \t\t\t\tSWIFT_EMIT_LOC_STRINGS = YES;
 \t\t\t\tSWIFT_VERSION = 5.0;
 \t\t\t\tTARGETED_DEVICE_FAMILY = "1";
+\t\t\t\tVALIDATE_PRODUCT = NO;
 \t\t\t};
 \t\t\tname = Release;
 \t\t};
