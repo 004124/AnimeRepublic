@@ -345,6 +345,16 @@ final class MusicPlayerViewModel: ObservableObject {
         updateNowPlayingInfo()
     }
 
+    /// 开始播放影片/视频时自动暂停音乐，避免后台继续播放
+    func pauseForVideo() {
+        guard hasSession else { return }
+        if isPlaying || player.timeControlStatus == .playing {
+            player.pause()
+            isPlaying = false
+            updateNowPlayingInfo()
+        }
+    }
+
     func togglePlay() {
         if isPlaying { pause() } else { play() }
     }
@@ -568,19 +578,28 @@ struct MusicPlayerView: View {
         }
         .onAppear {
             vm.onSaveProgress = { position, duration, index, completed in
-                library.upsertHistory(WatchRecord(animeId: request.animeId,
-                                                  name: request.name,
+                let rawNow = vm.currentRawURL
+                let isNetease = rawNow.hasPrefix("netease:")
+                let songId = isNetease ? String(rawNow.dropFirst(8)) : ""
+                let fullTitle = vm.tracks.indices.contains(index) ? vm.tracks[index] : request.name
+                var trackTitle = fullTitle
+                if isNetease, let range = fullTitle.range(of: " - ") {
+                    trackTitle = String(fullTitle[..<range.lowerBound])
+                }
+                let recordId = isNetease ? "netease-\(songId)" : request.animeId
+                library.upsertHistory(WatchRecord(animeId: recordId,
+                                                  name: isNetease ? trackTitle : request.name,
                                                   pic: request.pic,
                                                   sourceName: request.source.name,
-                                                  play: request.source.play,
-                                                  quality: request.source.quality,
-                                                  episode: index,
+                                                  play: isNetease ? "netease" : request.source.play,
+                                                  quality: isNetease ? "" : request.source.quality,
+                                                  episode: isNetease ? 0 : index,
                                                   position: completed ? max(duration, position) : position,
                                                   duration: duration,
                                                   updatedAt: Date().timeIntervalSince1970,
-                                                  siteSubID: request.siteSubID.isEmpty ? nil : request.siteSubID,
-                                                  siteKey: request.siteKey.isEmpty ? nil : request.siteKey,
-                                                  siteName: request.siteName.isEmpty ? nil : request.siteName))
+                                                  siteSubID: isNetease ? nil : (request.siteSubID.isEmpty ? nil : request.siteSubID),
+                                                  siteKey: isNetease ? "netease" : (request.siteKey.isEmpty ? nil : request.siteKey),
+                                                  siteName: isNetease ? L("网易云音乐") : (request.siteName.isEmpty ? nil : request.siteName)))
             }
             vm.startIfNeeded(request)
         }

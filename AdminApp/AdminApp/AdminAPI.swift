@@ -249,6 +249,10 @@ final class AdminStore: ObservableObject {
         return false
     }
 
+    func saveNeteaseCookie(_ cookie: String) async -> Bool {
+        await perform("save_netease_cookie", extra: ["neteaseCookie": cookie])
+    }
+
     private let localSinzarEnabledKey = "admin.localBuiltin.sinzar.enabled"
     private let localSinzarNameKey = "admin.localBuiltin.sinzar.name"
     private let localSinzarPlayerKey = "admin.localBuiltin.sinzar.player"

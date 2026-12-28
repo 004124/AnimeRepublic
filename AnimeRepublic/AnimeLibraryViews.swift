@@ -502,7 +502,9 @@ struct AnimeSettingsView: View {
     }
 
     private var musicHistoryCount: Int {
-        library.history.filter { $0.play == "kuwo" || $0.sourceName.contains("酷我") }.count
+        library.history.filter {
+            $0.play == "kuwo" || $0.play == "netease" || $0.sourceName.contains("酷我") || $0.sourceName.contains("网易云")
+        }.count
     }
 
     var body: some View {

@@ -20,6 +20,26 @@ func makeNeteaseMusicRequest(_ song: NeteaseSong) -> MusicPlayRequest {
                             siteName: L("网易云音乐"))
 }
 
+func makeNeteaseMusicRequest(songs: [NeteaseSong], startIndex: Int = 0) -> MusicPlayRequest? {
+    guard !songs.isEmpty else { return nil }
+    let idx = min(max(startIndex, 0), songs.count - 1)
+    let first = songs[idx]
+    let source = AnimeSource(id: "netease",
+                             name: L("网易云音乐"),
+                             play: "netease",
+                             quality: "",
+                             episodes: songs.map { $0.displayTitle },
+                             directURLs: songs.map { "netease:\($0.id)" })
+    return MusicPlayRequest(animeId: "netease-\(first.id)",
+                            name: first.name,
+                            pic: first.pic,
+                            source: source,
+                            startIndex: idx,
+                            siteSubID: "",
+                            siteKey: "netease",
+                            siteName: L("网易云音乐"))
+}
+
 struct NeteaseSongGrid: View {
     let songs: [NeteaseSong]
     let onPlay: (NeteaseSong) -> Void
@@ -503,14 +523,30 @@ struct NeteasePlaylistSongsView: View {
                                 .foregroundStyle(Color.primary.opacity(0.45))
                                 .padding(.top, 50)
                         } else {
-                            HStack {
-                                Text(String(format: L("共 %d 首"), songs.count))
+                            HStack(spacing: 10) {
+                                Button {
+                                    musicRequest = makeNeteaseMusicRequest(songs: songs, startIndex: 0)
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "play.fill")
+                                            .font(AnimeFont.fixed(size: 12))
+                                        Text(L("播放全部"))
+                                            .font(AnimeFont.fixed(size: 13))
+                                    }
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 16)
+                                    .frame(height: 36)
+                                    .background(AnimeColor.blue, in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                Spacer()
+                                Text(String(format: L("%d 首"), songs.count))
                                     .font(AnimeFont.fixed(size: 12))
                                     .foregroundStyle(Color.primary.opacity(0.45))
-                                Spacer()
                             }
                             NeteaseSongGrid(songs: songs) { song in
-                                musicRequest = makeNeteaseMusicRequest(song)
+                                let idx = songs.firstIndex(where: { $0.id == song.id }) ?? 0
+                                musicRequest = makeNeteaseMusicRequest(songs: songs, startIndex: idx)
                             }
                         }
                     }

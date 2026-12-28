@@ -11,6 +11,8 @@ struct AnimeMusicView: View {
     @State private var recommendSongs: [NeteaseSong] = []
     @State private var loadingRecommend = false
     @State private var recommendError: String?
+    @State private var recommendPlaylists: [NeteasePlaylist] = []
+    @State private var loadingRecommendPlaylists = false
 
     @State private var playlists: [NeteasePlaylist] = []
     @State private var loadingPlaylists = false
@@ -18,7 +20,6 @@ struct AnimeMusicView: View {
     @State private var musicRequest: MusicPlayRequest?
     @State private var selectedPlaylist: NeteasePlaylist?
     @State private var showSearch = false
-    @State private var showLogin = false
     @State private var didLoad = false
 
     var body: some View {
@@ -32,6 +33,7 @@ struct AnimeMusicView: View {
                         if session.isLoggedIn && !playlists.isEmpty {
                             playlistSection
                         }
+                        recommendedPlaylistSection
                         content
                     }
                     .padding(.horizontal, 16)
@@ -78,9 +80,6 @@ struct AnimeMusicView: View {
                 .environmentObject(library)
                 .environment(\.layoutDirection, .leftToRight)
         }
-        .sheet(isPresented: $showLogin) {
-            NeteaseLoginSheet()
-        }
     }
 
     // MARK: 头部
@@ -97,51 +96,27 @@ struct AnimeMusicView: View {
             }
             Spacer(minLength: 0)
             if session.isLoggedIn {
-                Menu {
-                    Button {
-                        Task { await loadPlaylists() }
-                    } label: {
-                        Label(L("刷新我的歌单"), systemImage: "arrow.clockwise")
-                    }
-                    Button(role: .destructive) {
-                        Task {
-                            await session.logout()
-                            toast.show(L("已退出网易云账号"))
-                        }
-                    } label: {
-                        Label(L("退出登录"), systemImage: "rectangle.portrait.and.arrow.right")
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        NeteaseAvatarView(urlString: session.profile?.avatarUrl ?? "", size: 28)
-                        Text(session.profile?.nickname ?? L("我的"))
-                            .font(AnimeFont.fixed(size: 12))
-                            .foregroundStyle(Color.primary.opacity(0.86))
-                            .lineLimit(1)
-                            .frame(maxWidth: 90, alignment: .leading)
-                        Image(systemName: "chevron.down")
-                            .font(AnimeFont.fixed(size: 9))
-                            .foregroundStyle(Color.primary.opacity(0.45))
-                    }
-                    .padding(.horizontal, 8)
-                    .frame(height: 36)
-                    .background(Color.primary.opacity(0.06), in: Capsule())
+                HStack(spacing: 6) {
+                    NeteaseAvatarView(urlString: session.profile?.avatarUrl ?? "", size: 28)
+                    Text(session.profile?.nickname ?? L("网易云音乐"))
+                        .font(AnimeFont.fixed(size: 12))
+                        .foregroundStyle(Color.primary.opacity(0.86))
+                        .lineLimit(1)
+                        .frame(maxWidth: 100, alignment: .leading)
                 }
+                .padding(.horizontal, 8)
+                .frame(height: 36)
+                .background(Color.primary.opacity(0.06), in: Capsule())
             } else {
-                Button {
-                    showLogin = true
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "person.crop.circle")
-                        Text(L("登录"))
-                    }
-                    .font(AnimeFont.fixed(size: 13))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .frame(height: 34)
-                    .background(AnimeColor.blue, in: Capsule())
+                HStack(spacing: 5) {
+                    Image(systemName: "music.note")
+                    Text(L("后台未配置 Cookie"))
                 }
-                .buttonStyle(.plain)
+                .font(AnimeFont.fixed(size: 11.5))
+                .foregroundStyle(Color.primary.opacity(0.5))
+                .padding(.horizontal, 10)
+                .frame(height: 32)
+                .background(Color.primary.opacity(0.06), in: Capsule())
             }
         }
         .padding(.top, 4)
@@ -219,6 +194,70 @@ struct AnimeMusicView: View {
         }
     }
 
+    // MARK: 推荐歌单
+
+    private var recommendedPlaylistSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(L("推荐歌单"), systemImage: "square.stack.fill")
+                    .font(AnimeFont.fixed(size: 14))
+                    .foregroundStyle(Color.primary.opacity(0.9))
+                Spacer()
+                if loadingRecommendPlaylists {
+                    ProgressView()
+                } else {
+                    Button {
+                        Task { await loadRecommend() }
+                    } label: {
+                        Label(L("换一批"), systemImage: "arrow.clockwise")
+                            .font(AnimeFont.fixed(size: 11.5))
+                            .foregroundStyle(AnimeColor.blue)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if recommendPlaylists.isEmpty {
+                if !loadingRecommendPlaylists {
+                    Text(L("暂无推荐歌单"))
+                        .font(AnimeFont.fixed(size: 12))
+                        .foregroundStyle(Color.primary.opacity(0.42))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 6)
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(recommendPlaylists) { list in
+                            Button {
+                                selectedPlaylist = list
+                            } label: {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    NeteaseCoverView(urlString: list.cover, size: 118, corner: 12)
+                                    Text(list.name)
+                                        .font(AnimeFont.fixed(size: 11.5))
+                                        .foregroundStyle(Color.primary.opacity(0.85))
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.leading)
+                                        .frame(width: 118, alignment: .leading)
+                                    Text(String(format: L("%d 首"), list.trackCount))
+                                        .font(AnimeFont.fixed(size: 10))
+                                        .foregroundStyle(Color.primary.opacity(0.42))
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+        }
+    }
+
     // MARK: 热门推荐
 
     @ViewBuilder
@@ -280,11 +319,12 @@ struct AnimeMusicView: View {
         await MainActor.run {
             loadingRecommend = true
             recommendError = nil
+            loadingRecommendPlaylists = true
         }
         do {
-            let list = try await session.recommendSongs(limit: 20)
+            let list = try await session.recommendSongs(limit: 50)
             await MainActor.run {
-                recommendSongs = list
+                recommendSongs = Array(list.shuffled().prefix(20))
                 loadingRecommend = false
             }
         } catch {
@@ -292,6 +332,15 @@ struct AnimeMusicView: View {
                 recommendError = error.localizedDescription
                 loadingRecommend = false
             }
+        }
+        do {
+            let lists = try await session.recommendPlaylists(limit: 12)
+            await MainActor.run {
+                recommendPlaylists = lists
+                loadingRecommendPlaylists = false
+            }
+        } catch {
+            await MainActor.run { loadingRecommendPlaylists = false }
         }
     }
 
@@ -315,71 +364,96 @@ struct AnimeMusicView: View {
 struct NeteaseCommentsSheet: View {
     let song: NeteaseSong
 
+    @ObservedObject private var session = NeteaseSession.shared
     @Environment(\.dismiss) private var dismiss
     @State private var comments: [NeteaseComment] = []
     @State private var loading = true
     @State private var errorText: String?
+    @State private var commentText = ""
+    @State private var replyTarget: NeteaseComment?
+    @State private var sending = false
+    @State private var sendError: String?
+    @FocusState private var inputFocused: Bool
+
+    private let topics = ["话题", "耳机常驻歌曲", "一听前奏就红心", "科普时间"]
 
     var body: some View {
         NavigationStack {
             ZStack {
                 AnimeBackground()
-                ScrollView(showsIndicators: false) {
-                    LazyVStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 10) {
-                            NeteaseCoverView(urlString: song.pic, size: 46, corner: 9)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(song.name)
-                                    .font(AnimeFont.fixed(size: 15))
-                                    .foregroundStyle(Color.primary)
-                                    .lineLimit(1)
-                                Text(song.artist)
-                                    .font(AnimeFont.fixed(size: 12))
-                                    .foregroundStyle(Color.primary.opacity(0.5))
-                                    .lineLimit(1)
+                VStack(spacing: 0) {
+                    ScrollView(showsIndicators: false) {
+                        LazyVStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 10) {
+                                NeteaseCoverView(urlString: song.pic, size: 46, corner: 9)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(song.name)
+                                        .font(AnimeFont.fixed(size: 15))
+                                        .foregroundStyle(Color.primary)
+                                        .lineLimit(1)
+                                    Text(song.artist)
+                                        .font(AnimeFont.fixed(size: 12))
+                                        .foregroundStyle(Color.primary.opacity(0.5))
+                                        .lineLimit(1)
+                                }
+                                Spacer()
                             }
-                            Spacer()
-                        }
-                        .padding(12)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .padding(12)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-                        if loading && comments.isEmpty {
-                            ProgressView()
+                            if loading && comments.isEmpty {
+                                ProgressView()
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.top, 50)
+                            } else if let errorText, comments.isEmpty {
+                                VStack(spacing: 10) {
+                                    Text(errorText)
+                                        .font(AnimeFont.fixed(size: 13))
+                                        .foregroundStyle(Color.primary.opacity(0.55))
+                                        .multilineTextAlignment(.center)
+                                    Button(L("重新加载")) { Task { await load() } }
+                                        .font(AnimeFont.fixed(size: 13))
+                                        .foregroundStyle(AnimeColor.blue)
+                                        .buttonStyle(.plain)
+                                }
                                 .frame(maxWidth: .infinity)
-                                .padding(.top, 50)
-                        } else if let errorText, comments.isEmpty {
-                            VStack(spacing: 10) {
-                                Text(errorText)
+                                .padding(.top, 40)
+                            } else if comments.isEmpty {
+                                Text(L("暂无评论"))
                                     .font(AnimeFont.fixed(size: 13))
-                                    .foregroundStyle(Color.primary.opacity(0.55))
-                                    .multilineTextAlignment(.center)
-                                Button(L("重新加载")) { Task { await load() } }
-                                    .font(AnimeFont.fixed(size: 13))
-                                    .foregroundStyle(AnimeColor.blue)
-                                    .buttonStyle(.plain)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 40)
-                        } else if comments.isEmpty {
-                            Text(L("暂无评论"))
-                                .font(AnimeFont.fixed(size: 13))
-                                .foregroundStyle(Color.primary.opacity(0.45))
-                                .frame(maxWidth: .infinity)
-                                .padding(.top, 50)
-                        } else {
-                            Text(String(format: L("热门评论 %d · 最新评论 %d"), comments.filter { $0.isHot }.count, comments.filter { !$0.isHot }.count))
-                                .font(AnimeFont.fixed(size: 11.5))
-                                .foregroundStyle(Color.primary.opacity(0.42))
-                                .padding(.top, 2)
-                            ForEach(comments) { comment in
-                                commentRow(comment)
+                                    .foregroundStyle(Color.primary.opacity(0.45))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.top, 50)
+                            } else {
+                                Text(String(format: L("热门评论 %d · 最新评论 %d"), comments.filter { $0.isHot }.count, comments.filter { !$0.isHot }.count))
+                                    .font(AnimeFont.fixed(size: 11.5))
+                                    .foregroundStyle(Color.primary.opacity(0.42))
+                                    .padding(.top, 2)
+                                VStack(spacing: 0) {
+                                    ForEach(Array(comments.enumerated()), id: \.element.id) { index, comment in
+                                        commentRow(comment)
+                                        if index < comments.count - 1 {
+                                            Rectangle()
+                                                .fill(Color(white: 0.24))
+                                                .frame(height: 0.6)
+                                                .padding(.leading, 56)
+                                        }
+                                    }
+                                }
+                                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .strokeBorder(Color.primary.opacity(0.05), lineWidth: 1)
+                                }
                             }
                         }
+                        .padding(16)
+                        .padding(.bottom, 16)
                     }
-                    .padding(16)
-                    .padding(.bottom, 30)
+                    .refreshable { await load() }
+
+                    bottomComposer
                 }
-                .refreshable { await load() }
             }
             .navigationTitle(L("歌曲评论"))
             .navigationBarTitleDisplayMode(.inline)
@@ -397,14 +471,110 @@ struct NeteaseCommentsSheet: View {
         .environment(\.font, AnimeFont.fixed(size: 15))
     }
 
+    private var bottomComposer: some View {
+        VStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(topics.enumerated()), id: \.offset) { index, topic in
+                        Button {
+                            if index == 0 {
+                                if commentText.isEmpty { commentText = "#话题# " }
+                            } else if !commentText.contains("#\(topic)#") {
+                                commentText += (commentText.isEmpty ? "" : " ") + "#\(topic)# "
+                            }
+                            inputFocused = true
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(topic)
+                                    .font(AnimeFont.fixed(size: 12.5))
+                                    .foregroundStyle(.white)
+                                if index == 0 {
+                                    Image(systemName: "chevron.right")
+                                        .font(AnimeFont.fixed(size: 10))
+                                        .foregroundStyle(.white.opacity(0.82))
+                                }
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Color(white: 0.24), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+
+            if let replyTarget {
+                HStack(spacing: 6) {
+                    Text("回复 @\(replyTarget.nickname)")
+                        .font(AnimeFont.fixed(size: 11.5))
+                        .foregroundStyle(Color.primary.opacity(0.62))
+                        .lineLimit(1)
+                    Spacer()
+                    Button {
+                        self.replyTarget = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Color.primary.opacity(0.38))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 16)
+            }
+
+            if let sendError {
+                Text(sendError)
+                    .font(AnimeFont.fixed(size: 11.5))
+                    .foregroundStyle(Color.red.opacity(0.85))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+            }
+
+            HStack(spacing: 8) {
+                TextField(replyTarget == nil ? L("写评论...") : "回复 @\(replyTarget?.nickname ?? "")...", text: $commentText, axis: .vertical)
+                    .focused($inputFocused)
+                    .lineLimit(1...3)
+                    .font(AnimeFont.fixed(size: 13.5))
+                    .foregroundStyle(Color.primary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.07), lineWidth: 1))
+
+                Button {
+                    Task { await send() }
+                } label: {
+                    HStack(spacing: 4) {
+                        if sending { ProgressView().scaleEffect(0.65).tint(.white) }
+                        Text(L("发送"))
+                            .font(AnimeFont.fixed(size: 13))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .frame(height: 38)
+                    .background(commentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Color.gray.opacity(0.45) : AnimeColor.blue, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(sending || commentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .padding(.horizontal, 16)
+        }
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+        .background(Color(uiColor: .systemBackground).opacity(0.96))
+        .overlay(alignment: .top) {
+            Rectangle().fill(Color.primary.opacity(0.06)).frame(height: 0.7)
+        }
+    }
+
     private func commentRow(_ comment: NeteaseComment) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            NeteaseAvatarView(urlString: comment.avatar, size: 34)
-            VStack(alignment: .leading, spacing: 5) {
+            NeteaseAvatarView(urlString: comment.avatar, size: 36)
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Text(comment.nickname)
-                        .font(AnimeFont.fixed(size: 12.5))
-                        .foregroundStyle(Color.primary.opacity(0.86))
+                        .font(AnimeFont.fixed(size: 13))
+                        .foregroundStyle(Color.primary.opacity(0.9))
                         .lineLimit(1)
                     if comment.isHot {
                         Text(L("热门"))
@@ -417,29 +587,38 @@ struct NeteaseCommentsSheet: View {
                     Spacer(minLength: 0)
                 }
                 Text(comment.content)
-                    .font(AnimeFont.fixed(size: 13.5))
-                    .foregroundStyle(Color.primary.opacity(0.82))
+                    .font(AnimeFont.fixed(size: 14))
+                    .foregroundStyle(Color.primary.opacity(0.84))
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 10) {
+                HStack(spacing: 4) {
                     Text(dateText(comment.time))
                         .font(AnimeFont.fixed(size: 10.5))
-                        .foregroundStyle(Color.primary.opacity(0.35))
-                    if comment.likedCount > 0 {
-                        Label("\(comment.likedCount)", systemImage: "hand.thumbsup")
+                        .foregroundStyle(Color.primary.opacity(0.36))
+                    Spacer(minLength: 0)
+                    Button {
+                        replyTarget = comment
+                        inputFocused = true
+                    } label: {
+                        Text(L("回复"))
                             .font(AnimeFont.fixed(size: 10.5))
-                            .foregroundStyle(Color.primary.opacity(0.4))
+                            .foregroundStyle(Color.primary.opacity(0.45))
                     }
+                    .buttonStyle(.plain)
+                    HStack(spacing: 4) {
+                        Image(systemName: "hand.thumbsup")
+                            .font(AnimeFont.fixed(size: 10.5))
+                        Text("\(comment.likedCount)")
+                            .font(AnimeFont.fixed(size: 10.5))
+                    }
+                    .foregroundStyle(Color.primary.opacity(0.4))
+                    .padding(.leading, 6)
                 }
             }
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.05), lineWidth: 1)
-        }
     }
 
     private func load() async {
@@ -457,6 +636,30 @@ struct NeteaseCommentsSheet: View {
             await MainActor.run {
                 errorText = error.localizedDescription
                 loading = false
+            }
+        }
+    }
+
+    private func send() async {
+        let text = commentText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        await MainActor.run {
+            sending = true
+            sendError = nil
+        }
+        do {
+            try await session.sendComment(songId: song.id, content: text, replyCommentId: replyTarget?.id)
+            await MainActor.run {
+                sending = false
+                commentText = ""
+                replyTarget = nil
+                inputFocused = false
+            }
+            await load()
+        } catch {
+            await MainActor.run {
+                sending = false
+                sendError = error.localizedDescription
             }
         }
     }

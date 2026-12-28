@@ -80,6 +80,7 @@ final class NeteaseSession: ObservableObject {
     private static let profileKey = "anime.netease.profile"
     private static let deviceKey = "anime.netease.deviceId"
     private static let remoteBaseKey = "anime.netease.remoteBase"
+    private static let adminCookieAppliedKey = "anime.netease.adminCookieApplied"
 
     private let session: URLSession
     private let userAgent = "NeteaseMusic 9.0.90/5038 (iPhone; iOS 16.2; zh_CN)"
@@ -132,6 +133,53 @@ final class NeteaseSession: ObservableObject {
         } else {
             DispatchQueue.main.async { [weak self] in self?.remoteBase = value }
         }
+    }
+
+    /// 应用后台远程配置下发的网易云 Cookie（管理员在后台统一配置）
+    func applyAdminCookie(_ raw: String) async {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let last = UserDefaults.standard.string(forKey: Self.adminCookieAppliedKey) ?? ""
+        if value == last { return }
+        UserDefaults.standard.set(value, forKey: Self.adminCookieAppliedKey)
+        if value.isEmpty {
+            cookies.removeValue(forKey: "MUSIC_U")
+            cookies.removeValue(forKey: "MUSIC_A")
+            persistCookies()
+            await MainActor.run { [weak self] in
+                self?.profile = nil
+                self?.isLoggedIn = false
+                self?.pendingVerifyURL = nil
+            }
+            return
+        }
+        let normalized = value.contains("=") ? value : "MUSIC_U=\(value)"
+        var parsed: [String: String] = [:]
+        let cleaned = normalized
+            .replacingOccurrences(of: "Cookie:", with: "", options: [.caseInsensitive])
+            .replacingOccurrences(of: "\r", with: ";")
+            .replacingOccurrences(of: "\n", with: ";")
+        for pair in cleaned.split(separator: ";") {
+            let parts = pair.split(separator: "=", maxSplits: 1).map { String($0).trimmingCharacters(in: .whitespaces) }
+            if parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty {
+                parsed[parts[0]] = parts[1]
+            }
+        }
+        guard let musicU = parsed["MUSIC_U"], !musicU.isEmpty else {
+            await MainActor.run { [weak self] in
+                self?.isLoggedIn = false
+                self?.profile = nil
+            }
+            return
+        }
+        cookies.removeValue(forKey: "MUSIC_U")
+        cookies.removeValue(forKey: "MUSIC_A")
+        for (k, v) in parsed { cookies[k] = v }
+        persistCookies()
+        await MainActor.run { [weak self] in
+            self?.pendingVerifyURL = nil
+            self?.isLoggedIn = true
+        }
+        _ = await refreshProfile()
     }
 
     private func mergeCookieString(_ raw: String) {
@@ -466,9 +514,14 @@ final class NeteaseSession: ObservableObject {
     func recommendSongs(limit: Int = 20) async throws -> [NeteaseSong] {
         let obj: [String: Any]
         if !activeRemoteBase.isEmpty {
-            obj = try await remoteCall("/personalized/newsong", ["limit": "\(limit)"])
+            obj = try await remoteCall("/personalized/newsong", ["limit": "\(limit)", "timestamp": "\(Int(Date().timeIntervalSince1970))"])
         } else {
-            obj = try await post("/api/personalized/newsong", ["type": "recommend", "limit": limit, "areaId": 0])
+            obj = try await post("/api/personalized/newsong", [
+                "type": "recommend",
+                "limit": limit,
+                "areaId": 0,
+                "timestamp": Int(Date().timeIntervalSince1970)
+            ])
         }
         try Self.checkCode(obj, fallback: L("获取推荐失败"))
         let rows = obj["result"] as? [[String: Any]] ?? []
@@ -485,6 +538,32 @@ final class NeteaseSession: ObservableObject {
     }
 
     // MARK: 歌单
+
+    func recommendPlaylists(limit: Int = 12) async throws -> [NeteasePlaylist] {
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/personalized", ["limit": "\(limit)"])
+        } else {
+            obj = try await post("/api/personalized/playlist", [
+                "limit": limit,
+                "total": true,
+                "n": 1000,
+                "timestamp": Int(Date().timeIntervalSince1970)
+            ])
+        }
+        try Self.checkCode(obj, fallback: L("获取推荐歌单失败"))
+        let rows = obj["result"] as? [[String: Any]] ?? []
+        var out: [NeteasePlaylist] = []
+        for row in rows {
+            let id = ncmStr(row["id"])
+            let name = ncmStr(row["name"])
+            guard !id.isEmpty, !name.isEmpty else { continue }
+            let cover = ncmStr(row["picUrl"]).isEmpty ? ncmStr(row["coverImgUrl"]) : ncmStr(row["picUrl"])
+            let creator = ncmStr((row["creator"] as? [String: Any])?["nickname"])
+            out.append(NeteasePlaylist(id: id, name: name, cover: cover, trackCount: ncmInt(row["trackCount"]), creator: creator))
+        }
+        return out
+    }
 
     func userPlaylists(userId: String) async throws -> [NeteasePlaylist] {
         guard !userId.isEmpty else { return [] }
@@ -519,6 +598,40 @@ final class NeteaseSession: ObservableObject {
         let playlist = obj["playlist"] as? [String: Any] ?? [:]
         let tracks = playlist["tracks"] as? [[String: Any]] ?? []
         return (ncmStr(playlist["name"]), tracks.compactMap { Self.mapSong($0) })
+    }
+
+    func sendComment(songId: String, content: String, replyCommentId: String? = nil) async throws {
+        let text = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { throw AnimeError.message(L("评论内容不能为空")) }
+        guard cookies["MUSIC_U"] != nil || !activeRemoteBase.isEmpty else {
+            throw AnimeError.message(L("请先在后台配置网易云 Cookie"))
+        }
+        let obj: [String: Any]
+        if let replyId = replyCommentId, !replyId.isEmpty {
+            if !activeRemoteBase.isEmpty {
+                obj = try await remoteCall("/comment/reply", ["id": songId, "cid": replyId, "content": text, "type": "0"])
+            } else {
+                obj = try await post("/api/v1/resource/comments/reply", [
+                    "threadId": "R_SO_4_\(songId)",
+                    "commentId": replyId,
+                    "content": text,
+                    "resourceType": "0"
+                ])
+            }
+        } else {
+            if !activeRemoteBase.isEmpty {
+                obj = try await remoteCall("/comment/add", ["id": songId, "content": text, "type": "0"])
+            } else {
+                obj = try await post("/api/resource/comments/add", [
+                    "threadId": "R_SO_4_\(songId)",
+                    "content": text,
+                    "resourceType": "0",
+                    "expressionPicId": "-1",
+                    "bubbleId": "-1"
+                ])
+            }
+        }
+        try Self.checkCode(obj, fallback: L("评论发送失败"))
     }
 
     // MARK: 播放地址 / 歌词 / 评论

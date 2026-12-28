@@ -338,6 +338,18 @@ let zhEn: [String: String] = [
     "没有找到相关歌曲": "No matching songs",
     "暂无推荐歌曲": "No recommendations",
     "暂无歌曲": "No songs",
+    "后台未配置 Cookie": "No Cookie configured",
+    "播放全部": "Play All",
+    "推荐歌单": "Recommended Playlists",
+    "换一批": "Refresh",
+    "暂无推荐歌单": "No recommended playlists",
+    "回复": "Reply",
+    "写评论...": "Write a comment...",
+    "评论内容不能为空": "Comment cannot be empty",
+    "请先在后台配置网易云 Cookie": "Configure the NetEase Cookie in the admin panel first",
+    "评论发送失败": "Failed to send comment",
+    "获取推荐歌单失败": "Failed to load playlists",
+    "点击歌单查看完整列表并播放全部": "Open a playlist to view all songs",
 ]
 
 let zhUg: [String: String] = [
@@ -578,6 +590,18 @@ let zhUg: [String: String] = [
     "没有找到相关歌曲": "مۇناسىپ ناخشا تېپىلمىدى",
     "暂无推荐歌曲": "تەۋسىيە ناخشا يوق",
     "暂无歌曲": "ناخشا يوق",
+    "后台未配置 Cookie": "تەمىنلەش ئارقا سۇپىدا Cookie سەپلەنمىگەن",
+    "播放全部": "ھەممىنى قويۇش",
+    "推荐歌单": "تەۋسىيە قويۇق تىزىملىكى",
+    "换一批": "يېڭىلاش",
+    "暂无推荐歌单": "تەۋسىيە قويۇق تىزىملىكى يوق",
+    "回复": "جاۋاب",
+    "写评论...": "ئوبزور يېزىڭ...",
+    "评论内容不能为空": "ئوبزور مەزمۇنى بوش بولمايدۇ",
+    "请先在后台配置网易云 Cookie": "ئالدى بىلەن ئارقا سۇپىدا NetEase Cookie سەپلەڭ",
+    "评论发送失败": "ئوبزور ئەۋەتىش مەغلۇپ بولدى",
+    "获取推荐歌单失败": "تەۋسىيە قويۇق تىزىملىكىنى ئېلىش مەغلۇپ بولدى",
+    "点击歌单查看完整列表并播放全部": "قويۇق تىزىملىكىنى ئېچىپ ھەممە ناخشىنى كۆرۈڭ",
 ]
 
 // MARK: - 全局字体（维吾尔语使用内置 Uyfonts11.ttf，其余系统字体）

@@ -923,6 +923,7 @@ struct AnimePlayerView: View {
         .statusBarHidden(true)
         .onAppear {
             // 进入播放器默认横屏（立即切换）
+            MusicPlayerViewModel.shared.pauseForVideo()
             landscape = true
             AnimeAppDelegate.orientationLock = .landscapeRight
             AnimeOrientation.force(.landscapeRight)

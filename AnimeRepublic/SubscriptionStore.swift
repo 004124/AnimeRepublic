@@ -423,6 +423,8 @@ final class SubscriptionStore: ObservableObject {
     private static let remoteIsVipCacheKey = "anime.remoteIsVip"
     private static let remoteVipEnabledCacheKey = "anime.remoteVipEnabled"
     private static let remoteUsesServerVipCacheKey = "anime.remoteUsesServerVip"
+    private static let remoteNeteaseCookieCacheKey = "anime.remoteNeteaseCookie"
+    @Published private(set) var remoteNeteaseCookie: String = ""
     private static let popupShownCacheKey = "anime.popupShownNoticeIds"
     private static let popupDailyCacheKey = "anime.popupDailyShown"
     private static let popupContentCacheKey = "anime.popupContentShown"
@@ -613,6 +615,10 @@ final class SubscriptionStore: ObservableObject {
             remoteVipEnabled = cachedVipEnabled
         }
         remoteUsesServerVip = UserDefaults.standard.bool(forKey: Self.remoteUsesServerVipCacheKey)
+        remoteNeteaseCookie = UserDefaults.standard.string(forKey: Self.remoteNeteaseCookieCacheKey) ?? ""
+        if !remoteNeteaseCookie.isEmpty {
+            Task { await NeteaseSession.shared.applyAdminCookie(remoteNeteaseCookie) }
+        }
         let savedActive = UserDefaults.standard.string(forKey: Self.activeKey)
         activeSiteKey = savedActive ?? "\(TVBoxSubscription.builtinID)|\(TVBoxSubscription.builtinSiteKey)"
         load()
@@ -962,11 +968,12 @@ final class SubscriptionStore: ObservableObject {
                     }
                 }
                 let blocked = (obj["blocked"] as? Bool) ?? ((obj["blocked"] as? NSNumber)?.boolValue ?? false)
+                let neteaseCookie = ((obj["neteaseCookie"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 await MainActor.run {
                     self.applyRemoteConfig(disabled: disabled, names: names, builtinPlayers: builtinPlayers, customs: customs, overrides: overrides, notices: notices, blocked: blocked,
                                            userSourcesConfigured: userSourcesConfigured, userDisabled: userDisabled, userDeleted: userDeleted,
                                            vipExpire: vipExpire, giftCards: giftCards, longTermGrants: userLongTermGrants, liveSources: liveSources,
-                                           builtinLive: builtinLive, vipEnabled: serverVipEnabled, isVip: serverIsVip, serverVipState: serverVipState, supportUnread: supportUnread)
+                                           builtinLive: builtinLive, vipEnabled: serverVipEnabled, isVip: serverIsVip, serverVipState: serverVipState, supportUnread: supportUnread, neteaseCookie: neteaseCookie)
                 }
             } catch {
                 // 网络失败时保留本地缓存配置
@@ -976,12 +983,12 @@ final class SubscriptionStore: ObservableObject {
 
     private func applyRemoteConfig(disabled: Set<String>, names: [String: String], builtinPlayers: [String: String], customs: [RemoteCustomSource], overrides: [String: RemoteBuiltinOverride], notices: [RemoteNotice], blocked: Bool,
                                    userSourcesConfigured: Bool, userDisabled: Set<String>, userDeleted: Bool, vipExpire: String?, giftCards: [RemoteGiftCard], longTermGrants: Bool, liveSources: [RemoteLiveSource],
-                                   builtinLive: Bool, vipEnabled: Bool, isVip: Bool, serverVipState: Bool, supportUnread: Int) {
+                                   builtinLive: Bool, vipEnabled: Bool, isVip: Bool, serverVipState: Bool, supportUnread: Int, neteaseCookie: String) {
         hasAppliedRemoteConfig = true
         let changed = disabled != remoteDisabledBuiltinKeys || names != remoteBuiltinNames || builtinPlayers != remoteBuiltinPlayers || customs != remoteCustomSources || overrides != remoteBuiltinOverrides || blocked != isDeviceBlocked
             || userSourcesConfigured != remoteUserSourcesConfigured || userDisabled != remoteUserDisabledSourceKeys || userDeleted != isRemoteUserDeleted
             || vipExpire != remoteVIPExpireAt || giftCards != remoteGiftCards || longTermGrants != remoteUserLongTermGrants || liveSources != remoteLiveSources
-            || builtinLive != remoteBuiltinLiveAllowed || vipEnabled != remoteVipEnabled || isVip != remoteIsVip || serverVipState != remoteUsesServerVip || supportUnread != remoteSupportUnread
+            || builtinLive != remoteBuiltinLiveAllowed || vipEnabled != remoteVipEnabled || isVip != remoteIsVip || serverVipState != remoteUsesServerVip || supportUnread != remoteSupportUnread || neteaseCookie != remoteNeteaseCookie
         remoteDisabledBuiltinKeys = disabled
         remoteBuiltinNames = names
         remoteBuiltinPlayers = builtinPlayers
@@ -1001,6 +1008,9 @@ final class SubscriptionStore: ObservableObject {
         remoteIsVip = isVip
         remoteUsesServerVip = serverVipState
         remoteSupportUnread = supportUnread
+        remoteNeteaseCookie = neteaseCookie
+        UserDefaults.standard.set(neteaseCookie, forKey: Self.remoteNeteaseCookieCacheKey)
+        Task { await NeteaseSession.shared.applyAdminCookie(neteaseCookie) }
         persistRemoteVIPState()
         var giftChanged = false
         if serverVipState {

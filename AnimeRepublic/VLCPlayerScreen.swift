@@ -288,6 +288,7 @@ struct VLCPlayerScreen: View {
             onProgress(t, controller.duration)
         }
         .onAppear {
+            MusicPlayerViewModel.shared.pauseForVideo()
             landscape = true
             AnimeAppDelegate.orientationLock = .landscapeRight
             AnimeOrientation.force(.landscapeRight)

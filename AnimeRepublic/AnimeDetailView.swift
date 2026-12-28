@@ -701,6 +701,7 @@ struct AnimeDetailView: View {
         // 播放前先切横屏，避免全屏播放页出现时还竖屏几秒
         AnimeAppDelegate.orientationLock = .landscapeRight
         AnimeOrientation.force(.landscapeRight)
+        MusicPlayerViewModel.shared.pauseForVideo()
         let ctx = itemSiteContext
         playRequest = PlayRequest(animeId: item.id,
                                   animeName: d.name,

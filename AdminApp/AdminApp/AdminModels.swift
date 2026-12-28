@@ -422,6 +422,7 @@ struct AdminState: Codable, Hashable {
     var updatedAt: String?
     var avatarUrl: String
     var configUrl: String
+    var neteaseCookie: String?
     var builtin: [BuiltinSource]
     var customSources: [CustomSource]
     var users: [AdminUser]
