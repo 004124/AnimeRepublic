@@ -615,9 +615,10 @@ final class SubscriptionStore: ObservableObject {
             remoteVipEnabled = cachedVipEnabled
         }
         remoteUsesServerVip = UserDefaults.standard.bool(forKey: Self.remoteUsesServerVipCacheKey)
-        remoteNeteaseCookie = UserDefaults.standard.string(forKey: Self.remoteNeteaseCookieCacheKey) ?? ""
-        if !remoteNeteaseCookie.isEmpty {
-            Task { await NeteaseSession.shared.applyAdminCookie(remoteNeteaseCookie) }
+        let storedNeteaseCookie = UserDefaults.standard.string(forKey: Self.remoteNeteaseCookieCacheKey) ?? ""
+        remoteNeteaseCookie = storedNeteaseCookie
+        if !storedNeteaseCookie.isEmpty {
+            Task { await NeteaseSession.shared.applyAdminCookie(storedNeteaseCookie) }
         }
         let savedActive = UserDefaults.standard.string(forKey: Self.activeKey)
         activeSiteKey = savedActive ?? "\(TVBoxSubscription.builtinID)|\(TVBoxSubscription.builtinSiteKey)"
