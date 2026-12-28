@@ -77,8 +77,6 @@ struct AdminMetricCard: View {
 struct AdminDashboardPage: View {
     @EnvironmentObject private var store: AdminStore
     var onNavigate: (AdminPage) -> Void
-    @State private var cookieDraft = ""
-    @State private var cookieEdited = false
 
     var body: some View {
         let stats = store.state?.stats
@@ -100,65 +98,6 @@ struct AdminDashboardPage: View {
                 quickLink(page: .custom, title: "自定义源管理", desc: "新增、编辑、删除与有效期")
             }
 
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Label("网易云音乐 Cookie", systemImage: "music.note")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(AdminTheme.text)
-                    Spacer()
-                    if store.isLoading { ProgressView().scaleEffect(0.8) }
-                }
-                Text("管理员在后台统一配置，前端音乐页自动使用该 Cookie，不再提供前端登录。至少填写 MUSIC_U=...，可附带 __csrf=...。")
-                    .font(.system(size: 11))
-                    .foregroundStyle(AdminTheme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                TextEditor(text: Binding(get: { cookieDraft }, set: { cookieDraft = $0; cookieEdited = true }))
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(AdminTheme.text)
-                    .frame(height: 110)
-                    .scrollContentBackground(.hidden)
-                    .padding(8)
-                    .background(Color.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.8))
-                HStack(spacing: 10) {
-                    Button("清空") {
-                        cookieDraft = ""
-                        cookieEdited = true
-                    }
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(AdminTheme.muted)
-                    .padding(.horizontal, 14)
-                    .frame(height: 34)
-                    .background(Color.white.opacity(0.06), in: Capsule())
-                    .buttonStyle(.plain)
-                    Spacer()
-                    Button {
-                        Task {
-                            if await store.saveNeteaseCookie(cookieDraft.trimmingCharacters(in: .whitespacesAndNewlines)) {
-                                cookieEdited = false
-                            }
-                        }
-                    } label: {
-                        Text("保存 Cookie")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 16)
-                            .frame(height: 34)
-                            .background(AdminTheme.accent, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(store.isLoading)
-                }
-            }
-            .padding(12)
-            .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.07), lineWidth: 0.8))
-            .onAppear {
-                if !cookieEdited { cookieDraft = store.state?.neteaseCookie ?? "" }
-            }
-            .onChange(of: store.state?.neteaseCookie ?? "") { newValue in
-                if !cookieEdited { cookieDraft = newValue }
-            }
         }
     }
 

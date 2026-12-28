@@ -587,7 +587,7 @@ final class NeteaseSession: ObservableObject {
         }
     }
 
-    func playlistSongs(id: String) async throws -> (name: String, songs: [NeteaseSong]) {
+    func playlistSongs(id: String) async throws -> (name: String, songs: [NeteaseSong], playCount: Int, creator: String, creatorAvatar: String) {
         let obj: [String: Any]
         if !activeRemoteBase.isEmpty {
             obj = try await remoteCall("/playlist/detail", ["id": id])
@@ -597,7 +597,12 @@ final class NeteaseSession: ObservableObject {
         try Self.checkCode(obj, fallback: L("获取歌单详情失败"))
         let playlist = obj["playlist"] as? [String: Any] ?? [:]
         let tracks = playlist["tracks"] as? [[String: Any]] ?? []
-        return (ncmStr(playlist["name"]), tracks.compactMap { Self.mapSong($0) })
+        let creator = playlist["creator"] as? [String: Any] ?? [:]
+        return (ncmStr(playlist["name"]),
+                tracks.compactMap { Self.mapSong($0) },
+                ncmInt(playlist["playCount"]),
+                ncmStr(creator["nickname"]),
+                ncmHTTPS(ncmStr(creator["avatarUrl"])))
     }
 
     func sendComment(songId: String, content: String, replyCommentId: String? = nil) async throws {

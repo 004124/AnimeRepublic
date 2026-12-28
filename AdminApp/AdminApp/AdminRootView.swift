@@ -11,6 +11,7 @@ enum AdminPage: String, CaseIterable, Identifiable {
     case giftcards
     case live
     case support
+    case neteaseCookie
 
     var id: String { rawValue }
 
@@ -24,6 +25,7 @@ enum AdminPage: String, CaseIterable, Identifiable {
         case .giftcards: return "礼品卡管理"
         case .live: return "直播源管理"
         case .support: return "客服消息"
+        case .neteaseCookie: return "网易云 Cookie"
         }
     }
 
@@ -37,6 +39,7 @@ enum AdminPage: String, CaseIterable, Identifiable {
         case .giftcards: return "生成礼品卡，前端兑换 VIP 会员"
         case .live: return "新增 / 编辑 / 排序 / 启停 / 权限"
         case .support: return "查看并回复用户联系客服消息"
+        case .neteaseCookie: return "音乐页 Cookie 配置"
         }
     }
 
@@ -50,6 +53,7 @@ enum AdminPage: String, CaseIterable, Identifiable {
         case .giftcards: return "gift.fill"
         case .live: return "tv.fill"
         case .support: return "bubble.left.and.bubble.right.fill"
+        case .neteaseCookie: return "key.fill"
         }
     }
 }
@@ -136,6 +140,8 @@ struct AdminRootView: View {
                             AdminLiveSourcesPage()
                         case .support:
                             AdminSupportPage()
+                        case .neteaseCookie:
+                            AdminNeteaseCookiePage()
                         }
                     }
                     .padding(.horizontal, 16)
@@ -340,6 +346,7 @@ struct AdminRootView: View {
                 drawerItem(.giftcards)
                 drawerItem(.live)
                 drawerItem(.support)
+                drawerItem(.neteaseCookie)
             }
             .padding(.horizontal, 8)
             Spacer()

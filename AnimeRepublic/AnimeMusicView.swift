@@ -154,7 +154,7 @@ struct AnimeMusicView: View {
     // MARK: 我的歌单
 
     private var playlistSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label(L("我的歌单"), systemImage: "music.note.list")
                     .font(AnimeFont.fixed(size: 14))
@@ -169,13 +169,13 @@ struct AnimeMusicView: View {
                             selectedPlaylist = list
                         } label: {
                             VStack(alignment: .leading, spacing: 5) {
-                                NeteaseCoverView(urlString: list.cover, size: 108, corner: 12)
+                                NeteaseCoverView(urlString: list.cover, size: 112, corner: 12)
                                 Text(list.name)
                                     .font(AnimeFont.fixed(size: 11.5))
                                     .foregroundStyle(Color.primary.opacity(0.85))
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
-                                    .frame(width: 108, alignment: .leading)
+                                    .frame(width: 112, alignment: .leading)
                                 Text(String(format: L("%d 首"), list.trackCount))
                                     .font(AnimeFont.fixed(size: 10))
                                     .foregroundStyle(Color.primary.opacity(0.42))
@@ -186,18 +186,12 @@ struct AnimeMusicView: View {
                 }
             }
         }
-        .padding(12)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
-        }
     }
 
     // MARK: 推荐歌单
 
     private var recommendedPlaylistSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label(L("推荐歌单"), systemImage: "square.stack.fill")
                     .font(AnimeFont.fixed(size: 14))
@@ -232,13 +226,13 @@ struct AnimeMusicView: View {
                                 selectedPlaylist = list
                             } label: {
                                 VStack(alignment: .leading, spacing: 5) {
-                                    NeteaseCoverView(urlString: list.cover, size: 118, corner: 12)
+                                    NeteaseCoverView(urlString: list.cover, size: 112, corner: 12)
                                     Text(list.name)
                                         .font(AnimeFont.fixed(size: 11.5))
                                         .foregroundStyle(Color.primary.opacity(0.85))
                                         .lineLimit(2)
                                         .multilineTextAlignment(.leading)
-                                        .frame(width: 118, alignment: .leading)
+                                        .frame(width: 112, alignment: .leading)
                                     Text(String(format: L("%d 首"), list.trackCount))
                                         .font(AnimeFont.fixed(size: 10))
                                         .foregroundStyle(Color.primary.opacity(0.42))
@@ -249,12 +243,6 @@ struct AnimeMusicView: View {
                     }
                 }
             }
-        }
-        .padding(12)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
         }
     }
 
