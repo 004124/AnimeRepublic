@@ -35,13 +35,13 @@ xcodebuild \
   -configuration Release \
   -sdk iphoneos \
   -arch arm64 \
-  SYMROOT="$BUILD" \
+  -derivedDataPath "$BUILD/DerivedData" \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGN_IDENTITY="" \
   build
 
-APP_PATH="$BUILD/Release-iphoneos/$APP.app"
+APP_PATH="$BUILD/DerivedData/Build/Products/Release-iphoneos/$APP.app"
 if [ ! -d "$APP_PATH" ]; then
   echo "!! 没找到产物 $APP_PATH"
   exit 1
