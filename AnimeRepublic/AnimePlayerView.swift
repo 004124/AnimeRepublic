@@ -44,6 +44,7 @@ final class AnimePlayerViewModel: ObservableObject {
     @Published var currentIndex: Int
     @Published var liveIndex: Int
     @Published var resolvedURL: String = ""
+    @Published var ksRequest: VLCPlaybackRequest?
     @Published var vlcRequest: VLCPlaybackRequest?
 
     var onSaveProgress: ((Double, Double, Int, Bool) -> Void)?
@@ -440,8 +441,8 @@ final class AnimePlayerViewModel: ObservableObject {
         return false
     }
 
-    private func switchToVLC(reason: String? = nil) {
-        guard vlcRequest == nil, let u = URL(string: resolvedURL), !resolvedURL.isEmpty else {
+    private func switchToKSPlayer(reason: String? = nil) {
+        guard ksRequest == nil, vlcRequest == nil, let u = URL(string: resolvedURL), !resolvedURL.isEmpty else {
             if let reason { errorText = reason }
             return
         }
@@ -452,7 +453,14 @@ final class AnimePlayerViewModel: ObservableObject {
         isPlaying = false
         player.replaceCurrentItem(with: nil)
         errorText = nil
-        vlcRequest = makeVLCRequest(urlString: resolvedURL, episodeName: epName, headers: hdr)
+        ksRequest = makeVLCRequest(urlString: resolvedURL, episodeName: epName, headers: hdr)
+    }
+
+    /// KSPlayer 解码失败时降级到 VLCKit 备用播放器
+    func fallbackToVLC(from request: VLCPlaybackRequest) {
+        guard vlcRequest == nil else { return }
+        ksRequest = nil
+        vlcRequest = request
     }
 
     private func makeVLCRequest(urlString: String, episodeName: String, headers: [String: String]) -> VLCPlaybackRequest {
@@ -473,6 +481,7 @@ final class AnimePlayerViewModel: ObservableObject {
         errorText = nil
         currentTime = 0
         duration = 0
+        if ksRequest != nil { ksRequest = nil }
         if vlcRequest != nil { vlcRequest = nil }
         player.pause()
         player.replaceCurrentItem(with: nil)
@@ -524,7 +533,7 @@ final class AnimePlayerViewModel: ObservableObject {
                 }
                 self.resolvedURL = urlString
 
-                // AVPlayer 不支持的封装格式交给内置 VLCKit 播放器（硬解/软解自动切换）
+                // AVPlayer 不支持的封装格式先交给 KSPlayer（KSMEPlayer/FFmpeg），失败再降级 VLCKit
                 let vlcExts: Set<String> = ["mkv", "avi", "flv", "rmvb", "rm", "wmv", "mov", "ts", "webm", "mpg", "mpeg", "3gp", "m4v", "ogv"]
                 let ext = url.pathExtension.lowercased()
                 let lowerURL = urlString.lowercased()
@@ -533,9 +542,9 @@ final class AnimePlayerViewModel: ObservableObject {
                     let opts = AnimePlayerViewModel.assetOptions(for: url)
                     let hdr = opts["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
                     await MainActor.run {
-                        self.vlcRequest = self.makeVLCRequest(urlString: urlString,
-                                                              episodeName: episode,
-                                                              headers: hdr)
+                        self.ksRequest = self.makeVLCRequest(urlString: urlString,
+                                                             episodeName: episode,
+                                                             headers: hdr)
                         self.isLoading = false
                     }
                     return
@@ -557,13 +566,13 @@ final class AnimePlayerViewModel: ObservableObject {
                     if let probe = await AnimePlayerViewModel.probeHLS(url) {
                         playURL = probe.mediaURL
                         if probe.needsVLC {
-                            // HEVC-in-TS / AC3 / EAC3 / DTS 等 AVPlayer 不支持或无声的流交给内置 VLCKit
+                            // HEVC-in-TS / AC3 / EAC3 / DTS 等 AVPlayer 不支持或无声的流交给 KSPlayer
                             let hdrOpts = AnimePlayerViewModel.assetOptions(for: probe.mediaURL)
                             let hdr = hdrOpts["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
                             await MainActor.run {
-                                self.vlcRequest = self.makeVLCRequest(urlString: probe.mediaURL.absoluteString,
-                                                                      episodeName: episode,
-                                                                      headers: hdr)
+                                self.ksRequest = self.makeVLCRequest(urlString: probe.mediaURL.absoluteString,
+                                                                     episodeName: episode,
+                                                                     headers: hdr)
                                 self.isLoading = false
                             }
                             return
@@ -574,7 +583,7 @@ final class AnimePlayerViewModel: ObservableObject {
                 // 直链 MP4 直接交给 AVPlayer（保留 xhscdn 的 Referer / OutOfBandMIMEType 处理），
                 // 不再对非 HLS 视频做额外探测或本地转封装，避免影响内置源正常播放。
                 // 但 AVPlayer 遇到 hev1 标签的 HEVC / VP9 / AV1 等不支持视频轨时会只播声音不出画面，
-                // 预检视频轨编码不支持时直接切到内置 VLCKit。
+                // 预检视频轨编码不支持时直接切到 KSPlayer（FFmpeg 内核）。
                 let probeAsset = AVURLAsset(url: playURL, options: options)
                 if !isHLS, let compatible = await AnimePlayerViewModel.avPlayerVideoTrackState(asset: probeAsset),
                    compatible == false {
@@ -583,7 +592,7 @@ final class AnimePlayerViewModel: ObservableObject {
                         guard token == self.loadToken else { return }
                         self.player.pause()
                         self.player.replaceCurrentItem(with: nil)
-                        self.vlcRequest = self.makeVLCRequest(urlString: urlString, episodeName: episode, headers: hdr)
+                        self.ksRequest = self.makeVLCRequest(urlString: urlString, episodeName: episode, headers: hdr)
                         self.isLoading = false
                     }
                     return
@@ -635,29 +644,30 @@ final class AnimePlayerViewModel: ObservableObject {
                 guard let self else { return }
                 if item.status == .failed {
                     self.isLoading = false
-                    // AVPlayer 加载失败时自动回退到内置 VLCKit，尽量兼容更多格式/编码
-                    if self.vlcRequest == nil, let u = URL(string: self.resolvedURL), !self.resolvedURL.isEmpty {
+                    // AVPlayer 加载失败时先回退到 KSPlayer（KSMEPlayer），再由其失败降级 VLCKit
+                    if self.vlcRequest == nil, self.ksRequest == nil,
+                       let u = URL(string: self.resolvedURL), !self.resolvedURL.isEmpty {
                         let opts = AnimePlayerViewModel.assetOptions(for: u)
                         let hdr = opts["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
                         let epName = self.request.source.episodes.indices.contains(self.currentIndex) ? self.request.source.episodes[self.currentIndex] : ""
-                        self.vlcRequest = self.makeVLCRequest(urlString: self.resolvedURL,
-                                                              episodeName: epName,
-                                                              headers: hdr)
+                        self.ksRequest = self.makeVLCRequest(urlString: self.resolvedURL,
+                                                             episodeName: epName,
+                                                             headers: hdr)
                         self.errorText = nil
                     } else {
                         self.errorText = item.error?.localizedDescription ?? "视频加载失败"
                     }
-                } else if item.status == .readyToPlay, self.vlcRequest == nil, item === self.player.currentItem {
+                } else if item.status == .readyToPlay, self.vlcRequest == nil, self.ksRequest == nil, item === self.player.currentItem {
                     // 兜底：预检未命中（例如网络读取失败）但已进入播放时，再检查一次视频轨编码；
-                    // 发现 AVPlayer 不支持（有声音无画面）立即切 VLCKit。
+                    // 发现 AVPlayer 不支持（有声音无画面）立即切 KSPlayer。
                     let token = self.loadToken
                     Task { [weak self] in
                         guard let self else { return }
                         guard let compatible = await AnimePlayerViewModel.avPlayerVideoTrackState(asset: item.asset) else { return }
                         guard compatible == false else { return }
                         await MainActor.run {
-                            guard token == self.loadToken, self.vlcRequest == nil, item === self.player.currentItem else { return }
-                            self.switchToVLC()
+                            guard token == self.loadToken, self.vlcRequest == nil, self.ksRequest == nil, item === self.player.currentItem else { return }
+                            self.switchToKSPlayer()
                         }
                     }
                 }
@@ -760,6 +770,22 @@ struct AnimePlayerView: View {
         ZStack {
             GeometryReader { geo in
                 playerBody(size: geo.size)
+            }
+            if let kreq = vm.ksRequest {
+                KSPlayerScreen(request: kreq, onProgress: { t, d in
+                    vm.currentTime = t
+                    if d > 0 { vm.duration = d }
+                }, onClose: {
+                    vm.ksRequest = nil
+                    closePlayer()
+                }, onFallbackToVLC: {
+                    vm.fallbackToVLC(from: kreq)
+                }, onSelectEpisode: { idx in
+                    vm.playEpisode(at: idx)
+                })
+                .id(kreq.id)
+                .transition(.opacity)
+                .zIndex(31)
             }
             if let vreq = vm.vlcRequest {
                 VLCPlayerScreen(request: vreq, onProgress: { t, d in

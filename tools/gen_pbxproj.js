@@ -21,6 +21,8 @@ resFiles.forEach(f => { resIds[f] = { ref: nid(), build: nid() }; });
 const assetRef = nid(), assetBuild = nid(), plistRef = nid(), productRef = nid();
 const vlcRef = nid(), vlcLink = nid(), vlcEmbed = nid();
 const kfPkgRef = nid(), kfProduct = nid(), kfBuild = nid();
+const ksPkgRef = nid(), ksProduct = nid(), ksBuild = nid();
+const ffPkgRef = nid(), ffProduct = nid(), ffBuild = nid();
 const grpRoot = nid(), grpSrc = nid(), grpProducts = nid();
 const targetId = nid(), projectId = nid();
 const phSources = nid(), phFrameworks = nid(), phResources = nid(), phEmbed = nid();
@@ -33,6 +35,8 @@ const buildFiles = swiftFiles
     `\t\t${assetBuild} /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ${assetRef} /* Assets.xcassets */; };`,
     `\t\t${vlcLink} /* MobileVLCKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = ${vlcRef} /* MobileVLCKit.xcframework */; };`,
     `\t\t${kfBuild} /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = ${kfProduct} /* Kingfisher */; };`,
+    `\t\t${ksBuild} /* KSPlayer in Frameworks */ = {isa = PBXBuildFile; productRef = ${ksProduct} /* KSPlayer */; };`,
+    `\t\t${ffBuild} /* FFmpegKit in Frameworks */ = {isa = PBXBuildFile; productRef = ${ffProduct} /* FFmpegKit */; };`,
     `\t\t${vlcEmbed} /* MobileVLCKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = ${vlcRef} /* MobileVLCKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };`
   ])
   .join('\n');
@@ -95,6 +99,8 @@ ${resRefs}
 \t\t\tfiles = (
 \t\t\t\t${vlcLink} /* MobileVLCKit.xcframework in Frameworks */,
 \t\t\t\t${kfBuild} /* Kingfisher in Frameworks */,
+\t\t\t\t${ksBuild} /* KSPlayer in Frameworks */,
+\t\t\t\t${ffBuild} /* FFmpegKit in Frameworks */,
 \t\t\t);
 \t\t\trunOnlyForDeploymentPostprocessing = 0;
 \t\t};
@@ -145,6 +151,8 @@ ${resChildren}
 \t\t\t);
 \t\t\tpackageProductDependencies = (
 \t\t\t\t${kfProduct} /* Kingfisher */,
+\t\t\t\t${ksProduct} /* KSPlayer */,
+\t\t\t\t${ffProduct} /* FFmpegKit */,
 \t\t\t);
 \t\t\tname = AnimeRepublic;
 \t\t\tproductName = AnimeRepublic;
@@ -179,6 +187,8 @@ ${resChildren}
 \t\t\tproductRefGroup = ${grpProducts} /* Products */;
 \t\t\tpackageReferences = (
 \t\t\t\t${kfPkgRef} /* XCRemoteSwiftPackageReference "Kingfisher" */,
+\t\t\t\t${ksPkgRef} /* XCRemoteSwiftPackageReference "KSPlayer" */,
+\t\t\t\t${ffPkgRef} /* XCRemoteSwiftPackageReference "FFmpegKit" */,
 \t\t\t);
 \t\t\tprojectDirPath = "";
 \t\t\tprojectRoot = "";
@@ -269,7 +279,7 @@ ${sourceSection}
 \t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 \t\t\t\tASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 \t\t\t\tCODE_SIGN_STYLE = Automatic;
-\t\t\t\tCURRENT_PROJECT_VERSION = 136;
+\t\t\t\tCURRENT_PROJECT_VERSION = 137;
 \t\t\t\tENABLE_PREVIEWS = YES;
 \t\t\t\tGENERATE_INFOPLIST_FILE = NO;
 \t\t\t\tINFOPLIST_FILE = AnimeRepublic/Info.plist;
@@ -286,7 +296,7 @@ ${sourceSection}
 \t\t\t\t\t"-lxml2",
 \t\t\t\t\t"-liconv",
 \t\t\t\t);
-\t\t\t\tMARKETING_VERSION = 1.8.67;
+\t\t\t\tMARKETING_VERSION = 1.8.68;
 \t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 \t\t\t\tPRODUCT_NAME = "$(TARGET_NAME)";
 \t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -302,7 +312,7 @@ ${sourceSection}
 \t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 \t\t\t\tASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 \t\t\t\tCODE_SIGN_STYLE = Automatic;
-\t\t\t\tCURRENT_PROJECT_VERSION = 136;
+\t\t\t\tCURRENT_PROJECT_VERSION = 137;
 \t\t\t\tENABLE_PREVIEWS = YES;
 \t\t\t\tGENERATE_INFOPLIST_FILE = NO;
 \t\t\t\tINFOPLIST_FILE = AnimeRepublic/Info.plist;
@@ -319,7 +329,7 @@ ${sourceSection}
 \t\t\t\t\t"-lxml2",
 \t\t\t\t\t"-liconv",
 \t\t\t\t);
-\t\t\t\tMARKETING_VERSION = 1.8.67;
+\t\t\t\tMARKETING_VERSION = 1.8.68;
 \t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.dsh.anime;
 \t\t\t\tPRODUCT_NAME = "$(TARGET_NAME)";
 \t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -361,6 +371,22 @@ ${sourceSection}
 \t\t\t\tminimumVersion = 8.0.0;
 \t\t\t};
 \t\t};
+\t\t${ksPkgRef} /* XCRemoteSwiftPackageReference "KSPlayer" */ = {
+\t\t\tisa = XCRemoteSwiftPackageReference;
+\t\t\trepositoryURL = "https://github.com/kingslay/KSPlayer.git";
+\t\t\trequirement = {
+\t\t\t\tkind = exactVersion;
+\t\t\t\tversion = 2.3.4;
+\t\t\t};
+\t\t};
+\t\t${ffPkgRef} /* XCRemoteSwiftPackageReference "FFmpegKit" */ = {
+\t\t\tisa = XCRemoteSwiftPackageReference;
+\t\t\trepositoryURL = "https://github.com/kingslay/FFmpegKit.git";
+\t\t\trequirement = {
+\t\t\t\tkind = exactVersion;
+\t\t\t\tversion = 6.1.3;
+\t\t\t};
+\t\t};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -368,6 +394,16 @@ ${sourceSection}
 \t\t\tisa = XCSwiftPackageProductDependency;
 \t\t\tpackage = ${kfPkgRef} /* XCRemoteSwiftPackageReference "Kingfisher" */;
 \t\t\tproductName = Kingfisher;
+\t\t};
+\t\t${ksProduct} /* KSPlayer */ = {
+\t\t\tisa = XCSwiftPackageProductDependency;
+\t\t\tpackage = ${ksPkgRef} /* XCRemoteSwiftPackageReference "KSPlayer" */;
+\t\t\tproductName = KSPlayer;
+\t\t};
+\t\t${ffProduct} /* FFmpegKit */ = {
+\t\t\tisa = XCSwiftPackageProductDependency;
+\t\t\tpackage = ${ffPkgRef} /* XCRemoteSwiftPackageReference "FFmpegKit" */;
+\t\t\tproductName = FFmpegKit;
 \t\t};
 /* End XCSwiftPackageProductDependency section */
 \t};
