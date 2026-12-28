@@ -9,9 +9,15 @@ on:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+
+      - name: 选择 Xcode 26
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app | sort | tail -1)
+          echo "Using $XC"
+          sudo xcode-select -s "$XC"
 
       - name: 检查 Xcode 与 iOS SDK
         run: |
