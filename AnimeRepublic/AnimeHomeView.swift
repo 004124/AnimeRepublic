@@ -48,7 +48,8 @@ struct AnimeHomeView: View {
     @State private var path: [HomeRoute] = []
     @State private var loadedSiteIdentity = ""
 
-    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+    @Environment(\.horizontalSizeClass) private var hSize
+    private var columns: [GridItem] { animeGridColumns(hSize) }
 
     private var selectedChannel: AnimeChannel? {
         channels.first { $0.id == selectedChannelID }
@@ -903,7 +904,8 @@ struct AnimeSearchView: View {
     @State private var chromeToken = UUID().uuidString
     @State private var searchToken = 0
 
-    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+    @Environment(\.horizontalSizeClass) private var hSize
+    private var columns: [GridItem] { animeGridColumns(hSize) }
 
     private var nonEmptyGroups: [GlobalSearchGroup] {
         groups.filter { !$0.items.isEmpty }

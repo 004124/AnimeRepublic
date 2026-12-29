@@ -15,7 +15,8 @@ struct AnimeMoreView: View {
     @State private var initialized = false
     @State private var path: [HomeRoute] = []
 
-    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+    @Environment(\.horizontalSizeClass) private var hSize
+    private var columns: [GridItem] { animeGridColumns(hSize) }
 
     private var selectedChannel: AnimeChannel? {
         channels.first { $0.id == selectedChannelID }

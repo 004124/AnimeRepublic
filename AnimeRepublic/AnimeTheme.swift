@@ -362,3 +362,8 @@ extension View {
         }
     }
 }
+
+func animeGridColumns(_ size: UserInterfaceSizeClass?) -> [GridItem] {
+    let count = size == .regular ? 5 : 3
+    return Array(repeating: GridItem(.flexible(), spacing: 10), count: count)
+}

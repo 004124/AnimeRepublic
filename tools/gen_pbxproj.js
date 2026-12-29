@@ -276,7 +276,7 @@ ${sourceSection}
 \t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 \t\t\t\tSWIFT_EMIT_LOC_STRINGS = YES;
 \t\t\t\tSWIFT_VERSION = 5.0;
-\t\t\t\tTARGETED_DEVICE_FAMILY = "1";
+\t\t\t\tTARGETED_DEVICE_FAMILY = "1,2";
 \t\t\t\tVALIDATE_PRODUCT = NO;
 \t\t\t};
 \t\t\tname = Debug;
@@ -310,7 +310,7 @@ ${sourceSection}
 \t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 \t\t\t\tSWIFT_EMIT_LOC_STRINGS = YES;
 \t\t\t\tSWIFT_VERSION = 5.0;
-\t\t\t\tTARGETED_DEVICE_FAMILY = "1";
+\t\t\t\tTARGETED_DEVICE_FAMILY = "1,2";
 \t\t\t\tVALIDATE_PRODUCT = NO;
 \t\t\t};
 \t\t\tname = Release;

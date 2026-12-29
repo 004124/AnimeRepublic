@@ -44,7 +44,8 @@ struct AnimeFavoritesList: View {
     @EnvironmentObject private var toast: AnimeToastCenter
     @State private var chromeToken = UUID().uuidString
 
-    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+    @Environment(\.horizontalSizeClass) private var hSize
+    private var columns: [GridItem] { animeGridColumns(hSize) }
 
     private var favoriteGroups: [(key: Double, title: String, items: [FavAnime])] {
         var order: [Double] = []
