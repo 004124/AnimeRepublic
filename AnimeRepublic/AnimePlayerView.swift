@@ -44,6 +44,7 @@ final class AnimePlayerViewModel: ObservableObject {
     @Published var currentIndex: Int
     @Published var liveIndex: Int
     @Published var resolvedURL: String = ""
+    @Published var isPortraitVideo: Bool?
 
     var onSaveProgress: ((Double, Double, Int, Bool) -> Void)?
 
@@ -85,6 +86,12 @@ final class AnimePlayerViewModel: ObservableObject {
         mpv.onEOF = { [weak self] in
             guard let self else { return }
             if !self.isLoading { self.nextEpisode(auto: true) }
+        }
+        mpv.onVideoAspect = { [weak self] aspect in
+            let portrait = aspect < 0.95
+            if self?.isPortraitVideo != portrait {
+                self?.isPortraitVideo = portrait
+            }
         }
         hideTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             self?.hideTick()
@@ -276,6 +283,7 @@ final class AnimePlayerViewModel: ObservableObject {
         errorText = nil
         currentTime = 0
         duration = 0
+        isPortraitVideo = nil
         mpv.stopPlayback()
 
         Task {
@@ -347,6 +355,7 @@ struct AnimePlayerView: View {
     @State private var scrubbing = false
     @State private var scrubValue: Double = 0
     @State private var landscape = false
+    @State private var orientationLockedByUser = false
     @State private var locked = false
     @State private var showUnlockHint = false
     @State private var showEpisodes = false
@@ -380,6 +389,11 @@ struct AnimePlayerView: View {
         } else {
             dismiss()
         }
+    }
+
+    private func applyOrientation(landscape value: Bool) {
+        landscape = value
+        AnimeOrientation.force(value ? .landscapeRight : .portrait)
     }
 
     var body: some View {
@@ -598,12 +612,18 @@ struct AnimePlayerView: View {
         }
         .animation(.easeOut(duration: 0.15), value: hudVisible)
         .statusBarHidden(true)
+        .onChange(of: vm.isPortraitVideo) { newValue in
+            guard !orientationLockedByUser, let isPortrait = newValue else { return }
+            applyOrientation(landscape: !isPortrait)
+        }
+        .onChange(of: vm.currentIndex) { _ in
+            orientationLockedByUser = false
+        }
         .onAppear {
             // 进入播放器默认横屏（立即切换）
             MusicPlayerViewModel.shared.pauseForVideo()
-            landscape = true
-            AnimeAppDelegate.orientationLock = .landscapeRight
-            AnimeOrientation.force(.landscapeRight)
+            orientationLockedByUser = false
+            applyOrientation(landscape: true)
             AnimeSystemVolume.shared.attach()
             if request.saveHistory {
                 vm.onSaveProgress = { position, duration, index, completed in
@@ -827,8 +847,8 @@ struct AnimePlayerView: View {
                 .background(.white.opacity(0.16), in: Capsule())
 
             Button {
-                landscape.toggle()
-                AnimeOrientation.force(landscape ? .landscapeRight : .portrait)
+                orientationLockedByUser = true
+                applyOrientation(landscape: !landscape)
                 vm.bumpInteraction()
             } label: {
                 Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
@@ -1040,8 +1060,8 @@ struct AnimePlayerView: View {
                     .frame(width: 34, height: 34)
 
                 Button {
-                    landscape.toggle()
-                    AnimeOrientation.force(landscape ? .landscapeRight : .portrait)
+                    orientationLockedByUser = true
+                    applyOrientation(landscape: !landscape)
                     vm.bumpInteraction()
                 } label: {
                     Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")

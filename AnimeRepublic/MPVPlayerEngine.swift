@@ -56,6 +56,7 @@ final class MPVPlayerEngine {
     var onBuffering: ((Bool) -> Void)?
     var onError: ((String) -> Void)?
     var onEOF: (() -> Void)?
+    var onVideoAspect: ((Double) -> Void)?
 
     init() {
         metalLayer.contentsScale = UIScreen.main.nativeScale
@@ -128,6 +129,7 @@ final class MPVPlayerEngine {
         mpv_observe_property(ctx, 0, "pause", MPV_FORMAT_FLAG)
         mpv_observe_property(ctx, 0, "paused-for-cache", MPV_FORMAT_FLAG)
         mpv_observe_property(ctx, 0, "eof-reached", MPV_FORMAT_FLAG)
+        mpv_observe_property(ctx, 0, "video-params/aspect", MPV_FORMAT_DOUBLE)
         mpv_set_wakeup_callback(ctx, mpvWakeupCallback, Unmanaged.passUnretained(self).toOpaque())
     }
 
@@ -330,6 +332,13 @@ final class MPVPlayerEngine {
                                 self.eofReported = false
                             }
                         }
+                    case "video-params/aspect":
+                        if prop.format.rawValue == MPV_FORMAT_DOUBLE.rawValue {
+                            let aspect = data.assumingMemoryBound(to: Double.self).pointee
+                            if aspect.isFinite && aspect > 0 {
+                                DispatchQueue.main.async { self.onVideoAspect?(aspect) }
+                            }
+                        }
                     default:
                         break
                     }
@@ -370,6 +379,12 @@ final class MPVSurfaceHostView: UIView {
         CATransaction.setDisableActions(true)
         engine.metalLayer.frame = bounds
         engine.metalLayer.contentsScale = UIScreen.main.nativeScale
+        let scale = UIScreen.main.nativeScale
+        let drawable = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+        if Int(drawable.width) > 1 && Int(drawable.height) > 1,
+           engine.metalLayer.drawableSize != drawable {
+            engine.metalLayer.drawableSize = drawable
+        }
         CATransaction.commit()
     }
 }
