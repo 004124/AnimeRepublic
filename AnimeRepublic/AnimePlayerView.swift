@@ -327,6 +327,12 @@ final class AnimePlayerViewModel: ObservableObject {
             headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
             headers["Referer"] = "https://www.kuwo.cn/"
         }
+        // B 站 CDN（bilivideo / mountaintoys / hdslb 等）必须带 bilibili Referer，否则 403
+        if host.contains("bilivideo") || host.contains("mountaintoys") || host.contains("hdslb") || host.contains("bilibili") {
+            headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/117.0.0.0 Safari/537.36"
+            headers["Referer"] = "https://www.bilibili.com/"
+            headers["Origin"] = "https://www.bilibili.com"
+        }
         return headers
     }
 
