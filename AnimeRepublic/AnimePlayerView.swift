@@ -31,7 +31,7 @@ struct LiveChannelRef: Hashable {
 // MARK: - 播放器视图模型
 
 final class AnimePlayerViewModel: ObservableObject {
-    let mpv = MPVPlayerController()
+    let mpv = MPVPlayerEngine()
     let request: PlayRequest
 
     @Published var isPlaying = false
@@ -1112,11 +1112,11 @@ struct AnimePlayerView: View {
             let ratio: CGFloat = aspectMode == 2 ? 16.0 / 9.0 : 4.0 / 3.0
             let w = min(size.width, size.height * ratio)
             let h = w / ratio
-            MPVVideoSurface(controller: vm.mpv, aspectMode: aspectMode)
+            MPVVideoSurface(engine: vm.mpv, aspectMode: aspectMode)
                 .frame(width: w, height: h)
                 .clipShape(RoundedRectangle(cornerRadius: 2))
         } else {
-            MPVVideoSurface(controller: vm.mpv, aspectMode: aspectMode)
+            MPVVideoSurface(engine: vm.mpv, aspectMode: aspectMode)
                 .ignoresSafeArea()
         }
     }

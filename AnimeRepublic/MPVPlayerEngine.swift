@@ -32,16 +32,19 @@ final class MPVMetalLayer: CAMetalLayer {
 
 private let mpvWakeupCallback: @convention(c) (UnsafeMutableRawPointer?) -> Void = { ctx in
     guard let ctx else { return }
-    let controller = Unmanaged<MPVPlayerController>.fromOpaque(ctx).takeUnretainedValue()
-    controller.readEvents()
+    let engine = Unmanaged<MPVPlayerEngine>.fromOpaque(ctx).takeUnretainedValue()
+    engine.readEvents()
 }
 
-// MARK: - libmpv 控制器（vo=gpu-next + MoltenVK/Metal）
+// MARK: - libmpv 播放引擎（vo=gpu-next + MoltenVK / Metal）
 
-final class MPVPlayerController {
+final class MPVPlayerEngine {
     let metalLayer = MPVMetalLayer()
     private var mpv: OpaquePointer?
     private let queue = DispatchQueue(label: "com.anime.mpv", qos: .userInitiated)
+    private var isReady = false
+    private var pendingLoad: (url: String, headers: [String: String], startTime: Double, speed: Double)?
+    private var pendingAspectMode = 0
     private var currentDuration: Double = 0
     private var lastTime: Double = 0
     private var eofReported = false
@@ -58,7 +61,6 @@ final class MPVPlayerController {
         metalLayer.contentsScale = UIScreen.main.nativeScale
         metalLayer.framebufferOnly = true
         metalLayer.backgroundColor = UIColor.black.cgColor
-        setupMpv()
         NotificationCenter.default.addObserver(self, selector: #selector(enterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(enterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
     }
@@ -68,9 +70,30 @@ final class MPVPlayerController {
         shutdown()
     }
 
+    // MARK: 挂载 Metal 画面（先有显示层，再初始化 mpv）
+
+    func attachHost(_ host: UIView) {
+        metalLayer.contentsScale = UIScreen.main.nativeScale
+        if metalLayer.superlayer !== host.layer {
+            metalLayer.removeFromSuperlayer()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            metalLayer.frame = host.bounds
+            CATransaction.commit()
+            host.layer.addSublayer(metalLayer)
+        }
+        guard !isReady else { return }
+        setupMpv()
+        isReady = true
+        applyAspectMode(pendingAspectMode)
+        if let pending = pendingLoad {
+            pendingLoad = nil
+            loadNow(url: pending.url, headers: pending.headers, startTime: pending.startTime, speed: pending.speed)
+        }
+    }
+
     private func setupMpv() {
         guard let ctx = mpv_create() else { return }
-        mpv = ctx
         mpv_request_log_messages(ctx, "no")
         mpv_set_option_string(ctx, "vo", "gpu-next")
         mpv_set_option_string(ctx, "gpu-api", "vulkan")
@@ -93,8 +116,13 @@ final class MPVPlayerController {
         mpv_set_option_string(ctx, "referrer", "")
         var wid = Int64(Int(bitPattern: Unmanaged.passUnretained(metalLayer).toOpaque()))
         mpv_set_option(ctx, "wid", MPV_FORMAT_INT64, &wid)
-        checkError(mpv_initialize(ctx))
-
+        let status = mpv_initialize(ctx)
+        if status < 0 {
+            let message = String(cString: mpv_error_string(status))
+            DispatchQueue.main.async { [weak self] in self?.onError?(message) }
+            return
+        }
+        mpv = ctx
         mpv_observe_property(ctx, 0, "time-pos", MPV_FORMAT_DOUBLE)
         mpv_observe_property(ctx, 0, "duration", MPV_FORMAT_DOUBLE)
         mpv_observe_property(ctx, 0, "pause", MPV_FORMAT_FLAG)
@@ -103,33 +131,21 @@ final class MPVPlayerController {
         mpv_set_wakeup_callback(ctx, mpvWakeupCallback, Unmanaged.passUnretained(self).toOpaque())
     }
 
-    private func checkError(_ status: Int32) {
-        if status < 0 {
-            KSLogError(String(cString: mpv_error_string(status)))
-        }
-    }
-
-    private func KSLogError(_ message: String) {
-        NSLog("[MPV] %@", message)
-    }
-
-    // MARK: 属性 / 命令
-
     private func setFlag(_ name: String, _ value: Bool) {
         guard let ctx = mpv else { return }
         var data: Int32 = value ? 1 : 0
-        checkError(mpv_set_property(ctx, name, MPV_FORMAT_FLAG, &data))
+        _ = mpv_set_property(ctx, name, MPV_FORMAT_FLAG, &data)
     }
 
     private func setDouble(_ name: String, _ value: Double) {
         guard let ctx = mpv else { return }
         var data = value
-        checkError(mpv_set_property(ctx, name, MPV_FORMAT_DOUBLE, &data))
+        _ = mpv_set_property(ctx, name, MPV_FORMAT_DOUBLE, &data)
     }
 
     private func setString(_ name: String, _ value: String) {
         guard let ctx = mpv else { return }
-        checkError(mpv_set_property_string(ctx, name, value))
+        _ = mpv_set_property_string(ctx, name, value)
     }
 
     @discardableResult
@@ -150,6 +166,14 @@ final class MPVPlayerController {
     // MARK: 对外控制
 
     func load(url: String, headers: [String: String], startTime: Double, speed: Double) {
+        guard isReady, mpv != nil else {
+            pendingLoad = (url, headers, startTime, speed)
+            return
+        }
+        loadNow(url: url, headers: headers, startTime: startTime, speed: speed)
+    }
+
+    private func loadNow(url: String, headers: [String: String], startTime: Double, speed: Double) {
         guard let ctx = mpv else { return }
         eofReported = false
         currentDuration = 0
@@ -170,6 +194,7 @@ final class MPVPlayerController {
             setString("options/http-header-fields", fields)
         }
         setDouble("speed", speed)
+        applyAspectMode(pendingAspectMode)
         setFlag("pause", false)
 
         var args: [String?] = [url, "replace", "-1"]
@@ -210,10 +235,16 @@ final class MPVPlayerController {
     }
 
     func setAspectMode(_ mode: Int) {
+        pendingAspectMode = mode
+        applyAspectMode(mode)
+    }
+
+    private func applyAspectMode(_ mode: Int) {
         setString("options/panscan", mode == 1 ? "1.0" : "0.0")
     }
 
     func stopPlayback() {
+        guard mpv != nil else { return }
         command("stop")
         setString("options/vid", "auto")
     }
@@ -222,6 +253,7 @@ final class MPVPlayerController {
         queue.sync {
             guard let ctx = mpv else { return }
             mpv = nil
+            isReady = false
             mpv_set_wakeup_callback(ctx, nil, nil)
             mpv_terminate_destroy(ctx)
         }
@@ -328,38 +360,36 @@ final class MPVPlayerController {
 
 // MARK: - SwiftUI 视频画面承载
 
-final class MPVSurfaceContainer: UIView {
-    weak var controller: MPVPlayerController?
+final class MPVSurfaceHostView: UIView {
+    weak var engine: MPVPlayerEngine?
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard let layer = controller?.metalLayer else { return }
+        guard let engine else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer.frame = bounds
-        layer.contentsScale = UIScreen.main.nativeScale
+        engine.metalLayer.frame = bounds
+        engine.metalLayer.contentsScale = UIScreen.main.nativeScale
         CATransaction.commit()
     }
 }
 
 struct MPVVideoSurface: UIViewRepresentable {
-    let controller: MPVPlayerController
+    let engine: MPVPlayerEngine
     var aspectMode: Int = 0
 
-    func makeUIView(context: Context) -> MPVSurfaceContainer {
-        let host = MPVSurfaceContainer()
+    func makeUIView(context: Context) -> MPVSurfaceHostView {
+        let host = MPVSurfaceHostView()
         host.backgroundColor = .black
-        host.controller = controller
-        controller.metalLayer.frame = host.bounds
-        controller.metalLayer.contentsScale = UIScreen.main.nativeScale
-        host.layer.addSublayer(controller.metalLayer)
-        controller.setAspectMode(aspectMode)
+        host.engine = engine
+        engine.attachHost(host)
+        engine.setAspectMode(aspectMode)
         return host
     }
 
-    func updateUIView(_ uiView: MPVSurfaceContainer, context: Context) {
-        uiView.controller = controller
-        controller.metalLayer.frame = uiView.bounds
-        controller.setAspectMode(aspectMode)
+    func updateUIView(_ uiView: MPVSurfaceHostView, context: Context) {
+        uiView.engine = engine
+        engine.attachHost(uiView)
+        engine.setAspectMode(aspectMode)
     }
 }
