@@ -233,7 +233,7 @@ struct NeteasePlaylistSongsView: View {
                     .frame(width: 42, height: 42)
                     .contentShape(Circle())
             }
-            .glassEffect(.regular.interactive(), in: .circle)
+            .glassCompat(in: .circle)
             .shadow(color: Color.black.opacity(0.18), radius: 10, x: 0, y: 5)
         }
         .environment(\.layoutDirection, .leftToRight)

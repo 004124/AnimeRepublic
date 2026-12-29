@@ -1029,7 +1029,7 @@ struct MusicPlayerView: View {
             .navigationTitle("播放列表（\(request.source.episodes.count)）")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("关闭") { showQueue = false }
                         .font(AnimeFont.fixed(size: 14))
                         .foregroundStyle(AnimeColor.pink)
@@ -1135,7 +1135,7 @@ struct MusicMiniPlayerView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
         .contentShape(Capsule(style: .continuous))
-        .glassEffect(.regular, in: Capsule(style: .continuous))
+        .glassCompat(in: Capsule(style: .continuous))
         .shadow(color: .black.opacity(0.06), radius: 16, x: 0, y: 7)
         .environment(\.font, AnimeFont.fixed(size: 15))
         .environment(\.layoutDirection, .leftToRight)

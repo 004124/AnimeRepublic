@@ -163,7 +163,7 @@ struct AnimeHomeView: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .circle)
+            .glassCompat(in: .circle)
             .shadow(color: Color.black.opacity(0.18), radius: 10, x: 0, y: 5)
         }
         .padding(.top, 4)
@@ -259,7 +259,7 @@ struct AnimeHomeView: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .circle)
+                .glassCompat(in: .circle)
                 .shadow(color: Color.black.opacity(0.18), radius: 10, x: 0, y: 5)
             }
             .padding(.horizontal, 12)

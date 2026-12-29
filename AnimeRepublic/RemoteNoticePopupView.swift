@@ -226,7 +226,7 @@ struct RemoteNoticePopupView: View {
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .fill(Color.black.opacity(0.34))
                 }
-                .glassEffect(.regular.tint(Color.black.opacity(0.28)), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .glassCompat(in: RoundedRectangle(cornerRadius: 20, style: .continuous), tint: Color.black.opacity(0.28))
                 .shadow(color: .black.opacity(0.38), radius: 20, x: 0, y: 8)
                 .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             }

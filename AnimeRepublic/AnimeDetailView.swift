@@ -143,7 +143,7 @@ struct AnimeDetailView: View {
                 .frame(width: geo.size.width)
                 .clipped()
                 .ignoresSafeArea(edges: [.top, .bottom])
-                .contentMargins(.top, 0, for: .scrollContent)
+                .compatZeroTopContentMargin()
             }
             .frame(width: geo.size.width)
             .frame(maxHeight: .infinity)

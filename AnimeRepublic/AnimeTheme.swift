@@ -317,7 +317,7 @@ struct AnimeNavCircleButton: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .circle)
+            .glassCompat(in: .circle)
             .shadow(color: Color.black.opacity(0.18), radius: 10, x: 0, y: 5)
         } else {
             Button(action: action) {
@@ -339,7 +339,35 @@ struct AnimeGlassCapsuleBackground: View {
     var body: some View {
         Capsule()
             .fill(.clear)
-            .glassEffect(.regular, in: .capsule)
+            .glassCompat(in: Capsule())
             .shadow(color: Color.black.opacity(0.22), radius: 12, x: 0, y: 5)
+    }
+}
+
+
+extension View {
+    @ViewBuilder
+    func glassCompat<S: Shape>(in shape: S, tint: Color? = nil) -> some View {
+        if #available(iOS 26.0, *) {
+            if let tint = tint {
+                self.glassEffect(.regular.tint(tint), in: shape)
+            } else {
+                self.glassEffect(.regular.interactive(), in: shape)
+            }
+        } else {
+            self.background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(Color.white.opacity(0.14), lineWidth: 0.8))
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func compatZeroTopContentMargin() -> some View {
+        if #available(iOS 17.0, *) {
+            self.contentMargins(.top, 0, for: .scrollContent)
+        } else {
+            self
+        }
     }
 }

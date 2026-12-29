@@ -29,7 +29,7 @@ struct SubscriptionManagementView: View {
         .navigationTitle(L("订阅管理"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .navigationBarLeading) {
                 Button(L("关闭")) { dismiss() }
                     .font(AnimeFont.s(size: 15, weight: .semibold))
                     .foregroundStyle(AnimeColor.blue)
@@ -345,7 +345,7 @@ struct AddSubscriptionSheet: View {
             .navigationTitle(L("添加订阅"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button(L("关闭")) { dismiss() }
                         .font(AnimeFont.s(size: 15, weight: .semibold))
                         .foregroundStyle(AnimeColor.blue)
@@ -426,7 +426,7 @@ struct LiveSubscriptionView: View {
         .navigationTitle(L("直播订阅"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .navigationBarLeading) {
                 Button(L("关闭")) { dismiss() }
                     .font(AnimeFont.s(size: 15, weight: .semibold))
                     .foregroundStyle(AnimeColor.blue)
@@ -617,7 +617,7 @@ struct AddLiveSubscriptionSheet: View {
             .navigationTitle(L("添加直播订阅"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button(L("关闭")) { dismiss() }
                         .font(AnimeFont.s(size: 15, weight: .semibold))
                         .foregroundStyle(AnimeColor.blue)

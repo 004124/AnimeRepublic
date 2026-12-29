@@ -140,7 +140,7 @@ struct AnimeTipSheet: View {
             .navigationTitle(L("赞赏开发者"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         dismiss()
                     } label: {

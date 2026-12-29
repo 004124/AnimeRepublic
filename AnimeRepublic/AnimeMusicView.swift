@@ -446,7 +446,7 @@ struct NeteaseCommentsSheet: View {
             .navigationTitle(L("歌曲评论"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button(L("关闭")) { dismiss() }
                         .font(AnimeFont.fixed(size: 14))
                 }
@@ -788,12 +788,12 @@ struct NeteaseLoginSheet: View {
             .navigationTitle(L("登录网易云音乐"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button(L("关闭")) { dismiss() }
                         .font(AnimeFont.fixed(size: 14))
                 }
             }
-            .onChange(of: mode) { _, newValue in
+            .onChange(of: mode) { newValue in
                 errorText = nil
                 codeHint = nil
                 if newValue == 2 {

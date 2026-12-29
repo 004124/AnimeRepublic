@@ -98,7 +98,7 @@ struct AnimePlayerSettingsView: View {
             .navigationTitle(L("播放器设置"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button(L("完成")) { dismiss() }
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(AnimeColor.blue)
