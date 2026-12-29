@@ -49,6 +49,11 @@ final class MPVPlayerEngine {
     private var lastTime: Double = 0
     private var eofReported = false
     private var wasPlayingBeforeBackground = false
+    private var activeURL: String?
+    private var activeHeaders: [String: String] = [:]
+    private var activeSpeed: Double = 1
+    private var lastLayerSize = CGSize.zero
+    private var resizeReloadWork: DispatchWorkItem?
 
     var onTimeUpdate: ((Double, Double) -> Void)?
     var onPlayingChanged: ((Bool) -> Void)?
@@ -68,6 +73,7 @@ final class MPVPlayerEngine {
 
     deinit {
         NotificationCenter.default.removeObserver(self)
+        resizeReloadWork?.cancel()
         shutdown()
     }
 
@@ -168,11 +174,43 @@ final class MPVPlayerEngine {
     // MARK: 对外控制
 
     func load(url: String, headers: [String: String], startTime: Double, speed: Double) {
+        activeURL = url
+        activeHeaders = headers
+        activeSpeed = speed
         guard isReady, mpv != nil else {
             pendingLoad = (url, headers, startTime, speed)
             return
         }
         loadNow(url: url, headers: headers, startTime: startTime, speed: speed)
+    }
+
+    /// 画面承载视图尺寸变化（横竖屏切换、16:9/4:3 比例切换）时调用。
+    /// MPVKit 的 MoltenVK 输出不会自动响应 CAMetalLayer 尺寸变化，这里在尺寸稳定后
+    /// 以当前播放位置重新加载同一地址，强制重建输出交换链与 gpu-next 视口，避免画面停留在旧方向区域。
+    func notifyLayerSize(_ size: CGSize) {
+        guard size.width > 10, size.height > 10 else { return }
+        let old = lastLayerSize
+        lastLayerSize = size
+        guard isReady, mpv != nil, activeURL != nil, old.width > 1, old.height > 1 else { return }
+        if abs(old.width - size.width) < 1 && abs(old.height - size.height) < 1 { return }
+        resizeReloadWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.reloadForLayerSize() }
+        resizeReloadWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+
+    private func reloadForLayerSize() {
+        guard isReady, mpv != nil, let url = activeURL else { return }
+        let resumeAt = max(0, lastTime)
+        var paused = false
+        if let ctx = mpv {
+            var p: Int32 = 0
+            if mpv_get_property(ctx, "pause", MPV_FORMAT_FLAG, &p) >= 0 {
+                paused = p != 0
+            }
+        }
+        loadNow(url: url, headers: activeHeaders, startTime: resumeAt, speed: activeSpeed)
+        if paused { setFlag("pause", true) }
     }
 
     private func loadNow(url: String, headers: [String: String], startTime: Double, speed: Double) {
@@ -389,6 +427,7 @@ final class MPVPlayerViewController: UIViewController {
         engine.metalLayer.frame = view.bounds
         engine.metalLayer.contentsScale = UIScreen.main.nativeScale
         CATransaction.commit()
+        engine.notifyLayerSize(view.bounds.size)
     }
 
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {

@@ -396,6 +396,22 @@ struct AnimePlayerView: View {
         AnimeOrientation.force(value ? .landscapeRight : .portrait)
     }
 
+    private func toggleOrientation() {
+        orientationLockedByUser = true
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let currentlyLandscape = scene?.interfaceOrientation.isLandscape ?? landscape
+        let target = !currentlyLandscape
+        applyOrientation(landscape: target)
+        if let scene {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                if scene.interfaceOrientation.isLandscape != target {
+                    AnimeOrientation.force(target ? .landscapeRight : .portrait)
+                }
+            }
+        }
+        vm.bumpInteraction()
+    }
+
     var body: some View {
         ZStack {
             GeometryReader { geo in
@@ -847,9 +863,7 @@ struct AnimePlayerView: View {
                 .background(.white.opacity(0.16), in: Capsule())
 
             Button {
-                orientationLockedByUser = true
-                applyOrientation(landscape: !landscape)
-                vm.bumpInteraction()
+                toggleOrientation()
             } label: {
                 Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                     .font(AnimeFont.fixed(size: 14))
@@ -1060,9 +1074,7 @@ struct AnimePlayerView: View {
                     .frame(width: 34, height: 34)
 
                 Button {
-                    orientationLockedByUser = true
-                    applyOrientation(landscape: !landscape)
-                    vm.bumpInteraction()
+                    toggleOrientation()
                 } label: {
                     Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                         .font(AnimeFont.fixed(size: 15))
