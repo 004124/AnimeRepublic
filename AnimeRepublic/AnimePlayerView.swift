@@ -845,7 +845,7 @@ struct AnimePlayerView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 10) {
                 Text(request.animeName)
-                    .font(AnimeFont.playerTitle(request.animeName, size: 20))
+                    .font(AnimeFont.playerTitle(request.animeName, size: 26))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
