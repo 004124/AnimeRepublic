@@ -842,19 +842,28 @@ struct AnimePlayerView: View {
     }
 
     private var progressSection: some View {
-        VStack(alignment: .trailing, spacing: 5) {
-            if !resolutionBadgeText.isEmpty {
-                Text(resolutionBadgeText)
-                    .font(AnimeFont.fixed(size: 10.5))
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2.5)
-                    .background(Color.white, in: Capsule())
-                    .overlay {
-                        Capsule().strokeBorder(Color.black.opacity(0.08), lineWidth: 0.7)
-                    }
-                    .padding(.trailing, 14)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 10) {
+                Text(request.animeName)
+                    .font(AnimeFont.playerTitle(request.animeName, size: 20))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                    .shadow(color: .black.opacity(0.55), radius: 6, x: 0, y: 2)
+                Spacer(minLength: 0)
+                if !resolutionBadgeText.isEmpty {
+                    Text(resolutionBadgeText)
+                        .font(AnimeFont.fixed(size: 10.5))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2.5)
+                        .background(Color.white, in: Capsule())
+                        .overlay {
+                            Capsule().strokeBorder(Color.black.opacity(0.08), lineWidth: 0.7)
+                        }
+                }
             }
+            .padding(.horizontal, 4)
 
             HStack(spacing: 10) {
                 Text(timeText(scrubbing ? scrubValue : vm.currentTime))
@@ -886,6 +895,7 @@ struct AnimePlayerView: View {
             .padding(.vertical, 8)
             .background { AnimeGlassCapsuleBackground() }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var bottomButtons: some View {

@@ -630,6 +630,8 @@ enum AnimeFont {
     private static var cgFont: CGFont?
     private static var chCGFont: CGFont?
     private static var uyCGFont: CGFont?
+    private static var ch2277CGFont: CGFont?
+    private static var uy2288CGFont: CGFont?
 
     static func registerFonts() {
         if let url = Bundle.main.url(forResource: "Uyfonts11", withExtension: "ttf") {
@@ -643,6 +645,18 @@ enum AnimeFont {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
             if let provider = CGDataProvider(url: url as CFURL), let font = CGFont(provider) {
                 if isUy { uyCGFont = font } else { chCGFont = font }
+            }
+        }
+        if let url = Bundle.main.url(forResource: "2277", withExtension: "ttf") {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            if let provider = CGDataProvider(url: url as CFURL), let font = CGFont(provider) {
+                ch2277CGFont = font
+            }
+        }
+        if let url = Bundle.main.url(forResource: "2288", withExtension: "ttf") {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            if let provider = CGDataProvider(url: url as CFURL), let font = CGFont(provider) {
+                uy2288CGFont = font
             }
         }
         applyGlobalAppearance()
@@ -712,6 +726,14 @@ enum AnimeFont {
         uiFont(from: uyCGFont, size: size)
     }
 
+    private static func ch2277UIFont(size: CGFloat) -> UIFont? {
+        uiFont(from: ch2277CGFont, size: size)
+    }
+
+    private static func uy2288UIFont(size: CGFloat) -> UIFont? {
+        uiFont(from: uy2288CGFont, size: size)
+    }
+
     static func containsChinese(_ text: String) -> Bool {
         for scalar in text.unicodeScalars {
             if (0x4E00...0x9FFF).contains(scalar.value) || (0x3400...0x4DBF).contains(scalar.value)
@@ -751,6 +773,33 @@ enum AnimeFont {
             }
         }
         return false
+    }
+
+    static func containsHangul(_ text: String) -> Bool {
+        for scalar in text.unicodeScalars {
+            let v = scalar.value
+            if (0xAC00...0xD7AF).contains(v) || (0x1100...0x11FF).contains(v) || (0x3130...0x318F).contains(v) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// 播放器进度条上方的影片标题：中文用 2277.ttf，维吾尔语用 2288.ttf，
+    /// 韩语沿用影片详情页标题字体（movieTitle 逻辑：ch.ttf），其余回退详情页标题字体。
+    static func playerTitle(_ text: String, size: CGFloat) -> Font {
+        if containsArabicScript(text) {
+            if let f = uy2288UIFont(size: size) { return Font(f) }
+            return uy(size: size)
+        }
+        if containsHangul(text) {
+            return movieTitle(text, size: size)
+        }
+        if containsChinese(text) {
+            if let f = ch2277UIFont(size: size) { return Font(f) }
+            return ch(size: size)
+        }
+        return movieTitle(text, size: size)
     }
 
     /// 音乐/播放器界面强制使用内置 Uyfonts11 字体（不受语言切换影响）
