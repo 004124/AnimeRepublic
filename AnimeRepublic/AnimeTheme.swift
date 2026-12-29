@@ -346,9 +346,18 @@ struct AnimeGlassCapsuleBackground: View {
 
 
 extension View {
+    @ViewBuilder
     func glassCompat<S: Shape>(in shape: S, tint: Color? = nil) -> some View {
-        self.background(.ultraThinMaterial, in: shape)
-            .overlay(shape.stroke(Color.white.opacity(0.14), lineWidth: 0.8))
+        if #available(iOS 26.0, *) {
+            if let tint = tint {
+                self.glassEffect(.regular.tint(tint), in: shape)
+            } else {
+                self.glassEffect(.regular.interactive(), in: shape)
+            }
+        } else {
+            self.background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(Color.white.opacity(0.14), lineWidth: 0.8))
+        }
     }
 }
 
