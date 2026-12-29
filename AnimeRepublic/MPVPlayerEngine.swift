@@ -369,42 +369,54 @@ final class MPVPlayerEngine {
 
 // MARK: - SwiftUI 视频画面承载
 
-final class MPVSurfaceHostView: UIView {
-    weak var engine: MPVPlayerEngine?
+final class MPVPlayerViewController: UIViewController {
+    var engine: MPVPlayerEngine?
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        view.clipsToBounds = true
+        if let engine {
+            engine.attachHost(view)
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
         guard let engine else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        engine.metalLayer.frame = bounds
+        engine.metalLayer.frame = view.bounds
         engine.metalLayer.contentsScale = UIScreen.main.nativeScale
-        let scale = UIScreen.main.nativeScale
-        let drawable = CGSize(width: bounds.width * scale, height: bounds.height * scale)
-        if Int(drawable.width) > 1 && Int(drawable.height) > 1,
-           engine.metalLayer.drawableSize != drawable {
-            engine.metalLayer.drawableSize = drawable
-        }
         CATransaction.commit()
+    }
+
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        coordinator.animate(alongsideTransition: { [weak self] _ in
+            self?.view.setNeedsLayout()
+            self?.view.layoutIfNeeded()
+        }, completion: { [weak self] _ in
+            self?.view.setNeedsLayout()
+            self?.view.layoutIfNeeded()
+        })
     }
 }
 
-struct MPVVideoSurface: UIViewRepresentable {
+struct MPVVideoSurface: UIViewControllerRepresentable {
     let engine: MPVPlayerEngine
     var aspectMode: Int = 0
 
-    func makeUIView(context: Context) -> MPVSurfaceHostView {
-        let host = MPVSurfaceHostView()
-        host.backgroundColor = .black
-        host.engine = engine
-        engine.attachHost(host)
+    func makeUIViewController(context: Context) -> MPVPlayerViewController {
+        let vc = MPVPlayerViewController()
+        vc.engine = engine
         engine.setAspectMode(aspectMode)
-        return host
+        return vc
     }
 
-    func updateUIView(_ uiView: MPVSurfaceHostView, context: Context) {
-        uiView.engine = engine
-        engine.attachHost(uiView)
+    func updateUIViewController(_ uiViewController: MPVPlayerViewController, context: Context) {
+        uiViewController.engine = engine
         engine.setAspectMode(aspectMode)
+        uiViewController.view.setNeedsLayout()
     }
 }
