@@ -2,9 +2,10 @@ name: build-anime
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, ios16 ]
     paths:
       - 'AnimeRepublic/**'
+      - '.github/workflows/build-anime.yml'
   workflow_dispatch:
 
 jobs:
