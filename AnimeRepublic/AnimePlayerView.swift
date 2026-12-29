@@ -842,7 +842,7 @@ struct AnimePlayerView: View {
     }
 
     private var progressSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 10) {
                 Text(request.animeName)
                     .font(AnimeFont.playerTitle(request.animeName, size: 26))
