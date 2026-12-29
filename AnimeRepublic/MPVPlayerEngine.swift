@@ -173,6 +173,25 @@ final class MPVPlayerEngine {
 
     // MARK: 对外控制
 
+    /// 直接读取 mpv 的真实暂停状态，避免 UI 状态与播放器不同步导致点击无效
+    var isPaused: Bool? {
+        guard let ctx = mpv else { return nil }
+        var value: Int32 = 0
+        if mpv_get_property(ctx, "pause", MPV_FORMAT_FLAG, &value) >= 0 {
+            return value != 0
+        }
+        return nil
+    }
+
+    var isIdleActive: Bool {
+        guard let ctx = mpv else { return true }
+        var value: Int32 = 0
+        if mpv_get_property(ctx, "idle-active", MPV_FORMAT_FLAG, &value) >= 0 {
+            return value != 0
+        }
+        return false
+    }
+
     func load(url: String, headers: [String: String], startTime: Double, speed: Double) {
         activeURL = url
         activeHeaders = headers

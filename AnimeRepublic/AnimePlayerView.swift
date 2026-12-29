@@ -134,15 +134,22 @@ final class AnimePlayerViewModel: ObservableObject {
     }
 
     func togglePlay() {
-        if isPlaying {
-            mpv.pause()
-            isPlaying = false
-        } else {
+        // 播放结束后 mpv 已回到 idle：点击播放重新加载当前集
+        if mpv.isIdleActive {
+            load(index: currentIndex, resume: 0)
+            return
+        }
+        // 以 mpv 的真实 pause 状态为准切换，避免 isPlaying 状态偶发不同步时点击无反应
+        let paused = mpv.isPaused ?? !isPlaying
+        if paused {
             if duration > 0 && currentTime >= duration - 0.3 {
                 seek(to: 0)
             }
             mpv.play()
             isPlaying = true
+        } else {
+            mpv.pause()
+            isPlaying = false
         }
     }
 
@@ -955,6 +962,7 @@ struct AnimePlayerView: View {
                         .font(AnimeFont.fixed(size: 21))
                         .foregroundStyle(.white)
                         .frame(width: 46, height: 40)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
 
