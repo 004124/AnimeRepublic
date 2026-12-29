@@ -1,4 +1,5 @@
 name: build-anime
+# iPad + iOS16 + LiquidGlass dual branch build
 
 on:
   push:
