@@ -8,17 +8,20 @@ jobs:
       - name: probe
         run: |
           python3 - <<'PYEOF'
-          import urllib.request,json
-          urls=[
-           "https://web.archive.org/cdx/search/cdx?url=hanju-vod.com/*&output=json&filter=statuscode:200&limit=40",
-           "https://urlscan.io/api/v1/search/?q=domain:hanju-vod.com&size=10",
-           "https://crt.sh/?q=%25.hanju-vod.com&output=json"
-          ]
-          for u in urls:
-           try:
-            req=urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0","Accept":"application/json"})
-            r=urllib.request.urlopen(req,timeout=20); b=r.read().decode("utf8","ignore")
-            print("OK",u[:60],r.status,len(b)); print(b[:4000])
-           except Exception as e: print("ERR",u[:60],repr(e))
+          import urllib.request,hashlib,re
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+          ip=urllib.request.urlopen("https://api.ipify.org",timeout=10).read().decode()
+          print("IP",ip)
+          req=urllib.request.Request("https://hanju-vod.com/",headers={"User-Agent":UA})
+          try:
+           r=urllib.request.urlopen(req,timeout=10); print("status",r.status,r.headers.get("set-cookie")); ck=r.headers.get("set-cookie") or ""
+          except urllib.error.HTTPError as e:
+           print("HTTPERR",e.code,e.headers.get("set-cookie")); ck=e.headers.get("set-cookie") or ""
+          except Exception as e: print("ERR",repr(e)); ck=""
+          m=re.search(r"server_session_[0-9a-f]+=([0-9a-f]{32})",ck)
+          val=m.group(1) if m else ""
+          print("VAL",val)
+          cands={"ip":ip,"ip+ua":ip+UA,"ua+ip":UA+ip,"ua":UA,"ip+ua+ua":ip+UA+UA}
+          for k,v in cands.items(): print(k,hashlib.md5(v.encode()).hexdigest(),hashlib.md5(v.encode()).hexdigest()==val)
           
           PYEOF
