@@ -1,0 +1,24 @@
+name: probe-site
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: probe
+        run: |
+          python3 - <<'PYEOF'
+          import urllib.request,json
+          urls=[
+           "https://web.archive.org/cdx/search/cdx?url=hanju-vod.com/*&output=json&filter=statuscode:200&limit=40",
+           "https://urlscan.io/api/v1/search/?q=domain:hanju-vod.com&size=10",
+           "https://crt.sh/?q=%25.hanju-vod.com&output=json"
+          ]
+          for u in urls:
+           try:
+            req=urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0","Accept":"application/json"})
+            r=urllib.request.urlopen(req,timeout=20); b=r.read().decode("utf8","ignore")
+            print("OK",u[:60],r.status,len(b)); print(b[:4000])
+           except Exception as e: print("ERR",u[:60],repr(e))
+          
+          PYEOF
