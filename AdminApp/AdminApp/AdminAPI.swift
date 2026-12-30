@@ -352,7 +352,7 @@ final class AdminStore: ObservableObject {
 
     var orderedBuiltinSources: [BuiltinSource] {
         let order = visibleSourceOrder
-        let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
+        let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { pair in (pair.element, pair.offset) })
         return mergedBuiltinSources.sorted { (rank[$0.key] ?? Int.max) < (rank[$1.key] ?? Int.max) }
     }
 
@@ -363,7 +363,7 @@ final class AdminStore: ObservableObject {
             AdminNoticeMarker.liveSourceKey
         ]
         let order = visibleSourceOrder
-        let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
+        let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { pair in (pair.element, pair.offset) })
         return (state?.customSources ?? [])
             .filter { !hidden.contains($0.key) }
             .sorted { (rank[$0.key] ?? Int.max) < (rank[$1.key] ?? Int.max) }
