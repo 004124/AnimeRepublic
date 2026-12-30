@@ -16,6 +16,8 @@ struct MusicPlayRequest: Identifiable {
     var siteKey: String = ""
     var siteName: String = ""
     var trackPics: [String] = []
+    var trackArtistIds: [String] = []
+    var trackArtistNames: [String] = []
 }
 
 enum MusicRepeatMode {
@@ -536,6 +538,7 @@ struct MusicPlayerView: View {
     @State private var showLyrics = false
     @State private var scrubValue: Double?
     @State private var commentTarget: NeteaseSong?
+    @State private var selectedArtist: NeteaseArtist?
 
     init(request: MusicPlayRequest, onClose: @escaping () -> Void) {
         self.request = request
@@ -626,6 +629,10 @@ struct MusicPlayerView: View {
         .sheet(item: $commentTarget) { song in
             NeteaseCommentsSheet(song: song)
         }
+        .fullScreenCover(item: $selectedArtist) { artist in
+            NeteaseArtistDetailView(artist: artist)
+                .environmentObject(library)
+        }
     }
 
     private var currentNeteaseSong: NeteaseSong? {
@@ -646,6 +653,33 @@ struct MusicPlayerView: View {
                            pic: vm.currentPic,
                            duration: Int(vm.duration * 1000),
                            fee: 0)
+    }
+
+    private var currentTrackArtistName: String {
+        if request.trackArtistNames.indices.contains(vm.currentIndex) {
+            let name = request.trackArtistNames[vm.currentIndex].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !name.isEmpty { return name }
+        }
+        let full = vm.tracks.indices.contains(vm.currentIndex) ? vm.tracks[vm.currentIndex] : request.name
+        if let range = full.range(of: " - ") {
+            return String(full[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return ""
+    }
+
+    private var currentTrackArtistId: String {
+        if request.trackArtistIds.indices.contains(vm.currentIndex) {
+            return request.trackArtistIds[vm.currentIndex]
+        }
+        return ""
+    }
+
+    private func openCurrentArtist() {
+        let name = currentTrackArtistName
+        guard !name.isEmpty else { return }
+        selectedArtist = NeteaseArtist(id: currentTrackArtistId,
+                                      name: name,
+                                      pic: vm.currentPic.isEmpty ? request.pic : vm.currentPic)
     }
 
     private var background: some View {
@@ -770,10 +804,31 @@ struct MusicPlayerView: View {
                     .font(AnimeFont.fixed(size: 21))
                     .foregroundStyle(.white)
                     .lineLimit(2)
-                Text("\(request.name) · \(vm.trackAlbum)")
-                    .font(AnimeFont.fixed(size: 14))
-                    .foregroundStyle(.white.opacity(0.62))
-                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    if !currentTrackArtistName.isEmpty {
+                        Button {
+                            openCurrentArtist()
+                        } label: {
+                            Text(currentTrackArtistName)
+                                .font(AnimeFont.fixed(size: 14))
+                                .foregroundStyle(.white.opacity(0.86))
+                                .underline()
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Text(request.name)
+                            .font(AnimeFont.fixed(size: 14))
+                            .foregroundStyle(.white.opacity(0.62))
+                            .lineLimit(1)
+                    }
+                    if !vm.trackAlbum.isEmpty {
+                        Text("· \(vm.trackAlbum)")
+                            .font(AnimeFont.fixed(size: 14))
+                            .foregroundStyle(.white.opacity(0.52))
+                            .lineLimit(1)
+                    }
+                }
             }
             Spacer(minLength: 4)
             if vm.isLoading {

@@ -13,9 +13,37 @@ struct NeteaseSong: Identifiable, Hashable {
     let pic: String
     let duration: Int // 毫秒
     let fee: Int
+    var artistId: String = ""
+    var playCount: Int = 0
 
     var displayTitle: String {
         artist.isEmpty ? name : "\(name) - \(artist)"
+    }
+}
+
+struct NeteaseArtist: Identifiable, Hashable {
+    let id: String
+    var name: String
+    var alias: String
+    var pic: String
+    var fansCount: Int
+    var onlineCount: Int
+    var briefDesc: String
+    var musicSize: Int
+    var albumSize: Int
+
+    init(id: String, name: String, alias: String = "", pic: String = "",
+         fansCount: Int = 0, onlineCount: Int = 0, briefDesc: String = "",
+         musicSize: Int = 0, albumSize: Int = 0) {
+        self.id = id
+        self.name = name
+        self.alias = alias
+        self.pic = pic
+        self.fansCount = fansCount
+        self.onlineCount = onlineCount
+        self.briefDesc = briefDesc
+        self.musicSize = musicSize
+        self.albumSize = albumSize
     }
 }
 
@@ -480,12 +508,36 @@ final class NeteaseSession: ObservableObject {
         guard !name.isEmpty else { return nil }
         let artists = row["ar"] as? [[String: Any]] ?? row["artists"] as? [[String: Any]] ?? []
         let artist = artists.compactMap { ncmStr($0["name"]) }.filter { !$0.isEmpty }.joined(separator: " / ")
+        let artistId = artists.isEmpty ? "" : ncmStr(artists[0]["id"])
         let album = row["al"] as? [String: Any] ?? row["album"] as? [String: Any] ?? [:]
         let albumName = ncmStr(album["name"])
         let pic = ncmHTTPS(ncmStr(album["picUrl"]).isEmpty ? ncmStr(row["picUrl"]) : ncmStr(album["picUrl"]))
         let duration = ncmInt(row["dt"]) > 0 ? ncmInt(row["dt"]) : ncmInt(row["duration"])
         let fee = ncmInt(row["fee"])
-        return NeteaseSong(id: id, name: name, artist: artist, album: albumName, pic: pic, duration: duration, fee: fee)
+        let playCount = max(ncmInt(row["playCount"]), max(ncmInt(row["pc"]), ncmInt(row["pop"])))
+        return NeteaseSong(id: id, name: name, artist: artist, album: albumName, pic: pic, duration: duration, fee: fee,
+                           artistId: artistId, playCount: playCount)
+    }
+
+    private static func mapArtist(_ row: [String: Any]) -> NeteaseArtist? {
+        let id = ncmStr(row["id"])
+        let name = ncmStr(row["name"])
+        guard !id.isEmpty, !name.isEmpty else { return nil }
+        let aliasRows = row["alias"] as? [Any] ?? []
+        let aliases = aliasRows.compactMap { ncmStr($0) }.filter { !$0.isEmpty }
+        let trans = ncmStr(row["trans"])
+        var aliasText = aliases.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: " / ")
+        if aliasText.isEmpty { aliasText = trans }
+        let picRaw = ncmStr(row["picUrl"]).isEmpty
+            ? (ncmStr(row["img1v1Url"]).isEmpty ? ncmStr(row["cover"]) : ncmStr(row["img1v1Url"]))
+            : ncmStr(row["picUrl"])
+        let pic = ncmHTTPS(picRaw)
+        let fans = max(ncmInt(row["fansCount"]), max(ncmInt(row["fans"]), max(ncmInt(row["fansCnt"]), ncmInt(row["followCount"]))))
+        let online = max(ncmInt(row["onlineCount"]), max(ncmInt(row["listenerCount"]), ncmInt(row["todayListen"])))
+        return NeteaseArtist(id: id, name: name, alias: aliasText, pic: pic,
+                             fansCount: fans, onlineCount: online,
+                             briefDesc: ncmStr(row["briefDesc"]),
+                             musicSize: ncmInt(row["musicSize"]), albumSize: ncmInt(row["albumSize"]))
     }
 
     // MARK: 搜索 / 推荐
@@ -509,6 +561,92 @@ final class NeteaseSession: ObservableObject {
         let songs = rows.compactMap { Self.mapSong($0) }
         let total = max(ncmInt(result["songCount"]), songs.count)
         return (songs, total)
+    }
+
+    func searchArtists(keywords: String, limit: Int = 30, offset: Int = 0) async throws -> (artists: [NeteaseArtist], total: Int) {
+        let keyword = keywords.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !keyword.isEmpty else { return ([], 0) }
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/cloudsearch", [
+                "keywords": keyword, "type": "100", "limit": "\(limit)", "offset": "\(offset)"
+            ])
+        } else {
+            obj = try await post("/api/cloudsearch/pc", [
+                "s": keyword, "type": 100, "limit": limit, "offset": offset, "total": true
+            ])
+        }
+        try Self.checkCode(obj, fallback: L("搜索失败"))
+        let result = obj["result"] as? [String: Any] ?? [:]
+        var rows = result["artists"] as? [[String: Any]] ?? []
+        if rows.isEmpty { rows = obj["artists"] as? [[String: Any]] ?? [] }
+        let artists = rows.compactMap { Self.mapArtist($0) }
+        let total = max(ncmInt(result["artistCount"]), artists.count)
+        return (artists, total)
+    }
+
+    func artistDetail(id: String) async throws -> NeteaseArtist? {
+        let artistId = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !artistId.isEmpty else { return nil }
+        let numericId: Any = Int(artistId) ?? artistId
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/artist/head/info/get", ["id": artistId])
+        } else {
+            obj = try await post("/api/artist/head/info/get", ["id": numericId])
+        }
+        try Self.checkCode(obj, fallback: L("获取歌手详情失败"))
+        let data = obj["data"] as? [String: Any] ?? obj
+        let row = data["artist"] as? [String: Any] ?? data
+        guard var artist = Self.mapArtist(row) else { return nil }
+        if artist.pic.isEmpty, let user = data["user"] as? [String: Any] {
+            artist.pic = ncmHTTPS(ncmStr(user["avatarUrl"]))
+        }
+        if artist.alias.isEmpty, let transNames = row["transNames"] as? [String] {
+            artist.alias = transNames.map { ncmStr($0) }.filter { !$0.isEmpty }.joined(separator: " / ")
+        }
+        if artist.briefDesc.isEmpty {
+            artist.briefDesc = ncmStr(data["briefDesc"])
+        }
+        // 粉丝数 / 关注数
+        do {
+            let followObj: [String: Any]
+            if !activeRemoteBase.isEmpty {
+                followObj = try await remoteCall("/artist/follow/count", ["id": artistId])
+            } else {
+                followObj = try await post("/api/artist/follow/count", ["id": numericId])
+            }
+            let fdata = followObj["data"] as? [String: Any] ?? followObj
+            let fans = max(ncmInt(fdata["fansCnt"]), max(ncmInt(fdata["fansCount"]), ncmInt(fdata["followCnt"])))
+            if fans > 0 { artist.fansCount = fans }
+            let online = max(ncmInt(fdata["onlineCount"]), ncmInt(fdata["listenerCount"]))
+            if online > 0 { artist.onlineCount = online }
+        } catch {
+            // 粉丝数接口失败不影响主信息
+        }
+        return artist
+    }
+
+    func artistHotSongs(id: String, limit: Int = 50) async throws -> [NeteaseSong] {
+        let artistId = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !artistId.isEmpty else { return [] }
+        let numericId: Any = Int(artistId) ?? artistId
+        if !activeRemoteBase.isEmpty {
+            let obj = try await remoteCall("/artist/top/song", ["id": artistId])
+            var rows = obj["songs"] as? [[String: Any]] ?? []
+            if rows.isEmpty { rows = obj["hotSongs"] as? [[String: Any]] ?? [] }
+            return rows.compactMap { Self.mapSong($0) }
+        }
+        do {
+            let obj = try await post("/api/artist/top/song", ["id": numericId])
+            var rows = obj["songs"] as? [[String: Any]] ?? []
+            if rows.isEmpty { rows = obj["hotSongs"] as? [[String: Any]] ?? [] }
+            if !rows.isEmpty { return rows.compactMap { Self.mapSong($0) } }
+        } catch {}
+        let obj = try await post("/api/v2/artist/songs", ["id": numericId, "limit": limit, "offset": 0])
+        try Self.checkCode(obj, fallback: L("获取歌手歌曲失败"))
+        let rows = obj["songs"] as? [[String: Any]] ?? []
+        return rows.compactMap { Self.mapSong($0) }
     }
 
     func recommendSongs(limit: Int = 20) async throws -> [NeteaseSong] {
