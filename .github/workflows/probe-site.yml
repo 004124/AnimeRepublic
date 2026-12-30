@@ -7,20 +7,44 @@ jobs:
     steps:
       - name: probe
         run: |
-          set +e
+          python3 - <<'PYEOF'
+          import urllib.request, concurrent.futures, re
+          urls=[
+           "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&country=cn&protocol=http&proxy_format=protocolipport&format=text",
+           "https://www.proxy-list.download/api/v1/get?type=http&country=CN",
+           "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
+           "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt",
+           "https://raw.githubusercontent.com/proxy4parsing/proxy-list/main/http.txt",
+          ]
+          proxies=[]
+          for u in urls:
+              try:
+                  s=urllib.request.urlopen(u,timeout=15).read().decode("utf8","ignore")
+                  for line in s.splitlines():
+                      line=line.strip()
+                      if not line: continue
+                      if line.startswith("http"): proxies.append(line)
+                      elif re.match(r"^[0-9.]+:[0-9]+$",line): proxies.append("http://"+line)
+                  print("LIST",u.split("/")[2],len(proxies))
+              except Exception as e: print("LISTERR",u.split("/")[2],e)
+          proxies=list(dict.fromkeys(proxies))[:250]
+          print("TESTING",len(proxies))
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
-          for p in /robots.txt /index.html /favicon.ico /ajax/data.html?mid=1&page=1 /nf-detail/1.html /api.php/provide/vod/ /vodsearch/a.html /; do
-            code=$(curl -k -sS --http2 --max-time 10 -A "$UA" -o /tmp/x -w "%{http_code}:%{size_download}" "https://hanju-vod.com$p" 2>/dev/null)
-            echo "PATH $p -> $code"
-          done
-          echo "=== explicit cookie ==="
-          curl -k -sS --http2 --max-time 10 -A "$UA" -D /tmp/h -o /tmp/b "https://hanju-vod.com/" || true
-          cat /tmp/h | grep -i set-cookie || true
-          tok=$(grep -i set-cookie /tmp/h | sed -E "s/.*server_session_[0-9a-f]+=([^;]+).*/\1/" | tr -d "\r")
-          echo "tok=$tok"
-          curl -k -sS --http2 --max-time 10 -A "$UA" -H "Cookie: server_session_9890f3b9=$tok" -D /tmp/h2 -o /tmp/b2 -w "COOKIE:%{http_code}:%{size_download}\n" "https://hanju-vod.com/" || true
-          head -c 1000 /tmp/b2 || true
-          echo "=== http ==="
-          curl -sS --max-time 10 -A "$UA" -o /tmp/b3 -w "HTTP80:%{http_code}:%{size_download}\n" "http://hanju-vod.com/" || true
-          head -c 300 /tmp/b3 || true
+          def test(p):
+              try:
+                  req=urllib.request.Request("https://hanju-vod.com/",headers={"User-Agent":UA,"Accept-Language":"zh-CN,zh;q=0.9"})
+                  op=urllib.request.build_opener(urllib.request.ProxyHandler({"http":p,"https":p}))
+                  r=op.open(req,timeout=8)
+                  b=r.read()
+                  return (p,r.status,len(b),b[:2000])
+              except Exception as e:
+                  return None
+          with concurrent.futures.ThreadPoolExecutor(max_workers=30) as ex:
+              for res in ex.map(test,proxies):
+                  if res and res[2]>500:
+                      print("FOUND",res[0],res[1],res[2])
+                      print(res[3].decode("utf8","ignore"))
+                      break
+          print("DONE")
           
+          PYEOF
