@@ -649,6 +649,12 @@ struct NeteaseMusicSearchView: View {
         searchHistory.removeAll { $0 == word }
         UserDefaults.standard.set(searchHistory, forKey: "anime.netease.searchHistory")
     }
+
+    private func formatCount(_ value: Int) -> String {
+        if value >= 100000000 { return String(format: "%.1f亿", Double(value) / 100000000.0) }
+        if value >= 10000 { return String(format: "%.1f万", Double(value) / 10000.0) }
+        return "\(value)"
+    }
 }
 
 // MARK: - 歌曲收藏（本地持久化）
