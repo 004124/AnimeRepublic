@@ -220,23 +220,23 @@ struct AnimeDetailView: View {
     private func copyMovieLinks(indices: [Int]? = nil) {
         guard !copyingLinks else { return }
         guard let source = currentSource, !source.episodes.isEmpty else {
-            toast.show("正在加载播放线路，请稍后再试")
+            toast.show(L("正在加载播放线路，请稍后再试"))
             return
         }
         let picked = (indices ?? Array(source.episodes.indices)).filter { source.episodes.indices.contains($0) }
         guard !picked.isEmpty else {
-            toast.show("请先选择要复制的剧集")
+            toast.show(L("请先选择要复制的剧集"))
             return
         }
         copyingLinks = true
-        toast.show("正在解析播放直链…")
+        toast.show(L("正在解析播放直链…"))
         let vid = item.id
         Task {
             let pairs = await resolveDirectLinks(source: source, indices: picked, vid: vid)
             await MainActor.run {
                 copyingLinks = false
                 guard !pairs.isEmpty else {
-                    toast.show("播放直链解析失败，请稍后重试")
+                    toast.show(L("播放直链解析失败，请稍后重试"))
                     return
                 }
                 let name = detail?.name ?? item.name
@@ -245,9 +245,9 @@ struct AnimeDetailView: View {
                 UIPasteboard.general.string = text
                 let failed = picked.count - pairs.count
                 if failed > 0 {
-                    toast.show("已复制 \(pairs.count) 集播放直链，\(failed) 集解析失败")
+                    toast.show(String(format: L("已复制 %d 集播放直链，%d 集解析失败"), pairs.count, failed))
                 } else {
-                    toast.show("已复制 \(pairs.count) 集播放直链")
+                    toast.show(String(format: L("已复制 %d 集播放直链"), pairs.count))
                 }
             }
         }
@@ -673,7 +673,7 @@ struct AnimeDetailView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "checklist")
                                     .font(AnimeFont.s(size: 10.5, weight: .bold))
-                                Text("批量复制")
+                                Text(L("批量复制"))
                                     .font(AnimeFont.s(size: 12, weight: .semibold))
                             }
                             .foregroundStyle(Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0))
@@ -909,24 +909,24 @@ struct EpisodeBatchCopySheet: View {
 
     @Environment(\.dismiss) private var dismiss
     private let columns = [GridItem(.adaptive(minimum: 92), spacing: 8)]
-    private let accent = Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0)
+    private let accent = AnimeColor.blue
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 HStack {
-                    Button(selected.count == episodes.count ? "取消全选" : "全选") {
+                    Button(L(selected.count == episodes.count ? "取消全选" : "全选")) {
                         if selected.count == episodes.count {
                             selected.removeAll()
                         } else {
                             selected = Set(episodes.indices)
                         }
                     }
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(AnimeFont.s(size: 13, weight: .semibold))
                     .foregroundStyle(accent)
                     Spacer()
-                    Text("已选 \(selected.count) / \(episodes.count) 集")
-                        .font(.system(size: 12, weight: .medium))
+                    Text(String(format: L("已选 %d / %d 集"), selected.count, episodes.count))
+                        .font(AnimeFont.s(size: 12, weight: .medium))
                         .foregroundStyle(Color.primary.opacity(0.55))
                 }
                 .padding(.horizontal, 16)
@@ -941,9 +941,9 @@ struct EpisodeBatchCopySheet: View {
                             } label: {
                                 HStack(spacing: 5) {
                                     Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                                        .font(.system(size: 13, weight: .semibold))
+                                        .font(AnimeFont.s(size: 13, weight: .semibold))
                                     Text(episodes[idx])
-                                        .font(.system(size: 12, weight: isOn ? .bold : .medium))
+                                        .font(AnimeFont.s(size: 12, weight: isOn ? .bold : .medium))
                                         .lineLimit(1)
                                         .minimumScaleFactor(0.7)
                                 }
@@ -969,9 +969,9 @@ struct EpisodeBatchCopySheet: View {
                     HStack(spacing: 7) {
                         if copying { ProgressView().tint(.white) }
                         Image(systemName: "doc.on.doc.fill")
-                        Text(copying ? "正在解析播放直链…" : "复制选中剧集直链（\(selected.count)）")
+                        Text(copying ? L("正在解析播放直链…") : String(format: L("复制选中剧集直链（%d）"), selected.count))
                     }
-                    .font(.system(size: 14, weight: .bold))
+                    .font(AnimeFont.s(size: 14, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)
@@ -983,11 +983,11 @@ struct EpisodeBatchCopySheet: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 14)
             }
-            .navigationTitle("批量选择复制")
+            .navigationTitle(L("批量选择复制"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }
+                    Button(L("关闭")) { dismiss() }
                 }
             }
         }

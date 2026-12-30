@@ -49,6 +49,7 @@ struct AnimeHomeView: View {
     @State private var topBarScrolled = false
     @State private var path: [HomeRoute] = []
     @State private var loadedSiteIdentity = ""
+    @State private var continueIndex = 0
 
     @Environment(\.horizontalSizeClass) private var hSize
     private var columns: [GridItem] { animeGridColumns(hSize) }
@@ -325,7 +326,7 @@ struct AnimeHomeView: View {
                 && !rec.animeId.hasPrefix("netease-")
                 && rec.siteKey != "netease" && rec.siteKey != "kuwo"
                 && !rec.sourceName.contains("酷我") && !rec.sourceName.contains("网易云")
-        }.prefix(12))
+        }.prefix(7))
     }
 
     private func openContinueWatch(_ rec: WatchRecord) {
@@ -343,8 +344,8 @@ struct AnimeHomeView: View {
 
     private func continueWatchingSection(width: CGFloat) -> some View {
         let records = continueWatchingRecords
-        let cardWidth = max(260, width - 28)
-        return VStack(alignment: .leading, spacing: 10) {
+        let cardWidth = max(260, width - 32)
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "play.circle.fill")
                     .font(AnimeFont.s(size: 14, weight: .semibold))
@@ -356,21 +357,37 @@ struct AnimeHomeView: View {
             }
             .padding(.horizontal, 16)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(records) { rec in
-                        ContinueWatchingCard(record: rec, cardWidth: cardWidth) {
-                            openContinueWatch(rec)
-                        }
+            TabView(selection: $continueIndex) {
+                ForEach(Array(records.enumerated()), id: \.element.id) { index, rec in
+                    ContinueWatchingCard(record: rec, cardWidth: cardWidth) {
+                        openContinueWatch(rec)
                     }
+                    .padding(.horizontal, 16)
+                    .tag(index)
                 }
-                .padding(.horizontal, 16)
             }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(width: width, height: 112)
+            .padding(.top, 10)
+
+            HStack(spacing: 6) {
+                ForEach(records.indices, id: \.self) { i in
+                    Capsule()
+                        .fill(i == continueIndex ? Color.white : Color.white.opacity(0.32))
+                        .frame(width: i == continueIndex ? 20 : 6, height: 6)
+                        .animation(.easeInOut(duration: 0.2), value: continueIndex)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 10)
         }
         .padding(.top, 16)
-        .padding(.bottom, 18)
+        .padding(.bottom, 16)
         .frame(width: width, alignment: .leading)
         .background(Color.black)
+        .onChange(of: records.count) { newCount in
+            if continueIndex >= newCount { continueIndex = 0 }
+        }
     }
 
     private func bannerHeight(for width: CGFloat) -> CGFloat {

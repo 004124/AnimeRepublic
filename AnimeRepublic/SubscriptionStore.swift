@@ -209,6 +209,7 @@ private let sourcesConfiguredMarker = "__sources_configured__"
 private let deletedUserNameMarker = "__deleted_user__"
 private let vipUntilPrefix = "__vip_until__="
 private let longTermGrantsMarker = "__long_term_grants__"
+private let copyMovieOffMarker = "perm_copy_movie_link_off"
 
 struct RemoteGiftCard: Codable, Equatable, Hashable, Identifiable {
     var code: String
@@ -928,6 +929,7 @@ final class SubscriptionStore: ObservableObject {
                 var userLongTermGrants = false
                 var userDisabled = Set<String>()
                 var userDeleted = false
+                var userCopyMovieDisabled = false
                 var vipExpire: String?
                 var serverVipEnabled = true
                 var serverIsVip = false
@@ -960,6 +962,8 @@ final class SubscriptionStore: ObservableObject {
                             userSourcesConfigured = true
                         } else if item == longTermGrantsMarker {
                             userLongTermGrants = true
+                        } else if item == copyMovieOffMarker {
+                            userCopyMovieDisabled = true
                         } else if item.hasPrefix(vipUntilPrefix) {
                             vipExpire = String(item.dropFirst(vipUntilPrefix.count))
                         } else if !item.hasPrefix("__") && !item.isEmpty {
@@ -967,6 +971,7 @@ final class SubscriptionStore: ObservableObject {
                         }
                     }
                 }
+                if userCopyMovieDisabled { copyMovieEnabled = false }
                 var notices: [RemoteNotice] = []
                 if let rawNotices = obj["notices"] as? [[String: Any]] {
                     for raw in rawNotices {

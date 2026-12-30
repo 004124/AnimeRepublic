@@ -88,6 +88,8 @@ enum AdminUserMeta {
     static let vipUntilPrefix = "__vip_until__="
     static let vipConfiguredMarker = "__vip_configured__"
     static let longTermGrantsMarker = "__long_term_grants__"
+    /// 兼容旧服务端：关闭“复制影片链接”权限时写入 disabledSources 的标记
+    static let copyMovieOffMarker = "perm_copy_movie_link_off"
 }
 
 struct AdminUser: Codable, Identifiable, Hashable {
@@ -122,7 +124,10 @@ struct AdminUser: Codable, Identifiable, Hashable {
     }
     var isDeleted: Bool { deleted == true || name == AdminUserMeta.deletedName }
     var sourceDisabledKeys: [String] {
-        disabledSources.filter { !$0.hasPrefix("__") }
+        disabledSources.filter { !$0.hasPrefix("__") && $0 != AdminUserMeta.copyMovieOffMarker }
+    }
+    var effectiveCopyMovieLink: Bool {
+        permissions.copyMovieLink && !disabledSources.contains(AdminUserMeta.copyMovieOffMarker)
     }
     var hasConfiguredSources: Bool {
         sourcesConfigured == true || disabledSources.contains(AdminUserMeta.configuredMarker) || !sourceDisabledKeys.isEmpty
