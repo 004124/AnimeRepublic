@@ -351,7 +351,7 @@ struct AnimeHomeView: View {
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
                     .fill(AnimeColor.blue)
                     .frame(width: 4, height: 16)
-                Text(L("继续观看"))
+                Text(L("上次观看"))
                     .font(AnimeFont.s(size: 15, weight: .bold))
                     .foregroundStyle(.white)
                 Spacer(minLength: 0)
@@ -812,7 +812,7 @@ struct ContinueWatchingCard: View {
             Spacer(minLength: 4)
 
             Button(action: onContinue) {
-                Text(L("继续观看按钮"))
+                Text(L("继续播放"))
                     .font(AnimeFont.s(size: 13.5, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
