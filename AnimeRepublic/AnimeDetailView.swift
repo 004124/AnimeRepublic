@@ -868,9 +868,10 @@ struct AnimeDetailView: View {
         if PlayerPrefs.resumeProgress, let rec = library.record(for: item.id), rec.episode == episode, rec.play == source.play {
             resume = rec.position
         }
-        // 播放前先切横屏，避免全屏播放页出现时还竖屏几秒
-        AnimeAppDelegate.orientationLock = .landscapeRight
-        AnimeOrientation.force(.landscapeRight)
+        // 按「默认横屏/竖屏」设置提前切换方向，避免全屏播放页出现时方向闪烁
+        let preferLandscape = PlayerPrefs.defaultLandscape
+        AnimeAppDelegate.orientationLock = preferLandscape ? .landscapeRight : .portrait
+        AnimeOrientation.force(preferLandscape ? .landscapeRight : .portrait)
         MusicPlayerViewModel.shared.pauseForVideo()
         let ctx = itemSiteContext
         playRequest = PlayRequest(animeId: item.id,

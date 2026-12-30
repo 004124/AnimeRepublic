@@ -6,6 +6,7 @@ enum PlayerPrefs {
     static let showResolutionKey = "anime.player.showResolution"
     static let autoNextKey = "anime.player.autoNext"
     static let resumeProgressKey = "anime.player.resumeProgress"
+    static let defaultLandscapeKey = "anime.player.defaultLandscape"
 
     private static func boolValue(_ key: String, defaultValue: Bool) -> Bool {
         let defaults = UserDefaults.standard
@@ -19,6 +20,8 @@ enum PlayerPrefs {
     static var autoNext: Bool { boolValue(autoNextKey, defaultValue: true) }
     /// 自动续播上次播放进度
     static var resumeProgress: Bool { boolValue(resumeProgressKey, defaultValue: true) }
+    /// 进入播放器默认横屏（关闭则默认竖屏）
+    static var defaultLandscape: Bool { boolValue(defaultLandscapeKey, defaultValue: true) }
 
     static func resolutionLabel(source: AnimeSource, url: String) -> String {
         let detected = detectResolution([source.quality, source.name, source.play, url].joined(separator: " "))
@@ -48,6 +51,7 @@ struct AnimePlayerSettingsView: View {
     @AppStorage(PlayerPrefs.showResolutionKey) private var showResolution = true
     @AppStorage(PlayerPrefs.autoNextKey) private var autoNext = true
     @AppStorage(PlayerPrefs.resumeProgressKey) private var resumeProgress = true
+    @AppStorage(PlayerPrefs.defaultLandscapeKey) private var defaultLandscape = true
 
     var body: some View {
         NavigationStack {
@@ -77,6 +81,10 @@ struct AnimePlayerSettingsView: View {
                             settingRow(icon: "clock.arrow.circlepath", title: L("记忆播放进度"),
                                        subtitle: L("再次播放同一影片时自动续播上次的位置"),
                                        isOn: $resumeProgress)
+                            Divider().padding(.leading, 48)
+                            settingRow(icon: "arrow.up.left.and.arrow.down.right", title: L("默认横屏播放"),
+                                       subtitle: L("开启后进入播放器默认横屏，关闭后默认竖屏"),
+                                       isOn: $defaultLandscape)
                         }
                         .background(Color(uiColor: .secondarySystemGroupedBackground),
                                     in: RoundedRectangle(cornerRadius: 18, style: .continuous))

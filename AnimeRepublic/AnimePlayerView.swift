@@ -587,6 +587,7 @@ struct AnimePlayerView: View {
                 .opacity((vm.controlsVisible && !locked) ? 1 : 0)
                 .animation(.easeInOut(duration: 0.2), value: vm.controlsVisible)
                 .allowsHitTesting(!locked && vm.controlsVisible)
+                .zIndex(5)
         }
         .overlay(alignment: .top) {
             if let centerToast {
@@ -616,17 +617,17 @@ struct AnimePlayerView: View {
         .animation(.easeOut(duration: 0.15), value: hudVisible)
         .statusBarHidden(true)
         .onChange(of: vm.isPortraitVideo) { newValue in
-            guard !orientationLockedByUser, let isPortrait = newValue else { return }
+            guard PlayerPrefs.defaultLandscape, !orientationLockedByUser, let isPortrait = newValue else { return }
             applyOrientation(landscape: !isPortrait)
         }
         .onChange(of: vm.currentIndex) { _ in
             orientationLockedByUser = false
         }
         .onAppear {
-            // 进入播放器默认横屏（立即切换）
+            // 按设置进入默认横屏或竖屏
             MusicPlayerViewModel.shared.pauseForVideo()
             orientationLockedByUser = false
-            applyOrientation(landscape: true)
+            applyOrientation(landscape: PlayerPrefs.defaultLandscape)
             AnimeSystemVolume.shared.attach()
             if request.saveHistory {
                 vm.onSaveProgress = { position, duration, index, completed in
@@ -704,14 +705,14 @@ struct AnimePlayerView: View {
 
             if request.isLive {
                 liveBottomButtons
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, 18)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 18)
             } else {
                 VStack(spacing: 12) {
                     progressSection
                     bottomButtons
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 10)
                 .padding(.bottom, 18)
             }
         }
@@ -929,7 +930,8 @@ struct AnimePlayerView: View {
                     Image(systemName: "backward.end.fill")
                         .font(AnimeFont.fixed(size: 19))
                         .foregroundStyle(vm.hasPrevious ? .white : .white.opacity(0.3))
-                        .frame(width: 42, height: 40)
+                        .frame(width: 42, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(!vm.hasPrevious)
@@ -941,7 +943,7 @@ struct AnimePlayerView: View {
                     Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
                         .font(AnimeFont.fixed(size: 21))
                         .foregroundStyle(.white)
-                        .frame(width: 46, height: 40)
+                        .frame(width: 46, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -953,18 +955,19 @@ struct AnimePlayerView: View {
                     Image(systemName: "forward.end.fill")
                         .font(AnimeFont.fixed(size: 19))
                         .foregroundStyle(vm.hasNext ? .white : .white.opacity(0.3))
-                        .frame(width: 42, height: 40)
+                        .frame(width: 42, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(!vm.hasNext)
             }
-            .padding(.horizontal, 7)
+            .padding(.horizontal, 5)
             .padding(.vertical, 4)
             .background { AnimeGlassCapsuleBackground() }
 
-            Spacer(minLength: 6)
+            Spacer(minLength: 4)
 
-            HStack(spacing: 3) {
+            HStack(spacing: 0) {
                 Menu {
                     ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { value in
                         Button {
@@ -982,7 +985,8 @@ struct AnimePlayerView: View {
                     Image(systemName: "speedometer")
                         .font(AnimeFont.fixed(size: 15))
                         .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 40, height: 42)
+                        .contentShape(Rectangle())
                 }
 
                 Menu {
@@ -1002,7 +1006,8 @@ struct AnimePlayerView: View {
                     Image(systemName: "aspectratio")
                         .font(AnimeFont.fixed(size: 15))
                         .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 40, height: 42)
+                        .contentShape(Rectangle())
                 }
 
                 Button {
@@ -1012,12 +1017,14 @@ struct AnimePlayerView: View {
                     Image(systemName: "list.bullet")
                         .font(AnimeFont.fixed(size: 15))
                         .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 40, height: 42)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
 
                 AnimeAirPlayButton()
-                    .frame(width: 34, height: 34)
+                    .frame(width: 40, height: 42)
+                    .contentShape(Rectangle())
 
                 Button {
                     toggleOrientation()
@@ -1025,11 +1032,12 @@ struct AnimePlayerView: View {
                     Image(systemName: landscape ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                         .font(AnimeFont.fixed(size: 15))
                         .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 40, height: 42)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 6)
             .padding(.vertical, 4)
             .background { AnimeGlassCapsuleBackground() }
         }

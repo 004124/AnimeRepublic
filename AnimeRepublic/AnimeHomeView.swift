@@ -343,12 +343,13 @@ struct AnimeHomeView: View {
 
     private func continueWatchingSection(width: CGFloat) -> some View {
         let records = continueWatchingRecords
+        let cardWidth = max(260, width - 28)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "play.circle.fill")
                     .font(AnimeFont.s(size: 14, weight: .semibold))
                     .foregroundStyle(AnimeColor.blue)
-                Text("继续观看")
+                Text(L("继续观看"))
                     .font(AnimeFont.s(size: 15, weight: .bold))
                     .foregroundStyle(.white)
                 Spacer(minLength: 0)
@@ -358,13 +359,15 @@ struct AnimeHomeView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     ForEach(records) { rec in
-                        ContinueWatchingCard(record: rec) {
+                        ContinueWatchingCard(record: rec, cardWidth: cardWidth) {
                             openContinueWatch(rec)
                         }
                     }
                 }
+                .scrollTargetLayout()
                 .padding(.horizontal, 16)
             }
+            .scrollTargetBehavior(.viewAligned)
         }
         .padding(.top, 16)
         .padding(.bottom, 18)
@@ -761,16 +764,17 @@ struct AnimeHomeView: View {
 
 struct ContinueWatchingCard: View {
     let record: WatchRecord
+    let cardWidth: CGFloat
     let onContinue: () -> Void
 
     private var episodeLabel: String {
-        "看到第 \(record.episode + 1) 集 · \(record.residualText)"
+        "\(String(format: L("看到第 %d 集"), record.episode + 1)) · \(record.residualText)"
     }
 
     var body: some View {
         HStack(spacing: 12) {
             AnimeImage(urlString: record.pic, corner: 10)
-                .frame(width: 58)
+                .frame(width: 66, height: 88)
                 .overlay {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.8)
@@ -778,12 +782,12 @@ struct ContinueWatchingCard: View {
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(record.name)
-                    .font(AnimeFont.s(size: 14, weight: .bold))
+                    .font(AnimeFont.s(size: 16, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Text(episodeLabel)
-                    .font(AnimeFont.s(size: 10.5, weight: .medium))
+                    .font(AnimeFont.s(size: 11.5, weight: .medium))
                     .foregroundStyle(Color.white.opacity(0.58))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -792,18 +796,18 @@ struct ContinueWatchingCard: View {
             Spacer(minLength: 4)
 
             Button(action: onContinue) {
-                Text("继续观看")
-                    .font(AnimeFont.s(size: 12.5, weight: .bold))
+                Text(L("继续观看"))
+                    .font(AnimeFont.s(size: 13.5, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                    .padding(.horizontal, 13)
-                    .frame(height: 34)
+                    .padding(.horizontal, 15)
+                    .frame(height: 38)
                     .background(AnimeColor.blue, in: Capsule())
             }
             .buttonStyle(.plain)
         }
         .padding(10)
-        .frame(width: 336, height: 100)
+        .frame(width: cardWidth, height: 112)
         .background(Color(red: 0.11, green: 0.11, blue: 0.12), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
