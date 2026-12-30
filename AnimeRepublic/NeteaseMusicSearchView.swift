@@ -123,6 +123,7 @@ struct NeteaseSongCard: View {
 
 struct NeteaseMusicSearchView: View {
     @ObservedObject private var session = NeteaseSession.shared
+    @ObservedObject private var music = MusicPlayerViewModel.shared
     @EnvironmentObject private var library: AnimeLibrary
     @Environment(\.dismiss) private var dismiss
 
@@ -156,6 +157,7 @@ struct NeteaseMusicSearchView: View {
     @State private var mvRequest: PlayRequest?
     @State private var mvLoadingId: String?
     @State private var mvError: String?
+    @State private var showNowPlaying = false
 
     private let pageSize = 30
     private enum MusicSearchKind { case songs, artists, playlists, albums, mvs }
@@ -198,10 +200,27 @@ struct NeteaseMusicSearchView: View {
             }
         }
         .environment(\.font, AnimeFont.fixed(size: 15))
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if music.hasSession {
+                MusicMiniPlayerView(vm: music) {
+                    showNowPlaying = true
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .background(Color.black.opacity(0.82).ignoresSafeArea(edges: .bottom))
+            }
+        }
         .fullScreenCover(item: $musicRequest) { req in
             MusicPlayerView(request: req, onClose: { musicRequest = nil })
                 .environmentObject(library)
                 .environment(\.layoutDirection, .leftToRight)
+        }
+        .fullScreenCover(isPresented: $showNowPlaying) {
+            if music.hasSession {
+                MusicPlayerView(request: music.request, onClose: { showNowPlaying = false })
+                    .environmentObject(library)
+                    .environment(\.layoutDirection, .leftToRight)
+            }
         }
         .fullScreenCover(item: $selectedArtist) { artist in
             NeteaseArtistDetailView(artist: artist)
@@ -354,7 +373,6 @@ struct NeteaseMusicSearchView: View {
                 kindTab(title: L("歌手"), count: artistTotal, kind: .artists)
                 kindTab(title: L("歌单"), count: playlistTotal, kind: .playlists)
                 kindTab(title: L("专辑"), count: albumTotal, kind: .albums)
-                kindTab(title: L("MV"), count: mvTotal, kind: .mvs)
             }
             .padding(.horizontal, 4)
         }
@@ -968,22 +986,10 @@ struct NeteaseMusicSearchView: View {
                 albumTotal = res.total
             }
         } catch { otherError = error.localizedDescription }
-        do {
-            let res = try await session.searchMVs(keywords: key, limit: pageSize, offset: reset ? 0 : mvOffset)
-            await MainActor.run {
-                if reset { mvs = res.mvs }
-                else {
-                    let existing = Set(mvs.map(\.id))
-                    mvs.append(contentsOf: res.mvs.filter { !existing.contains($0.id) })
-                }
-                mvOffset = mvs.count
-                mvTotal = res.total
-            }
-        } catch { otherError = error.localizedDescription }
         await MainActor.run {
             loading = false
             loadingMore = false
-            if songs.isEmpty && artists.isEmpty && playlists.isEmpty && albums.isEmpty && mvs.isEmpty {
+            if songs.isEmpty && artists.isEmpty && playlists.isEmpty && albums.isEmpty {
                 errorText = songError ?? artistError ?? otherError
             }
             if reset { saveSearchHistory(key) }
