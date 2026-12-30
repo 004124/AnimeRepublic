@@ -270,7 +270,7 @@ struct AnimeDetailView: View {
                 group.addTask {
                     do {
                         let url = try await AnimeURLResolver.resolve(source: source, index: idx, vid: vid)
-                        return (idx, url)
+                        return (idx, AnimeURLResolver.cleanURL(url))
                     } catch {
                         return (idx, nil)
                     }
@@ -284,7 +284,7 @@ struct AnimeDetailView: View {
                     group.addTask {
                         do {
                             let url = try await AnimeURLResolver.resolve(source: source, index: idx, vid: vid)
-                            return (idx, url)
+                            return (idx, AnimeURLResolver.cleanURL(url))
                         } catch {
                             return (idx, nil)
                         }

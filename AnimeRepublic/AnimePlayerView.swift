@@ -31,6 +31,19 @@ struct LiveChannelRef: Hashable {
 // MARK: - 播放直链解析（播放器与详情页复制共用）
 
 enum AnimeURLResolver {
+    static let audioSeparator = "\u{1F}"
+
+    static func splitAudio(_ raw: String) -> (video: String, audio: String?) {
+        let parts = raw.components(separatedBy: audioSeparator)
+        let video = parts.first ?? raw
+        let audio = parts.count > 1 && !parts[1].isEmpty ? parts[1] : nil
+        return (video, audio)
+    }
+
+    static func cleanURL(_ raw: String) -> String {
+        splitAudio(raw).video
+    }
+
     static func resolve(source: AnimeSource, index: Int, vid: String) async throws -> String {
         let episode = source.episodes.indices.contains(index) ? source.episodes[index] : ""
         let play = source.play
@@ -299,7 +312,9 @@ final class AnimePlayerViewModel: ObservableObject {
 
         Task {
             do {
-                let urlString = try await resolveURLString(index: index)
+                let resolved = try await resolveURLString(index: index)
+                let split = AnimeURLResolver.splitAudio(resolved)
+                let urlString = split.video
                 guard let url = URL(string: urlString) else {
                     throw AnimeError.message("播放地址无效")
                 }
@@ -307,7 +322,7 @@ final class AnimePlayerViewModel: ObservableObject {
                 await MainActor.run {
                     guard token == self.loadToken else { return }
                     self.resolvedURL = urlString
-                    self.mpv.load(url: urlString, headers: headers, startTime: resume, speed: self.speed)
+                    self.mpv.load(url: urlString, headers: headers, startTime: resume, speed: self.speed, audioURL: split.audio)
                 }
             } catch {
                 await MainActor.run {

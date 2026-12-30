@@ -616,6 +616,10 @@ final class DrpyEngine {
                 }
                 throw AnimeError.message("规则[\(Self.ruleLabel(ext))] play 未返回播放地址：\(Self.preview(obj))")
             }
+            let audio = Self.str(obj["audio"])
+            if !audio.isEmpty {
+                return url + AnimeURLResolver.audioSeparator + audio
+            }
             return url
         }
     }

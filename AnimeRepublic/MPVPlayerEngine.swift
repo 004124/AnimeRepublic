@@ -43,13 +43,14 @@ final class MPVPlayerEngine {
     private var mpv: OpaquePointer?
     private let queue = DispatchQueue(label: "com.anime.mpv", qos: .userInitiated)
     private var isReady = false
-    private var pendingLoad: (url: String, headers: [String: String], startTime: Double, speed: Double)?
+    private var pendingLoad: (url: String, headers: [String: String], startTime: Double, speed: Double, audioURL: String?)?
     private var pendingAspectMode = 0
     private var currentDuration: Double = 0
     private var lastTime: Double = 0
     private var eofReported = false
     private var wasPlayingBeforeBackground = false
     private var activeURL: String?
+    private var activeAudioURL: String?
     private var activeHeaders: [String: String] = [:]
     private var activeSpeed: Double = 1
     private var lastLayerSize = CGSize.zero
@@ -95,7 +96,7 @@ final class MPVPlayerEngine {
         applyAspectMode(pendingAspectMode)
         if let pending = pendingLoad {
             pendingLoad = nil
-            loadNow(url: pending.url, headers: pending.headers, startTime: pending.startTime, speed: pending.speed)
+            loadNow(url: pending.url, headers: pending.headers, startTime: pending.startTime, speed: pending.speed, audioURL: pending.audioURL)
         }
     }
 
@@ -192,15 +193,16 @@ final class MPVPlayerEngine {
         return false
     }
 
-    func load(url: String, headers: [String: String], startTime: Double, speed: Double) {
+    func load(url: String, headers: [String: String], startTime: Double, speed: Double, audioURL: String? = nil) {
         activeURL = url
+        activeAudioURL = audioURL
         activeHeaders = headers
         activeSpeed = speed
         guard isReady, mpv != nil else {
-            pendingLoad = (url, headers, startTime, speed)
+            pendingLoad = (url, headers, startTime, speed, audioURL)
             return
         }
-        loadNow(url: url, headers: headers, startTime: startTime, speed: speed)
+        loadNow(url: url, headers: headers, startTime: startTime, speed: speed, audioURL: audioURL)
     }
 
     /// 画面承载视图尺寸变化（横竖屏切换、16:9/4:3 比例切换）时调用。
@@ -228,11 +230,11 @@ final class MPVPlayerEngine {
                 paused = p != 0
             }
         }
-        loadNow(url: url, headers: activeHeaders, startTime: resumeAt, speed: activeSpeed)
+        loadNow(url: url, headers: activeHeaders, startTime: resumeAt, speed: activeSpeed, audioURL: activeAudioURL)
         if paused { setFlag("pause", true) }
     }
 
-    private func loadNow(url: String, headers: [String: String], startTime: Double, speed: Double) {
+    private func loadNow(url: String, headers: [String: String], startTime: Double, speed: Double, audioURL: String? = nil) {
         guard let ctx = mpv else { return }
         eofReported = false
         currentDuration = 0
@@ -264,6 +266,8 @@ final class MPVPlayerEngine {
         if status < 0 {
             let message = String(cString: mpv_error_string(status))
             DispatchQueue.main.async { [weak self] in self?.onError?(message) }
+        } else if let audioURL, !audioURL.isEmpty {
+            _ = command("audio-add", args: [audioURL, "select", "Bilibili Audio", "und"])
         }
         _ = ctx
     }
