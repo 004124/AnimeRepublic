@@ -364,10 +364,8 @@ struct AnimeHomeView: View {
                         }
                     }
                 }
-                .scrollTargetLayout()
                 .padding(.horizontal, 16)
             }
-            .scrollTargetBehavior(.viewAligned)
         }
         .padding(.top, 16)
         .padding(.bottom, 18)
