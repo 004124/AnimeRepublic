@@ -214,7 +214,7 @@ ${sourceSection}
 \t\t\t\t\t"DEBUG=1",
 \t\t\t\t\t"$(inherited)",
 \t\t\t\t);
-\t\t\t\tIPHONEOS_DEPLOYMENT_TARGET = 26.0;
+\t\t\t\tIPHONEOS_DEPLOYMENT_TARGET = 16.0;
 \t\t\t\tMTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 \t\t\t\tMTL_FAST_MATH = YES;
 \t\t\t\tONLY_ACTIVE_ARCH = YES;
@@ -237,7 +237,7 @@ ${sourceSection}
 \t\t\t\tENABLE_STRICT_OBJC_MSGSEND = YES;
 \t\t\t\tGCC_C_LANGUAGE_STANDARD = gnu17;
 \t\t\t\tGCC_NO_COMMON_BLOCKS = YES;
-\t\t\t\tIPHONEOS_DEPLOYMENT_TARGET = 26.0;
+\t\t\t\tIPHONEOS_DEPLOYMENT_TARGET = 16.0;
 \t\t\t\tMTL_ENABLE_DEBUG_INFO = NO;
 \t\t\t\tMTL_FAST_MATH = YES;
 \t\t\t\tSDKROOT = iphoneos;
@@ -257,7 +257,7 @@ ${sourceSection}
 \t\t\t\tENABLE_PREVIEWS = YES;
 \t\t\t\tGENERATE_INFOPLIST_FILE = NO;
 \t\t\t\tINFOPLIST_FILE = AnimeRepublic/Info.plist;
-\t\t\t\tIPHONEOS_DEPLOYMENT_TARGET = 26.0;
+\t\t\t\tIPHONEOS_DEPLOYMENT_TARGET = 16.0;
 \t\t\t\tLD_RUNPATH_SEARCH_PATHS = (
 \t\t\t\t\t"$(inherited)",
 \t\t\t\t\t"@executable_path/Frameworks",
@@ -291,7 +291,7 @@ ${sourceSection}
 \t\t\t\tENABLE_PREVIEWS = YES;
 \t\t\t\tGENERATE_INFOPLIST_FILE = NO;
 \t\t\t\tINFOPLIST_FILE = AnimeRepublic/Info.plist;
-\t\t\t\tIPHONEOS_DEPLOYMENT_TARGET = 26.0;
+\t\t\t\tIPHONEOS_DEPLOYMENT_TARGET = 16.0;
 \t\t\t\tLD_RUNPATH_SEARCH_PATHS = (
 \t\t\t\t\t"$(inherited)",
 \t\t\t\t\t"@executable_path/Frameworks",

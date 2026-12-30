@@ -153,6 +153,12 @@ struct AnimeDetailView: View {
                 HStack {
                     AnimeNavCircleButton(icon: "chevron.left", liquidGlass: true) { dismiss() }
                     Spacer()
+                    if store.remoteCopyMovieEnabled {
+                        AnimeNavCircleButton(icon: "doc.on.doc", liquidGlass: true) {
+                            copyMovieLink()
+                        }
+                        .accessibilityLabel("复制影片链接")
+                    }
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .padding(.leading, 14)
@@ -186,7 +192,37 @@ struct AnimeDetailView: View {
             if let img { posterAverage = averageUIColor(img) } else { posterAverage = nil }
         }
         .onAppear { AppChromeState.shared.hideDock(chromeToken) }
-        .onDisappear { AppChromeState.shared.showDock(chromeToken) }
+        .onDisappear {
+            AppChromeState.shared.showDock(chromeToken)
+            AnimeTabBarFix.forceVisible()
+        }
+    }
+
+    // MARK: 复制影片链接
+
+    private func copyMovieLink() {
+        let name = detail?.name ?? item.name
+        let pic = detail?.pic ?? item.pic
+        let link = movieDeepLink(name: name, pic: pic)
+        let text = "影片昵称：\(name)\n封面链接：\(pic)\n影片链接：\(link)"
+        UIPasteboard.general.string = text
+        toast.show("已复制影片链接")
+    }
+
+    private func movieDeepLink(name: String, pic: String) -> String {
+        var comps = URLComponents()
+        comps.scheme = "greasy"
+        comps.host = "detail"
+        var query: [URLQueryItem] = [
+            URLQueryItem(name: "id", value: item.id),
+            URLQueryItem(name: "name", value: name),
+            URLQueryItem(name: "pic", value: pic)
+        ]
+        if !item.siteSubID.isEmpty { query.append(URLQueryItem(name: "siteSubID", value: item.siteSubID)) }
+        if !item.siteKey.isEmpty { query.append(URLQueryItem(name: "siteKey", value: item.siteKey)) }
+        if !item.siteName.isEmpty { query.append(URLQueryItem(name: "siteName", value: item.siteName)) }
+        comps.queryItems = query
+        return comps.url?.absoluteString ?? "greasy://detail?id=\(item.id)"
     }
 
     // MARK: 全屏头部背景（上半清晰海报 → 下半模糊延伸 → 海报取色底色）

@@ -6,6 +6,7 @@ import UIKit
 enum HomeRoute: Hashable {
     case search
     case detail(AnimeItem)
+    case resume(AnimeItem)
 }
 
 private struct HomeScrollOffsetKey: PreferenceKey {
@@ -30,6 +31,7 @@ private extension View {
 
 struct AnimeHomeView: View {
     @EnvironmentObject private var store: SubscriptionStore
+    @EnvironmentObject private var library: AnimeLibrary
     @ObservedObject private var dockState = MusicDockState.shared
     @State private var homeTopY: CGFloat?
     @State private var channels: [AnimeChannel] = []
@@ -91,6 +93,9 @@ struct AnimeHomeView: View {
                         .frame(height: 0)
                         LazyVStack(spacing: 0) {
                             if !items.isEmpty { carouselSection(width: geo.size.width) }
+                            if !items.isEmpty && !continueWatchingRecords.isEmpty {
+                                continueWatchingSection(width: geo.size.width)
+                            }
                             content
                                 .padding(.horizontal, 16)
                                 .padding(.top, items.isEmpty ? barHeight + 12 : 16)
@@ -127,12 +132,15 @@ struct AnimeHomeView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .toolbar(.visible, for: .tabBar)
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
                 case .search:
                     AnimeSearchView()
                 case .detail(let item):
                     AnimeDetailView(item: item)
+                case .resume(let item):
+                    AnimeDetailView(item: item, autoResume: true)
                 }
             }
         }
@@ -148,6 +156,22 @@ struct AnimeHomeView: View {
         .onReceive(store.$subscriptions) { _ in
             guard initialized, !loading, currentSiteIdentity != loadedSiteIdentity else { return }
             resetToActiveSite()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AnimeDeepLinkCenter.openDetailNotification)) { _ in
+            openPendingDeepLink()
+        }
+        .onChange(of: path) { newValue in
+            if newValue.isEmpty { AnimeTabBarFix.forceVisible() }
+        }
+        .onAppear {
+            openPendingDeepLink()
+            if path.isEmpty { AnimeTabBarFix.forceVisible() }
+        }
+    }
+
+    private func openPendingDeepLink() {
+        if let item = AnimeDeepLinkCenter.shared.consumePending() {
+            path = [.detail(item)]
         }
     }
 
@@ -293,6 +317,61 @@ struct AnimeHomeView: View {
     // MARK: 首页轮播（当前源前 5 部最新影片）
 
     private var carouselItems: [AnimeItem] { Array(items.prefix(5)) }
+
+    // MARK: 继续观看（本地播放历史，过滤音乐记录）
+
+    private var continueWatchingRecords: [WatchRecord] {
+        Array(library.history.filter { rec in
+            rec.play != "netease" && rec.play != "kuwo"
+                && !rec.animeId.hasPrefix("netease-")
+                && rec.siteKey != "netease" && rec.siteKey != "kuwo"
+                && !rec.sourceName.contains("酷我") && !rec.sourceName.contains("网易云")
+        }.prefix(12))
+    }
+
+    private func openContinueWatch(_ rec: WatchRecord) {
+        let item = AnimeItem(id: rec.animeId,
+                             name: rec.name,
+                             pic: rec.pic,
+                             remark: "",
+                             year: "",
+                             area: "",
+                             siteSubID: rec.siteSubID ?? "",
+                             siteKey: rec.siteKey ?? "",
+                             siteName: rec.siteName ?? "")
+        path.append(.resume(item))
+    }
+
+    private func continueWatchingSection(width: CGFloat) -> some View {
+        let records = continueWatchingRecords
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "play.circle.fill")
+                    .font(AnimeFont.s(size: 14, weight: .semibold))
+                    .foregroundStyle(AnimeColor.blue)
+                Text("继续观看")
+                    .font(AnimeFont.s(size: 15, weight: .bold))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(records) { rec in
+                        ContinueWatchingCard(record: rec) {
+                            openContinueWatch(rec)
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+        }
+        .padding(.top, 16)
+        .padding(.bottom, 18)
+        .frame(width: width, alignment: .leading)
+        .background(Color.black)
+    }
 
     private func bannerHeight(for width: CGFloat) -> CGFloat {
         max(560, width * 1.47)
@@ -675,6 +754,61 @@ struct AnimeHomeView: View {
             } catch {
                 await MainActor.run { loadingMore = false }
             }
+        }
+    }
+}
+
+// MARK: - 继续观看横向卡片
+
+struct ContinueWatchingCard: View {
+    let record: WatchRecord
+    let onContinue: () -> Void
+
+    private var episodeLabel: String {
+        "看到第 \(record.episode + 1) 集 · \(record.residualText)"
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            AnimeImage(urlString: record.pic, corner: 10)
+                .frame(width: 58)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.8)
+                }
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(record.name)
+                    .font(AnimeFont.s(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                Text(episodeLabel)
+                    .font(AnimeFont.s(size: 10.5, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.58))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+
+            Spacer(minLength: 4)
+
+            Button(action: onContinue) {
+                Text("继续观看")
+                    .font(AnimeFont.s(size: 12.5, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .padding(.horizontal, 13)
+                    .frame(height: 34)
+                    .background(AnimeColor.blue, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(10)
+        .frame(width: 336, height: 100)
+        .background(Color(red: 0.11, green: 0.11, blue: 0.12), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
         }
     }
 }

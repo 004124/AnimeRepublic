@@ -19,13 +19,85 @@ final class AppChromeState: ObservableObject {
 
     private func sync() {
         let hidden = !tokens.isEmpty
-        if dockHidden != hidden {
+        if Thread.isMainThread {
+            if dockHidden != hidden { dockHidden = hidden }
+        } else if dockHidden != hidden {
             DispatchQueue.main.async {
                 if self.dockHidden != hidden {
                     self.dockHidden = hidden
                 }
             }
         }
+    }
+}
+
+/// 从详情页返回首页时立即恢复底部系统 TabBar，消除系统自带的延迟淡入动画
+enum AnimeTabBarFix {
+    static func forceVisible() {
+        let apply: () -> Void = {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            for scene in scenes {
+                for window in scene.windows {
+                    var queue: [UIViewController] = []
+                    if let root = window.rootViewController { queue.append(root) }
+                    var visited = Set<ObjectIdentifier>()
+                    while let vc = queue.popLast() {
+                        let id = ObjectIdentifier(vc)
+                        if visited.contains(id) { continue }
+                        visited.insert(id)
+                        if let tab = vc as? UITabBarController {
+                            let bar = tab.tabBar
+                            UIView.performWithoutAnimation {
+                                bar.isHidden = false
+                                bar.alpha = 1
+                                bar.layer.removeAllAnimations()
+                                bar.isUserInteractionEnabled = true
+                                tab.view.setNeedsLayout()
+                                tab.view.layoutIfNeeded()
+                            }
+                        }
+                        queue.append(contentsOf: vc.children)
+                        if let presented = vc.presentedViewController { queue.append(presented) }
+                    }
+                }
+            }
+        }
+        if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
+    }
+}
+
+/// 复制影片链接使用的 App 内深链（greasy://detail?...）
+final class AnimeDeepLinkCenter {
+    static let shared = AnimeDeepLinkCenter()
+    static let openDetailNotification = Notification.Name("anime.deepLink.openDetail")
+    private var pendingItem: AnimeItem?
+    private init() {}
+
+    func handle(_ url: URL) {
+        guard url.scheme?.lowercased() == "greasy", (url.host ?? "").lowercased() == "detail",
+              let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+        var map: [String: String] = [:]
+        for item in comps.queryItems ?? [] {
+            if let value = item.value { map[item.name] = value }
+        }
+        let id = map["id"] ?? ""
+        guard !id.isEmpty else { return }
+        let item = AnimeItem(id: id,
+                             name: map["name"] ?? "",
+                             pic: map["pic"] ?? "",
+                             remark: "",
+                             year: "",
+                             area: "",
+                             siteSubID: map["siteSubID"] ?? "",
+                             siteKey: map["siteKey"] ?? "",
+                             siteName: map["siteName"] ?? "")
+        pendingItem = item
+        NotificationCenter.default.post(name: Self.openDetailNotification, object: nil)
+    }
+
+    func consumePending() -> AnimeItem? {
+        defer { pendingItem = nil }
+        return pendingItem
     }
 }
 
@@ -160,6 +232,10 @@ struct AnimeRootView: View {
             }
             SubscriptionStore.shared.refreshRemoteConfig(force: true)
             Task { await UserProfileStore.shared.refresh() }
+        }
+        .onOpenURL { url in
+            tab = .home
+            AnimeDeepLinkCenter.shared.handle(url)
         }
         .environment(\.layoutDirection, language.layoutDirection)
         .environment(\.font, AnimeFont.s(size: 15))

@@ -327,6 +327,58 @@ final class AdminStore: ObservableObject {
         return list
     }
 
+    /// 所有显示源（内置 + 自定义，排除隐藏同步源）的统一显示顺序
+    var visibleSourceOrder: [String] {
+        let hidden: Set<String> = [
+            AdminNoticeMarker.sinzarMetaKey,
+            AdminNoticeMarker.giftCardKey,
+            AdminNoticeMarker.liveSourceKey
+        ]
+        let builtinKeys = mergedBuiltinSources.map { $0.key }
+        let customKeys = (state?.customSources ?? [])
+            .filter { !hidden.contains($0.key) }
+            .map { $0.key }
+        let valid = Set(builtinKeys + customKeys)
+        var order = (state?.sourceOrder ?? []).filter { valid.contains($0) }
+        for key in builtinKeys where !order.contains(key) { order.append(key) }
+        for key in customKeys where !order.contains(key) { order.append(key) }
+        return order
+    }
+
+    func sourcePosition(_ key: String) -> Int? {
+        guard let idx = visibleSourceOrder.firstIndex(of: key) else { return nil }
+        return idx + 1
+    }
+
+    var orderedBuiltinSources: [BuiltinSource] {
+        let order = visibleSourceOrder
+        let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
+        return mergedBuiltinSources.sorted { (rank[$0.key] ?? Int.max) < (rank[$1.key] ?? Int.max) }
+    }
+
+    var orderedCustomSources: [CustomSource] {
+        let hidden: Set<String> = [
+            AdminNoticeMarker.sinzarMetaKey,
+            AdminNoticeMarker.giftCardKey,
+            AdminNoticeMarker.liveSourceKey
+        ]
+        let order = visibleSourceOrder
+        let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
+        return (state?.customSources ?? [])
+            .filter { !hidden.contains($0.key) }
+            .sorted { (rank[$0.key] ?? Int.max) < (rank[$1.key] ?? Int.max) }
+    }
+
+    /// 上移 / 下移源（offset = -1 / +1），跨内置源与自定义源统一调整显示位置
+    func moveSource(key: String, by offset: Int) async -> Bool {
+        var order = visibleSourceOrder
+        guard let idx = order.firstIndex(of: key) else { return false }
+        let target = idx + offset
+        guard order.indices.contains(target) else { return false }
+        order.swapAt(idx, target)
+        return await perform("save_source_order", extra: ["order": order])
+    }
+
     var mergedAllSources: [AdminSourceOption] {
         var list = (state?.allSources ?? []).filter {
             $0.key != AdminNoticeMarker.sinzarMetaKey && $0.key != AdminNoticeMarker.giftCardKey && $0.key != AdminNoticeMarker.liveSourceKey
@@ -570,7 +622,8 @@ final class AdminStore: ObservableObject {
                 "toggleSources": permissions.toggleSources,
                 "addSources": permissions.addSources,
                 "editSources": permissions.editSources,
-                "deleteSources": permissions.deleteSources
+                "deleteSources": permissions.deleteSources,
+                "copyMovieLink": permissions.copyMovieLink
             ],
             "disabledSources": disabledSources,
             "blocked": blocked,

@@ -417,6 +417,8 @@ final class SubscriptionStore: ObservableObject {
     private static let remotePlayersCacheKey = "anime.remoteBuiltinPlayers"
     private static let remoteCustomCacheKey = "anime.remoteCustomSources"
     private static let remoteOverridesCacheKey = "anime.remoteBuiltinOverrides"
+    private static let remoteSourceOrderCacheKey = "anime.remoteSourceOrder"
+    private static let remoteCopyMovieCacheKey = "anime.remoteCopyMovieEnabled"
     private static let remoteBlockedCacheKey = "anime.remoteBlocked"
     private static let remoteNoticesCacheKey = "anime.remoteNotices"
     private static let remoteVipExpireCacheKey = "anime.remoteVipExpireAt"
@@ -448,6 +450,8 @@ final class SubscriptionStore: ObservableObject {
     @Published private(set) var remoteBuiltinPlayers: [String: String] = [:]
     @Published private(set) var remoteCustomSources: [RemoteCustomSource] = []
     @Published private(set) var remoteBuiltinOverrides: [String: RemoteBuiltinOverride] = [:]
+    @Published private(set) var remoteSourceOrder: [String] = []
+    @Published private(set) var remoteCopyMovieEnabled = true
     @Published private(set) var remoteNotices: [RemoteNotice] = []
     @Published var activePopupNotice: RemoteNotice?
     @Published private(set) var lastReadNoticeId: String = UserDefaults.standard.string(forKey: lastReadNoticeKey) ?? ""
@@ -589,6 +593,12 @@ final class SubscriptionStore: ObservableObject {
            let map = try? JSONDecoder().decode([String: RemoteBuiltinOverride].self, from: data) {
             remoteBuiltinOverrides = map
         }
+        if let order = UserDefaults.standard.stringArray(forKey: Self.remoteSourceOrderCacheKey) {
+            remoteSourceOrder = order
+        }
+        if let cachedCopy = UserDefaults.standard.object(forKey: Self.remoteCopyMovieCacheKey) as? Bool {
+            remoteCopyMovieEnabled = cachedCopy
+        }
         if let data = UserDefaults.standard.data(forKey: Self.remoteNoticesCacheKey),
            let list = try? JSONDecoder().decode([RemoteNotice].self, from: data) {
             remoteNotices = list
@@ -646,7 +656,7 @@ final class SubscriptionStore: ObservableObject {
         // 普通用户只显示默认源（动漫共和国 / comiccity）；开通 VIP（含礼品卡兑换）后才显示其它源
         let vipActive = isEffectiveVIPActive
         let builtinKeys = Set(builtin.sites.map { $0.key })
-        var sites: [TVBoxSite] = []
+        var builtinSites: [TVBoxSite] = []
         // 服务器 config.php 已按默认源 / VIP / 单独授权规则过滤，客户端直接使用结果
         for site in builtin.sites where !remoteDisabledBuiltinKeys.contains(site.key) {
             if !vipActive && site.key != TVBoxSubscription.builtinSiteKey { continue }
@@ -675,8 +685,9 @@ final class SubscriptionStore: ObservableObject {
             }
             let defaultPlayer = (site.key == "hanxiaoquan" || site.key == "kugou") ? "music" : "auto"
             let effectivePlayer = remoteBuiltinPlayers[site.key] ?? defaultPlayer
-            sites.append(TVBoxSite(key: site.key, name: effectiveName, type: effectiveType, api: effectiveApi, ext: effectiveExt, searchable: effectiveSearchable, player: effectivePlayer))
+            builtinSites.append(TVBoxSite(key: site.key, name: effectiveName, type: effectiveType, api: effectiveApi, ext: effectiveExt, searchable: effectiveSearchable, player: effectivePlayer))
         }
+        var customSites: [TVBoxSite] = []
         var seen = builtinKeys
         for cs in remoteCustomSources where cs.enabled {
             if !vipActive { continue }
@@ -687,15 +698,31 @@ final class SubscriptionStore: ObservableObject {
             let api = rawApi.isEmpty && cs.type == 2 && !extTrimmed.isEmpty ? "https://drpy.local/rule.js" : rawApi
             guard !key.isEmpty, !api.isEmpty, !seen.contains(key) else { continue }
             seen.insert(key)
-            sites.append(TVBoxSite(key: key,
-                                   name: cs.name.isEmpty ? key : cs.name,
-                                   type: cs.type,
-                                   api: api,
-                                   ext: cs.ext,
-                                   searchable: cs.searchable,
-                                   player: cs.player ?? "auto"))
+            customSites.append(TVBoxSite(key: key,
+                                         name: cs.name.isEmpty ? key : cs.name,
+                                         type: cs.type,
+                                         api: api,
+                                         ext: cs.ext,
+                                         searchable: cs.searchable,
+                                         player: cs.player ?? "auto"))
         }
-        builtin.sites = sites
+        // 按后台「源顺序」统一排列内置源与自定义源；未下发顺序时保持 内置→自定义
+        var byKey: [String: TVBoxSite] = [:]
+        for site in builtinSites { byKey[site.key] = site }
+        for site in customSites { byKey[site.key] = site }
+        var ordered: [TVBoxSite] = []
+        var added = Set<String>()
+        for key in remoteSourceOrder {
+            if !added.contains(key), let site = byKey[key] {
+                ordered.append(site)
+                added.insert(key)
+            }
+        }
+        for site in builtinSites + customSites where !added.contains(site.key) {
+            ordered.append(site)
+            added.insert(site.key)
+        }
+        builtin.sites = ordered
         return builtin
     }
 
@@ -779,6 +806,21 @@ final class SubscriptionStore: ObservableObject {
                     for (key, value) in map {
                         if let s = value as? String, !s.isEmpty { builtinPlayers[key] = s.lowercased() }
                     }
+                }
+                var sourceOrder: [String] = []
+                if let order = obj["sourceOrder"] as? [String] {
+                    sourceOrder = order
+                } else if let order = obj["sourceOrder"] as? [Any] {
+                    sourceOrder = order.compactMap { $0 as? String }
+                }
+                var copyMovieEnabled = true
+                if let perms = obj["permissions"] as? [String: Any],
+                   perms["copyMovieLink"] != nil {
+                    copyMovieEnabled = remoteBoolValue(perms, keys: ["copyMovieLink"])
+                } else if let userObj = obj["user"] as? [String: Any],
+                          let perms = userObj["permissions"] as? [String: Any],
+                          perms["copyMovieLink"] != nil {
+                    copyMovieEnabled = remoteBoolValue(perms, keys: ["copyMovieLink"])
                 }
                 var customs: [RemoteCustomSource] = []
                 var sinzarMetaOverride: RemoteBuiltinOverride?
@@ -974,7 +1016,8 @@ final class SubscriptionStore: ObservableObject {
                     self.applyRemoteConfig(disabled: disabled, names: names, builtinPlayers: builtinPlayers, customs: customs, overrides: overrides, notices: notices, blocked: blocked,
                                            userSourcesConfigured: userSourcesConfigured, userDisabled: userDisabled, userDeleted: userDeleted,
                                            vipExpire: vipExpire, giftCards: giftCards, longTermGrants: userLongTermGrants, liveSources: liveSources,
-                                           builtinLive: builtinLive, vipEnabled: serverVipEnabled, isVip: serverIsVip, serverVipState: serverVipState, supportUnread: supportUnread, neteaseCookie: neteaseCookie)
+                                           builtinLive: builtinLive, vipEnabled: serverVipEnabled, isVip: serverIsVip, serverVipState: serverVipState, supportUnread: supportUnread, neteaseCookie: neteaseCookie,
+                                           sourceOrder: sourceOrder, copyMovieEnabled: copyMovieEnabled)
                 }
             } catch {
                 // 网络失败时保留本地缓存配置
@@ -984,17 +1027,21 @@ final class SubscriptionStore: ObservableObject {
 
     private func applyRemoteConfig(disabled: Set<String>, names: [String: String], builtinPlayers: [String: String], customs: [RemoteCustomSource], overrides: [String: RemoteBuiltinOverride], notices: [RemoteNotice], blocked: Bool,
                                    userSourcesConfigured: Bool, userDisabled: Set<String>, userDeleted: Bool, vipExpire: String?, giftCards: [RemoteGiftCard], longTermGrants: Bool, liveSources: [RemoteLiveSource],
-                                   builtinLive: Bool, vipEnabled: Bool, isVip: Bool, serverVipState: Bool, supportUnread: Int, neteaseCookie: String) {
+                                   builtinLive: Bool, vipEnabled: Bool, isVip: Bool, serverVipState: Bool, supportUnread: Int, neteaseCookie: String,
+                                   sourceOrder: [String], copyMovieEnabled: Bool) {
         hasAppliedRemoteConfig = true
         let changed = disabled != remoteDisabledBuiltinKeys || names != remoteBuiltinNames || builtinPlayers != remoteBuiltinPlayers || customs != remoteCustomSources || overrides != remoteBuiltinOverrides || blocked != isDeviceBlocked
             || userSourcesConfigured != remoteUserSourcesConfigured || userDisabled != remoteUserDisabledSourceKeys || userDeleted != isRemoteUserDeleted
             || vipExpire != remoteVIPExpireAt || giftCards != remoteGiftCards || longTermGrants != remoteUserLongTermGrants || liveSources != remoteLiveSources
             || builtinLive != remoteBuiltinLiveAllowed || vipEnabled != remoteVipEnabled || isVip != remoteIsVip || serverVipState != remoteUsesServerVip || supportUnread != remoteSupportUnread || neteaseCookie != remoteNeteaseCookie
+            || sourceOrder != remoteSourceOrder || copyMovieEnabled != remoteCopyMovieEnabled
         remoteDisabledBuiltinKeys = disabled
         remoteBuiltinNames = names
         remoteBuiltinPlayers = builtinPlayers
         remoteCustomSources = customs
         remoteBuiltinOverrides = overrides
+        remoteSourceOrder = sourceOrder
+        remoteCopyMovieEnabled = copyMovieEnabled
         remoteNotices = notices
         isDeviceBlocked = blocked
         remoteUserSourcesConfigured = userSourcesConfigured
@@ -1011,6 +1058,8 @@ final class SubscriptionStore: ObservableObject {
         remoteSupportUnread = supportUnread
         remoteNeteaseCookie = neteaseCookie
         UserDefaults.standard.set(neteaseCookie, forKey: Self.remoteNeteaseCookieCacheKey)
+        UserDefaults.standard.set(sourceOrder, forKey: Self.remoteSourceOrderCacheKey)
+        UserDefaults.standard.set(copyMovieEnabled, forKey: Self.remoteCopyMovieCacheKey)
         Task { await NeteaseSession.shared.applyAdminCookie(neteaseCookie) }
         persistRemoteVIPState()
         var giftChanged = false

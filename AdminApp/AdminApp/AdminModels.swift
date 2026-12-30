@@ -55,9 +55,31 @@ struct AdminPermissions: Codable, Hashable {
     var addSources: Bool
     var editSources: Bool
     var deleteSources: Bool
+    var copyMovieLink: Bool
 
-    static let all = AdminPermissions(toggleSources: true, addSources: true, editSources: true, deleteSources: true)
-    static let none = AdminPermissions(toggleSources: false, addSources: false, editSources: false, deleteSources: false)
+    init(toggleSources: Bool, addSources: Bool, editSources: Bool, deleteSources: Bool, copyMovieLink: Bool = true) {
+        self.toggleSources = toggleSources
+        self.addSources = addSources
+        self.editSources = editSources
+        self.deleteSources = deleteSources
+        self.copyMovieLink = copyMovieLink
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case toggleSources, addSources, editSources, deleteSources, copyMovieLink
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        toggleSources = try c.decodeIfPresent(Bool.self, forKey: .toggleSources) ?? true
+        addSources = try c.decodeIfPresent(Bool.self, forKey: .addSources) ?? true
+        editSources = try c.decodeIfPresent(Bool.self, forKey: .editSources) ?? true
+        deleteSources = try c.decodeIfPresent(Bool.self, forKey: .deleteSources) ?? true
+        copyMovieLink = try c.decodeIfPresent(Bool.self, forKey: .copyMovieLink) ?? true
+    }
+
+    static let all = AdminPermissions(toggleSources: true, addSources: true, editSources: true, deleteSources: true, copyMovieLink: true)
+    static let none = AdminPermissions(toggleSources: false, addSources: false, editSources: false, deleteSources: false, copyMovieLink: false)
 }
 
 enum AdminUserMeta {
@@ -425,6 +447,7 @@ struct AdminState: Codable, Hashable {
     var neteaseCookie: String?
     var builtin: [BuiltinSource]
     var customSources: [CustomSource]
+    var sourceOrder: [String]?
     var users: [AdminUser]
     var notices: [AdminNotice]
     var liveSources: [AdminLiveSource]?

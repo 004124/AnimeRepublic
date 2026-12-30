@@ -236,7 +236,8 @@ struct AdminUsersPage: View {
         if p.addSources { AdminBadge(text: "新增源", style: .off) }
         if p.editSources { AdminBadge(text: "编辑源", style: .off) }
         if p.deleteSources { AdminBadge(text: "删除源", style: .off) }
-        if !p.toggleSources && !p.addSources && !p.editSources && !p.deleteSources {
+        if p.copyMovieLink { AdminBadge(text: "复制影片", style: .off) }
+        if !p.toggleSources && !p.addSources && !p.editSources && !p.deleteSources && !p.copyMovieLink {
             AdminBadge(text: "无权限", style: .off)
         }
     }
@@ -330,6 +331,7 @@ struct AdminUserEditView: View {
                                 checkRow("新增源", isOn: $permissions.addSources)
                                 checkRow("编辑源", isOn: $permissions.editSources)
                                 checkRow("删除源", isOn: $permissions.deleteSources)
+                                checkRow("复制影片链接", isOn: $permissions.copyMovieLink)
                             }
                         }
                         .adminCard(padding: 14, corner: 16)

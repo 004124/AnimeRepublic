@@ -41,7 +41,11 @@ struct AdminBuiltinPage: View {
                                     .labelsHidden()
                                     .tint(AdminTheme.accent)
                             }
-                            Text(item.key).font(.system(size: 11)).foregroundStyle(AdminTheme.muted)
+                            HStack(spacing: 6) {
+                                Text(item.key).font(.system(size: 11)).foregroundStyle(AdminTheme.muted)
+                                Spacer(minLength: 0)
+                                moveControls(for: item)
+                            }
                             TextField("显示名称", text: $item.name).adminField()
                             HStack(spacing: 10) {
                                 Image(systemName: "music.note")
@@ -103,9 +107,55 @@ struct AdminBuiltinPage: View {
     }
 
     private func syncFromState() {
-        let list = store.mergedBuiltinSources
+        let list = store.orderedBuiltinSources
         if !list.isEmpty {
             items = list
+        }
+    }
+
+    @ViewBuilder
+    private func moveControls(for item: BuiltinSource) -> some View {
+        let order = store.visibleSourceOrder
+        let idx = order.firstIndex(of: item.key)
+        HStack(spacing: 5) {
+            if let idx {
+                Text("顺序 \(idx + 1)")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(AdminTheme.muted)
+            }
+            Button {
+                moveSource(item.key, -1)
+            } label: {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 11, weight: .bold))
+                    .frame(width: 26, height: 24)
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(AdminTheme.text)
+            .disabled(idx == nil || (idx ?? 0) <= 0)
+            .opacity(idx == nil || (idx ?? 0) <= 0 ? 0.35 : 1)
+
+            Button {
+                moveSource(item.key, 1)
+            } label: {
+                Image(systemName: "arrow.down")
+                    .font(.system(size: 11, weight: .bold))
+                    .frame(width: 26, height: 24)
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(AdminTheme.text)
+            .disabled(idx == nil || (idx ?? 0) >= order.count - 1)
+            .opacity(idx == nil || (idx ?? 0) >= order.count - 1 ? 0.35 : 1)
+        }
+    }
+
+    private func moveSource(_ key: String, _ offset: Int) {
+        let snapshot = items
+        Task {
+            _ = await store.saveBuiltin(snapshot)
+            _ = await store.moveSource(key: key, by: offset)
         }
     }
 
@@ -133,9 +183,7 @@ struct AdminCustomPage: View {
     @State private var deleteTarget: CustomSource?
 
     var body: some View {
-        let list = (store.state?.customSources ?? []).filter {
-            $0.key != AdminNoticeMarker.sinzarMetaKey && $0.key != AdminNoticeMarker.giftCardKey && $0.key != AdminNoticeMarker.liveSourceKey
-        }
+        let list = store.orderedCustomSources
         let enabledCount = list.filter { $0.enabled && !($0.expired ?? false) }.count
         VStack(alignment: .leading, spacing: 14) {
             AdminPageHeader(title: "自定义源管理", subtitle: "新增 / 编辑 / 删除 / 有效期", icon: "link")
@@ -208,6 +256,15 @@ struct AdminCustomPage: View {
             Text("key：\(cs.key)")
                 .font(.system(size: 11))
                 .foregroundStyle(AdminTheme.muted)
+            HStack(spacing: 6) {
+                if let pos = store.sourcePosition(cs.key) {
+                    Text("显示顺序 \(pos)")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(AdminTheme.muted)
+                }
+                Spacer(minLength: 0)
+                customMoveButtons(for: cs)
+            }
             if isInlineCode(cs) {
                 Text("JS 规则代码 · \(cs.ext.trimmingCharacters(in: .whitespacesAndNewlines).count) 字符")
                     .font(.system(size: 11))
@@ -269,6 +326,47 @@ struct AdminCustomPage: View {
         .padding(14)
         .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+    }
+
+    @ViewBuilder
+    private func customMoveButtons(for cs: CustomSource) -> some View {
+        let order = store.visibleSourceOrder
+        let idx = order.firstIndex(of: cs.key)
+        HStack(spacing: 5) {
+            Button {
+                Task { _ = await store.moveSource(key: cs.key, by: -1) }
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "arrow.up")
+                    Text("上移")
+                }
+                .font(.system(size: 10.5, weight: .semibold))
+                .padding(.horizontal, 8)
+                .frame(height: 24)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(AdminTheme.text)
+            .disabled(idx == nil || (idx ?? 0) <= 0)
+            .opacity(idx == nil || (idx ?? 0) <= 0 ? 0.35 : 1)
+
+            Button {
+                Task { _ = await store.moveSource(key: cs.key, by: 1) }
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "arrow.down")
+                    Text("下移")
+                }
+                .font(.system(size: 10.5, weight: .semibold))
+                .padding(.horizontal, 8)
+                .frame(height: 24)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(AdminTheme.text)
+            .disabled(idx == nil || (idx ?? 0) >= order.count - 1)
+            .opacity(idx == nil || (idx ?? 0) >= order.count - 1 ? 0.35 : 1)
+        }
     }
 
     private func sourceTypeLabel(_ type: Int) -> String {

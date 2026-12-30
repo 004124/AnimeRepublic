@@ -386,7 +386,6 @@ struct AnimePlayerView: View {
     @State private var hudVisible = false
     @State private var dragIgnored = false
     @State private var showLiveChannels = false
-    @State private var showShareSheet = false
     @State private var centerToast: String?
 
     init(request: PlayRequest, onClose: (() -> Void)? = nil) {
@@ -484,35 +483,6 @@ struct AnimePlayerView: View {
         .animation(.easeInOut(duration: 0.22), value: showEpisodes)
         .animation(.easeInOut(duration: 0.24), value: showLiveChannels)
         .environment(\.font, AnimeFont.fixed(size: 15))
-        .sheet(isPresented: $showShareSheet) {
-            ActivityView(items: shareItems)
-        }
-    }
-
-    private var shareItems: [Any] {
-        let raw = vm.resolvedURL
-        if let url = URL(string: raw), !raw.isEmpty { return [url, request.animeName] }
-        return [request.animeName]
-    }
-
-    private func openExternalPlayer(_ target: String) {
-        let raw = vm.resolvedURL
-        guard !raw.isEmpty, let enc = raw.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return }
-        let scheme: String
-        switch target {
-        case "vlc":
-            scheme = "vlc-x-callback://x-callback-url/stream?url=\(enc)"
-        case "infuse":
-            scheme = "infuse://x-callback-url/play?url=\(enc)"
-        case "nplayer":
-            scheme = "nplayer-http://x-callback-url/open-url?url=\(enc)"
-        default:
-            showShareSheet = true
-            return
-        }
-        if let url = URL(string: scheme) {
-            UIApplication.shared.open(url)
-        }
     }
 
     private func showCenterToast(_ text: String) {
@@ -1031,48 +1001,6 @@ struct AnimePlayerView: View {
                         .frame(width: 34, height: 34)
                 }
 
-                Menu {
-                    Button {} label: {
-                        Label("系统播放器（硬件解码）", systemImage: "checkmark")
-                    }
-                    .disabled(true)
-
-                    Divider()
-
-                    Button {
-                        showShareSheet = true
-                        vm.bumpInteraction()
-                    } label: {
-                        Label("分享 / 用其他 App 打开", systemImage: "square.and.arrow.up")
-                    }
-
-                    Button {
-                        openExternalPlayer("vlc")
-                        vm.bumpInteraction()
-                    } label: {
-                        Label("VLC 播放", systemImage: "play.rectangle")
-                    }
-
-                    Button {
-                        openExternalPlayer("infuse")
-                        vm.bumpInteraction()
-                    } label: {
-                        Label("Infuse 播放", systemImage: "play.rectangle.fill")
-                    }
-
-                    Button {
-                        openExternalPlayer("nplayer")
-                        vm.bumpInteraction()
-                    } label: {
-                        Label("nPlayer 播放", systemImage: "play.square")
-                    }
-                } label: {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(AnimeFont.fixed(size: 15))
-                        .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                }
-
                 Button {
                     showEpisodes = true
                     vm.bumpInteraction()
@@ -1457,7 +1385,7 @@ struct AnimeSeekBar: View {
     }
 }
 
-/// 系统分享面板：用于把当前视频地址交给 VLC / Infuse / 文件等其他 App 打开
+/// 系统分享面板（音乐播放页用于分享歌曲信息）
 struct ActivityView: UIViewControllerRepresentable {
     let items: [Any]
     func makeUIViewController(context: Context) -> UIActivityViewController {
