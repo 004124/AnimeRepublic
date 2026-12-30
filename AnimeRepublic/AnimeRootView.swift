@@ -22,14 +22,19 @@ final class AppChromeState: ObservableObject {
 
     private func sync() {
         let hidden = !tokens.isEmpty
-        if Thread.isMainThread {
-            if dockHidden != hidden { dockHidden = hidden }
-        } else if dockHidden != hidden {
-            DispatchQueue.main.async {
-                if self.dockHidden != hidden {
-                    self.dockHidden = hidden
-                }
+        let apply: () -> Void = {
+            if self.dockHidden != hidden { self.dockHidden = hidden }
+            // 二级页面全部退出后，恢复系统 TabBar 的交互能力。
+            // 详情页的 AnimeTabBarFix.forceHidden 会把 isUserInteractionEnabled 置为 false，
+            // 若历史记录等中间页退出时不恢复，TabBar 虽然可见但点击会穿透到后方内容。
+            if !hidden {
+                AnimeTabBarFix.forceVisible()
             }
+        }
+        if Thread.isMainThread {
+            apply()
+        } else {
+            DispatchQueue.main.async(execute: apply)
         }
     }
 }
