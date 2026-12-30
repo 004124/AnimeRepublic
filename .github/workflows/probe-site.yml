@@ -8,11 +8,9 @@ jobs:
       - name: probe
         run: |
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
-          echo "=== first (get cookie) ==="
-          curl -k -sS --max-time 15 -A "$UA" -c /tmp/cj -o /tmp/b -w "HTTP:%{http_code} SIZE:%{size_download}\n" "https://hanju-vod.com/" || true
-          cat /tmp/cj || true
-          echo "=== second home ==="
-          curl -k -sS --compressed --max-time 15 -A "$UA" -b /tmp/cj -c /tmp/cj -H "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" -H "Accept-Language: zh-CN,zh;q=0.9" -H "Referer: https://hanju-vod.com/" -o /tmp/home -w "HTTP:%{http_code} SIZE:%{size_download}\n" "https://hanju-vod.com/" || true
-          head -c 6000 /tmp/home || true
-          echo "\n=== ajax ==="
-          curl -k -sS --compressed --max-time 15 -A "$UA" -b /tmp/cj -c /tmp/cj -H "X-Requested-With: XMLHttpRequest" -H "Accept: application/json, text/javascript, */*; q=0.01" -H "Referer: https://hanju-vod.com/" -w "\nHTTP:%{http_code} SIZE:%{size_download}\n" "https://hanju-vod.com/ajax/data.html?mid=1&page=1" | head -c 4000 || true
+          curl -k -sS --http2 --compressed --max-time 20 -A "$UA" -c /tmp/cj -b /tmp/cj -H "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8" -H "Accept-Language: zh-CN,zh;q=0.9" -H "Sec-Fetch-Dest: document" -H "Sec-Fetch-Mode: navigate" -H "Sec-Fetch-Site: none" -H "Sec-Fetch-User: ?1" -H "Upgrade-Insecure-Requests: 1" -D /tmp/h1 -o /tmp/o1 -w "R1:%{http_code} %{size_download}\n" "https://hanju-vod.com/" "https://hanju-vod.com/" "https://hanju-vod.com/" || true
+          echo "--- headers1"; cat /tmp/h1 | head -30
+          echo "--- body"; head -c 3000 /tmp/o1
+          echo "--- jar"; cat /tmp/cj
+          echo "=== ajax ==="
+          curl -k -sS --http2 --compressed --max-time 20 -A "$UA" -b /tmp/cj -c /tmp/cj -H "X-Requested-With: XMLHttpRequest" -H "Accept: application/json, text/javascript, */*; q=0.01" -H "Referer: https://hanju-vod.com/" -w "\nAJ:%{http_code} %{size_download}\n" "https://hanju-vod.com/ajax/data.html?mid=1&page=1" | head -c 3000 || true
