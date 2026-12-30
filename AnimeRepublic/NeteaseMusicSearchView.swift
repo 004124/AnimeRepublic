@@ -693,7 +693,6 @@ struct NeteaseArtistDetailView: View {
     @State private var songs: [NeteaseSong] = []
     @State private var loading = true
     @State private var errorText: String?
-    @State private var selectedTab = 0
     @State private var followed = false
     @State private var musicRequest: MusicPlayRequest?
     @State private var showNowPlaying = false
@@ -740,7 +739,8 @@ struct NeteaseArtistDetailView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
                         heroSection(width: geo.size.width, height: max(560, geo.size.height * 0.62))
-                        contentPanel
+                        musicTab
+                            .padding(.top, 14)
                             .padding(.bottom, music.hasSession ? 96 : 40)
                     }
                     .frame(width: geo.size.width, alignment: .top)
@@ -947,58 +947,6 @@ struct NeteaseArtistDetailView: View {
         .padding(.top, topSafeInset + 6)
     }
 
-    // MARK: 白色内容面板
-
-    private var contentPanel: some View {
-        VStack(spacing: 0) {
-            tabBar
-            if selectedTab == 0 {
-                musicTab
-            } else {
-                VStack(spacing: 10) {
-                    Image(systemName: "music.note.list")
-                        .font(AnimeFont.fixed(size: 26))
-                        .foregroundStyle(Color.black.opacity(0.18))
-                    Text(L("暂无内容"))
-                        .font(AnimeFont.fixed(size: 13))
-                        .foregroundStyle(Color.black.opacity(0.42))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 56)
-            }
-        }
-        .padding(.top, 16)
-        .padding(.bottom, 20)
-        .frame(maxWidth: .infinity)
-        .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-    }
-
-    private var tabBar: some View {
-        let tabs = [L("音乐"), L("专辑"), L("活动"), L("乐迷"), L("周边")]
-        return HStack(spacing: 0) {
-            ForEach(tabs.indices, id: \.self) { idx in
-                Button {
-                    withAnimation(.easeInOut(duration: 0.18)) { selectedTab = idx }
-                } label: {
-                    VStack(spacing: 6) {
-                        Text(tabs[idx])
-                            .font(AnimeFont.fixed(size: 15))
-                            .fontWeight(selectedTab == idx ? .bold : .regular)
-                            .foregroundStyle(selectedTab == idx ? Color.black : Color.black.opacity(0.42))
-                        Capsule()
-                            .fill(selectedTab == idx ? Color.black : Color.clear)
-                            .frame(width: 20, height: 3)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.bottom, 8)
-    }
-
     private var musicTab: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
@@ -1019,10 +967,10 @@ struct NeteaseArtistDetailView: View {
                     Text(L("播放热门歌曲"))
                         .font(AnimeFont.fixed(size: 16))
                         .fontWeight(.bold)
-                        .foregroundStyle(.black)
+                        .foregroundStyle(.white)
                     Text("\(displayedSongs.count) \(L("首歌曲")) · \(durationText)")
                         .font(AnimeFont.fixed(size: 11.5))
-                        .foregroundStyle(Color.black.opacity(0.48))
+                        .foregroundStyle(Color.white.opacity(0.55))
                 }
                 Spacer(minLength: 0)
                 Menu {
@@ -1045,18 +993,18 @@ struct NeteaseArtistDetailView: View {
                 } label: {
                     Image(systemName: "line.3.horizontal.decrease")
                         .font(AnimeFont.fixed(size: 14))
-                        .foregroundStyle(Color.black.opacity(0.62))
+                        .foregroundStyle(Color.white.opacity(0.78))
                         .frame(width: 34, height: 34)
-                        .background(Color.black.opacity(0.06), in: Circle())
+                        .background(Color.white.opacity(0.08), in: Circle())
                 }
                 Button {
                     sortDescending.toggle()
                 } label: {
                     Image(systemName: sortDescending ? "arrow.up" : "arrow.down")
                         .font(AnimeFont.fixed(size: 14))
-                        .foregroundStyle(Color.black.opacity(0.62))
+                        .foregroundStyle(Color.white.opacity(0.78))
                         .frame(width: 34, height: 34)
-                        .background(Color.black.opacity(0.06), in: Circle())
+                        .background(Color.white.opacity(0.08), in: Circle())
                 }
                 .buttonStyle(.plain)
             }
@@ -1066,10 +1014,10 @@ struct NeteaseArtistDetailView: View {
 
             if loading && songs.isEmpty {
                 VStack(spacing: 10) {
-                    ProgressView().tint(.black.opacity(0.55))
+                    ProgressView().tint(.white)
                     Text(L("正在加载歌曲…"))
                         .font(AnimeFont.fixed(size: 12))
-                        .foregroundStyle(Color.black.opacity(0.48))
+                        .foregroundStyle(Color.white.opacity(0.55))
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 36)
@@ -1077,7 +1025,7 @@ struct NeteaseArtistDetailView: View {
                 VStack(spacing: 12) {
                     Text(errorText)
                         .font(AnimeFont.fixed(size: 13))
-                        .foregroundStyle(Color.black.opacity(0.55))
+                        .foregroundStyle(Color.white.opacity(0.65))
                         .multilineTextAlignment(.center)
                     Button(L("重试")) { Task { await load() } }
                         .font(AnimeFont.fixed(size: 13))
@@ -1092,7 +1040,7 @@ struct NeteaseArtistDetailView: View {
             } else if displayedSongs.isEmpty {
                 Text(L("暂无歌曲"))
                     .font(AnimeFont.fixed(size: 13))
-                    .foregroundStyle(Color.black.opacity(0.42))
+                    .foregroundStyle(Color.white.opacity(0.48))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 36)
             } else {
@@ -1113,7 +1061,7 @@ struct NeteaseArtistDetailView: View {
                         }
                         if index < displayedSongs.count - 1 {
                             Rectangle()
-                                .fill(Color.black.opacity(0.06))
+                                .fill(Color.white.opacity(0.06))
                                 .frame(height: 0.6)
                                 .padding(.leading, 60)
                         }
@@ -1127,7 +1075,7 @@ struct NeteaseArtistDetailView: View {
         HStack(spacing: 10) {
             Text("\(index + 1)")
                 .font(AnimeFont.fixed(size: 11.5))
-                .foregroundStyle(Color.black.opacity(0.34))
+                .foregroundStyle(Color.white.opacity(0.40))
                 .frame(width: 20, alignment: .leading)
 
             NeteaseSquareCover(urlString: song.pic, corner: 8)
@@ -1137,7 +1085,7 @@ struct NeteaseArtistDetailView: View {
                 HStack(spacing: 5) {
                     Text(song.name)
                         .font(AnimeFont.fixed(size: 13))
-                        .foregroundStyle(Color.black.opacity(0.88))
+                        .foregroundStyle(Color.white.opacity(0.95))
                         .lineLimit(1)
                     if song.fee == 1 {
                         Text("VIP")
@@ -1150,7 +1098,7 @@ struct NeteaseArtistDetailView: View {
                 }
                 Text(song.artist.isEmpty ? L("未知歌手") : song.artist)
                     .font(AnimeFont.fixed(size: 11))
-                    .foregroundStyle(Color.black.opacity(0.42))
+                    .foregroundStyle(Color.white.opacity(0.48))
                     .lineLimit(1)
             }
 
@@ -1158,7 +1106,7 @@ struct NeteaseArtistDetailView: View {
 
             Text(durationString(song.duration))
                 .font(AnimeFont.fixed(size: 10.5))
-                .foregroundStyle(Color.black.opacity(0.34))
+                .foregroundStyle(Color.white.opacity(0.40))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 9)
