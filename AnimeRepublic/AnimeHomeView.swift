@@ -162,6 +162,7 @@ struct AnimeHomeView: View {
         }
         .onChange(of: path) { newValue in
             if newValue.isEmpty { AnimeTabBarFix.forceVisible() }
+            else if newValue.last == .search { AnimeTabBarFix.forceHidden() }
         }
         .onAppear {
             openPendingDeepLink()

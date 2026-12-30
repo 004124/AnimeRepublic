@@ -17,6 +17,9 @@ final class AppChromeState: ObservableObject {
         sync()
     }
 
+    /// 是否仍有二级页面在隐藏 Dock / TabBar（如搜索页、历史页）
+    var hasHiddenPages: Bool { !tokens.isEmpty }
+
     private func sync() {
         let hidden = !tokens.isEmpty
         if Thread.isMainThread {

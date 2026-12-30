@@ -70,6 +70,10 @@ struct AnimeMoreView: View {
                 await initialLoad()
             }
         }
+        .onChange(of: path) { newValue in
+            if newValue.isEmpty { AnimeTabBarFix.forceVisible() }
+            else if newValue.last == .search { AnimeTabBarFix.forceHidden() }
+        }
         .onChange(of: store.activeSiteKey) { _ in
             Task {
                 await MainActor.run {

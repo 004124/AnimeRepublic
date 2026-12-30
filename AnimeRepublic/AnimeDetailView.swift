@@ -211,7 +211,13 @@ struct AnimeDetailView: View {
         }
         .onDisappear {
             AppChromeState.shared.showDock(chromeToken)
-            AnimeTabBarFix.forceVisible()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                if AppChromeState.shared.hasHiddenPages {
+                    AnimeTabBarFix.forceHidden()
+                } else {
+                    AnimeTabBarFix.forceVisible()
+                }
+            }
         }
     }
 
