@@ -348,9 +348,9 @@ struct AnimeHomeView: View {
         let cardWidth = max(260, width - 32)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                Image(systemName: "play.circle.fill")
-                    .font(AnimeFont.s(size: 14, weight: .semibold))
-                    .foregroundStyle(AnimeColor.blue)
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(AnimeColor.blue)
+                    .frame(width: 4, height: 16)
                 Text(L("继续观看"))
                     .font(AnimeFont.s(size: 15, weight: .bold))
                     .foregroundStyle(.white)
