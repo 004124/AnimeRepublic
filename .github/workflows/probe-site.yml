@@ -8,43 +8,22 @@ jobs:
       - name: probe
         run: |
           python3 - <<'PYEOF'
-          import urllib.request, concurrent.futures, re
+          import urllib.request
           urls=[
-           "https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&country=cn&protocol=http&proxy_format=protocolipport&format=text",
-           "https://www.proxy-list.download/api/v1/get?type=http&country=CN",
-           "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
-           "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt",
-           "https://raw.githubusercontent.com/proxy4parsing/proxy-list/main/http.txt",
+           "https://r.jina.ai/https://hanju-vod.com/",
+           "https://r.jina.ai/http://hanju-vod.com/",
+           "https://r.jina.ai/https://hanju-vod.com/ajax/data.html?mid=1&page=1",
+           "https://urlreq.appspot.com/req?method=GET&url=https://hanju-vod.com/",
+           "https://api.allorigins.win/raw?url=https%3A%2F%2Fhanju-vod.com%2F"
           ]
-          proxies=[]
           for u in urls:
               try:
-                  s=urllib.request.urlopen(u,timeout=15).read().decode("utf8","ignore")
-                  for line in s.splitlines():
-                      line=line.strip()
-                      if not line: continue
-                      if line.startswith("http"): proxies.append(line)
-                      elif re.match(r"^[0-9.]+:[0-9]+$",line): proxies.append("http://"+line)
-                  print("LIST",u.split("/")[2],len(proxies))
-              except Exception as e: print("LISTERR",u.split("/")[2],e)
-          proxies=list(dict.fromkeys(proxies))[:250]
-          print("TESTING",len(proxies))
-          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
-          def test(p):
-              try:
-                  req=urllib.request.Request("https://hanju-vod.com/",headers={"User-Agent":UA,"Accept-Language":"zh-CN,zh;q=0.9"})
-                  op=urllib.request.build_opener(urllib.request.ProxyHandler({"http":p,"https":p}))
-                  r=op.open(req,timeout=8)
+                  req=urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0","x-respond-with":"html"})
+                  r=urllib.request.urlopen(req,timeout=25)
                   b=r.read()
-                  return (p,r.status,len(b),b[:2000])
+                  print("OK",u[:60],r.status,len(b))
+                  print(b[:3000].decode("utf8","ignore"))
               except Exception as e:
-                  return None
-          with concurrent.futures.ThreadPoolExecutor(max_workers=30) as ex:
-              for res in ex.map(test,proxies):
-                  if res and res[2]>500:
-                      print("FOUND",res[0],res[1],res[2])
-                      print(res[3].decode("utf8","ignore"))
-                      break
-          print("DONE")
+                  print("ERR",u[:60],repr(e))
           
           PYEOF
