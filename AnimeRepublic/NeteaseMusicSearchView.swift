@@ -470,9 +470,6 @@ struct NeteaseMusicSearchView: View {
                     }
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 4)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
             if loadingMore {
                 ProgressView().padding(.vertical, 10)
@@ -549,9 +546,6 @@ struct NeteaseMusicSearchView: View {
                     }
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 4)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
             if loadingMore {
                 ProgressView().padding(.vertical, 10)
@@ -624,9 +618,6 @@ struct NeteaseMusicSearchView: View {
                     }
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 4)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
             if loadingMore {
                 ProgressView().padding(.vertical, 10)
@@ -838,8 +829,6 @@ struct NeteaseMusicSearchView: View {
                     }
                 }
             }
-            .padding(.horizontal, 12)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
             if loadingMore {
                 ProgressView().padding(.vertical, 10)
@@ -1821,12 +1810,21 @@ struct NeteaseAlbumDetailView: View {
     @State private var musicRequest: MusicPlayRequest?
     @State private var showNowPlaying = false
     @State private var bannerImage: UIImage?
+    @State private var freeOnly = false
+    @State private var sortDescending = false
 
     private var topSafeInset: CGFloat {
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.top ?? 47
     }
 
     private var display: NeteaseAlbum { detail ?? album }
+
+    private var displayedSongs: [NeteaseSong] {
+        var list = songs
+        if freeOnly { list = list.filter { $0.fee != 1 } }
+        if sortDescending { list = Array(list.reversed()) }
+        return list
+    }
 
     private var durationText: String {
         let seconds = songs.reduce(0.0) { $0 + Double(max(0, $1.duration)) } / 1000.0
@@ -1895,8 +1893,7 @@ struct NeteaseAlbumDetailView: View {
                     .scaledToFill()
                     .frame(width: width, height: height)
                     .clipped()
-                    .blur(radius: 18)
-                    .opacity(0.72)
+                    .opacity(0.92)
             }
             LinearGradient(
                 stops: [
@@ -1909,22 +1906,41 @@ struct NeteaseAlbumDetailView: View {
                 startPoint: .top, endPoint: .bottom
             )
             VStack(spacing: 10) {
-                NeteaseCoverView(urlString: display.pic, size: 132, corner: 16)
-                    .shadow(color: .black.opacity(0.45), radius: 16, y: 6)
                 Text(display.name)
-                    .font(AnimeFont.fixed(size: 22))
+                    .font(AnimeFont.fixed(size: 26))
                     .fontWeight(.bold)
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .minimumScaleFactor(0.72)
                 Text(display.artist.isEmpty ? L("未知歌手") : display.artist)
                     .font(AnimeFont.fixed(size: 13))
-                    .foregroundStyle(.white.opacity(0.68))
+                    .foregroundStyle(.white.opacity(0.86))
                     .lineLimit(1)
                 Text("\(songs.count) \(L("首歌曲")) · \(durationText)")
                     .font(AnimeFont.fixed(size: 11.5))
-                    .foregroundStyle(.white.opacity(0.50))
+                    .foregroundStyle(.white.opacity(0.62))
+
+                Button {
+                    playAll()
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "play.fill")
+                            .font(AnimeFont.fixed(size: 15))
+                        Text(L("播放全部"))
+                            .font(AnimeFont.fixed(size: 16))
+                            .fontWeight(.bold)
+                    }
+                    .foregroundStyle(.black)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                    .background(Color.white, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.black.opacity(0.06), lineWidth: 1))
+                    .shadow(color: .black.opacity(songs.isEmpty ? 0 : 0.30), radius: 12, x: 0, y: 6)
+                }
+                .buttonStyle(.plain)
+                .disabled(songs.isEmpty)
+                .padding(.top, 2)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 20)
@@ -1945,26 +1961,49 @@ struct NeteaseAlbumDetailView: View {
 
     private var songSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                Button {
-                    playAll()
+            HStack(spacing: 10) {
+                Text("\(songs.count) \(L("首歌曲")) · \(durationText)")
+                    .font(AnimeFont.fixed(size: 11.5))
+                    .foregroundStyle(.white.opacity(0.55))
+                Spacer(minLength: 0)
+                Menu {
+                    Button {
+                        freeOnly = false
+                    } label: {
+                        HStack {
+                            Text(L("全部歌曲"))
+                            if !freeOnly { Image(systemName: "checkmark") }
+                        }
+                    }
+                    Button {
+                        freeOnly = true
+                    } label: {
+                        HStack {
+                            Text(L("仅免费歌曲"))
+                            if freeOnly { Image(systemName: "checkmark") }
+                        }
+                    }
                 } label: {
-                    Image(systemName: "play.fill")
+                    Image(systemName: "line.3.horizontal.decrease")
                         .font(AnimeFont.fixed(size: 14))
-                        .foregroundStyle(.white)
-                        .frame(width: 38, height: 38)
-                        .background(AnimeColor.blue, in: Circle())
+                        .foregroundStyle(.white.opacity(0.78))
+                        .frame(width: 32, height: 32)
+                        .background(Color.white.opacity(0.08), in: Circle())
+                }
+                Button {
+                    sortDescending.toggle()
+                } label: {
+                    Image(systemName: sortDescending ? "arrow.up" : "arrow.down")
+                        .font(AnimeFont.fixed(size: 14))
+                        .foregroundStyle(.white.opacity(0.78))
+                        .frame(width: 32, height: 32)
+                        .background(Color.white.opacity(0.08), in: Circle())
                 }
                 .buttonStyle(.plain)
-                .disabled(songs.isEmpty)
-                Text(L("播放全部"))
-                    .font(AnimeFont.fixed(size: 15))
-                    .fontWeight(.bold)
-                    .foregroundStyle(.white)
-                Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
-            .padding(.top, 6)
+            .padding(.top, 4)
+            .padding(.bottom, 4)
 
             if loading && songs.isEmpty {
                 VStack(spacing: 10) {
@@ -1999,14 +2038,14 @@ struct NeteaseAlbumDetailView: View {
                     .padding(.vertical, 36)
             } else {
                 LazyVStack(spacing: 0) {
-                    ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+                    ForEach(Array(displayedSongs.enumerated()), id: \.element.id) { index, song in
                         Button {
                             play(startIndex: index)
                         } label: {
                             songRow(index: index, song: song)
                         }
                         .buttonStyle(.plain)
-                        if index < songs.count - 1 {
+                        if index < displayedSongs.count - 1 {
                             Rectangle().fill(Color.white.opacity(0.06)).frame(height: 0.6).padding(.leading, 60)
                         }
                     }
@@ -2044,12 +2083,12 @@ struct NeteaseAlbumDetailView: View {
     }
 
     private func playAll() {
-        guard let req = makeNeteaseMusicRequest(songs: songs, startIndex: 0) else { return }
+        guard let req = makeNeteaseMusicRequest(songs: displayedSongs, startIndex: 0) else { return }
         musicRequest = req
     }
 
     private func play(startIndex: Int) {
-        guard let req = makeNeteaseMusicRequest(songs: songs, startIndex: startIndex) else { return }
+        guard let req = makeNeteaseMusicRequest(songs: displayedSongs, startIndex: startIndex) else { return }
         musicRequest = req
     }
 
