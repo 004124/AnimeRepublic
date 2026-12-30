@@ -906,14 +906,8 @@ struct HomeCarouselSlide: View {
                             .lineLimit(1)
                     }
                     Text(L("配音"))
-                        .font(AnimeFont.s(size: 11, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Color.white.opacity(0.18), in: Capsule())
-                        .overlay {
-                            Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.7)
-                        }
+                        .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.88))
                 }
                 .padding(.horizontal, 12)
 
