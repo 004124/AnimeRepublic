@@ -63,6 +63,24 @@ struct NeteasePlaylist: Identifiable, Hashable {
     let cover: String
     let trackCount: Int
     let creator: String
+    var playCount: Int = 0
+}
+
+struct NeteaseAlbum: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let pic: String
+    let artist: String
+    let songCount: Int
+}
+
+struct NeteaseMV: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let pic: String
+    let artist: String
+    let playCount: Int
+    let duration: Int
 }
 
 struct NeteaseProfile: Codable, Equatable {
@@ -532,12 +550,23 @@ final class NeteaseSession: ObservableObject {
             ? (ncmStr(row["img1v1Url"]).isEmpty ? ncmStr(row["cover"]) : ncmStr(row["img1v1Url"]))
             : ncmStr(row["picUrl"])
         let pic = ncmHTTPS(picRaw)
-        let fans = max(ncmInt(row["fansCount"]), max(ncmInt(row["fans"]), max(ncmInt(row["fansCnt"]), ncmInt(row["followCount"]))))
+        let fans = max(ncmInt(row["fansCount"]), max(ncmInt(row["fans"]), max(ncmInt(row["fansCnt"]), max(ncmInt(row["followers"]), ncmInt(row["followerCount"])))))
         let online = max(ncmInt(row["onlineCount"]), max(ncmInt(row["listenerCount"]), ncmInt(row["todayListen"])))
         return NeteaseArtist(id: id, name: name, alias: aliasText, pic: pic,
                              fansCount: fans, onlineCount: online,
                              briefDesc: ncmStr(row["briefDesc"]),
                              musicSize: ncmInt(row["musicSize"]), albumSize: ncmInt(row["albumSize"]))
+    }
+
+    private static func findFansCount(_ obj: [String: Any]) -> Int {
+        for key in ["fansCnt", "fansCount", "followers", "followerCount", "fans", "fansNum"] {
+            let n = ncmInt(obj[key])
+            if n > 0 { return n }
+        }
+        if let data = obj["data"] as? [String: Any], data.count > 0 {
+            return findFansCount(data)
+        }
+        return 0
     }
 
     // MARK: 搜索 / 推荐
@@ -585,6 +614,105 @@ final class NeteaseSession: ObservableObject {
         return (artists, total)
     }
 
+    func searchPlaylists(keywords: String, limit: Int = 30, offset: Int = 0) async throws -> (playlists: [NeteasePlaylist], total: Int) {
+        let keyword = keywords.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !keyword.isEmpty else { return ([], 0) }
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/cloudsearch", ["keywords": keyword, "type": "1000", "limit": "\(limit)", "offset": "\(offset)"])
+        } else {
+            obj = try await post("/api/cloudsearch/pc", ["s": keyword, "type": 1000, "limit": limit, "offset": offset, "total": true])
+        }
+        try Self.checkCode(obj, fallback: L("搜索失败"))
+        let result = obj["result"] as? [String: Any] ?? [:]
+        let rows = result["playlists"] as? [[String: Any]] ?? []
+        var out: [NeteasePlaylist] = []
+        for row in rows {
+            let id = ncmStr(row["id"])
+            let name = ncmStr(row["name"])
+            guard !id.isEmpty, !name.isEmpty else { continue }
+            let coverRaw = ncmStr(row["coverImgUrl"]).isEmpty ? ncmStr(row["picUrl"]) : ncmStr(row["coverImgUrl"])
+            let creatorObj = row["creator"] as? [String: Any] ?? [:]
+            let creator = ncmStr(creatorObj["nickname"]).isEmpty ? ncmStr(row["creatorName"]) : ncmStr(creatorObj["nickname"])
+            out.append(NeteasePlaylist(id: id, name: name, cover: ncmHTTPS(coverRaw),
+                                       trackCount: ncmInt(row["trackCount"]), creator: creator,
+                                       playCount: ncmInt(row["playCount"])))
+        }
+        let total = max(ncmInt(result["playlistCount"]), out.count)
+        return (out, total)
+    }
+
+    func searchAlbums(keywords: String, limit: Int = 30, offset: Int = 0) async throws -> (albums: [NeteaseAlbum], total: Int) {
+        let keyword = keywords.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !keyword.isEmpty else { return ([], 0) }
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/cloudsearch", ["keywords": keyword, "type": "10", "limit": "\(limit)", "offset": "\(offset)"])
+        } else {
+            obj = try await post("/api/cloudsearch/pc", ["s": keyword, "type": 10, "limit": limit, "offset": offset, "total": true])
+        }
+        try Self.checkCode(obj, fallback: L("搜索失败"))
+        let result = obj["result"] as? [String: Any] ?? [:]
+        let rows = result["albums"] as? [[String: Any]] ?? []
+        var out: [NeteaseAlbum] = []
+        for row in rows {
+            let id = ncmStr(row["id"])
+            let name = ncmStr(row["name"])
+            guard !id.isEmpty, !name.isEmpty else { continue }
+            let artists = row["artists"] as? [[String: Any]] ?? []
+            let artist = artists.compactMap { ncmStr($0["name"]) }.filter { !$0.isEmpty }.joined(separator: " / ")
+            let pic = ncmHTTPS(ncmStr(row["picUrl"]).isEmpty ? ncmStr(row["blurPicUrl"]) : ncmStr(row["picUrl"]))
+            out.append(NeteaseAlbum(id: id, name: name, pic: pic, artist: artist,
+                                    songCount: max(ncmInt(row["size"]), ncmInt(row["songCount"]))))
+        }
+        let total = max(ncmInt(result["albumCount"]), out.count)
+        return (out, total)
+    }
+
+    func searchMVs(keywords: String, limit: Int = 30, offset: Int = 0) async throws -> (mvs: [NeteaseMV], total: Int) {
+        let keyword = keywords.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !keyword.isEmpty else { return ([], 0) }
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/cloudsearch", ["keywords": keyword, "type": "1004", "limit": "\(limit)", "offset": "\(offset)"])
+        } else {
+            obj = try await post("/api/cloudsearch/pc", ["s": keyword, "type": 1004, "limit": limit, "offset": offset, "total": true])
+        }
+        try Self.checkCode(obj, fallback: L("搜索失败"))
+        let result = obj["result"] as? [String: Any] ?? [:]
+        let rows = result["mvs"] as? [[String: Any]] ?? []
+        var out: [NeteaseMV] = []
+        for row in rows {
+            let id = ncmStr(row["id"])
+            let name = ncmStr(row["name"])
+            guard !id.isEmpty, !name.isEmpty else { continue }
+            let artists = row["artists"] as? [[String: Any]] ?? []
+            var artist = artists.compactMap { ncmStr($0["name"]) }.filter { !$0.isEmpty }.joined(separator: " / ")
+            if artist.isEmpty { artist = ncmStr(row["artistName"]) }
+            let pic = ncmHTTPS(ncmStr(row["cover"]).isEmpty ? ncmStr(row["picUrl"]) : ncmStr(row["cover"]))
+            out.append(NeteaseMV(id: id, name: name, pic: pic, artist: artist,
+                                 playCount: ncmInt(row["playCount"]),
+                                 duration: ncmInt(row["duration"])))
+        }
+        let total = max(ncmInt(result["mvCount"]), out.count)
+        return (out, total)
+    }
+
+    func mvURL(id: String) async throws -> String {
+        let mvId = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !mvId.isEmpty else { return "" }
+        let numericId: Any = Int(mvId) ?? mvId
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/mv/url", ["id": mvId, "r": "1080"])
+        } else {
+            obj = try await post("/api/mv/url", ["id": numericId, "r": 1080])
+        }
+        try Self.checkCode(obj, fallback: L("获取播放地址失败"))
+        let data = obj["data"] as? [String: Any] ?? obj
+        return ncmHTTPS(ncmStr(data["url"]))
+    }
+
     func artistDetail(id: String) async throws -> NeteaseArtist? {
         let artistId = id.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !artistId.isEmpty else { return nil }
@@ -608,21 +736,30 @@ final class NeteaseSession: ObservableObject {
         if artist.briefDesc.isEmpty {
             artist.briefDesc = ncmStr(data["briefDesc"])
         }
-        // 粉丝数 / 关注数
-        do {
-            let followObj: [String: Any]
-            if !activeRemoteBase.isEmpty {
-                followObj = try await remoteCall("/artist/follow/count", ["id": artistId])
-            } else {
-                followObj = try await post("/api/artist/follow/count", ["id": numericId])
+        // 粉丝数量（兼容新旧接口路径与字段名）
+        if artist.fansCount <= 0 {
+            let followPaths = ["/artist/follow/count/get", "/artist/follow/count"]
+            for path in followPaths {
+                do {
+                    let followObj: [String: Any]
+                    if !activeRemoteBase.isEmpty {
+                        followObj = try await remoteCall(path, ["id": artistId])
+                    } else {
+                        followObj = try await post("/api" + path, ["id": numericId])
+                    }
+                    let fans = Self.findFansCount(followObj)
+                    if fans > 0 {
+                        artist.fansCount = fans
+                        if let fdata = followObj["data"] as? [String: Any] {
+                            let online = max(ncmInt(fdata["onlineCount"]), ncmInt(fdata["listenerCount"]))
+                            if online > 0 { artist.onlineCount = online }
+                        }
+                        break
+                    }
+                } catch {
+                    continue
+                }
             }
-            let fdata = followObj["data"] as? [String: Any] ?? followObj
-            let fans = max(ncmInt(fdata["fansCnt"]), max(ncmInt(fdata["fansCount"]), ncmInt(fdata["followCnt"])))
-            if fans > 0 { artist.fansCount = fans }
-            let online = max(ncmInt(fdata["onlineCount"]), ncmInt(fdata["listenerCount"]))
-            if online > 0 { artist.onlineCount = online }
-        } catch {
-            // 粉丝数接口失败不影响主信息
         }
         return artist
     }
