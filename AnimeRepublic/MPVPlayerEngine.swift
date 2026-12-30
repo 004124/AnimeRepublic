@@ -51,6 +51,7 @@ final class MPVPlayerEngine {
     private var wasPlayingBeforeBackground = false
     private var activeURL: String?
     private var activeAudioURL: String?
+    private var pendingAudioURL: String?
     private var activeHeaders: [String: String] = [:]
     private var activeSpeed: Double = 1
     private var lastLayerSize = CGSize.zero
@@ -257,6 +258,7 @@ final class MPVPlayerEngine {
         setDouble("speed", speed)
         applyAspectMode(pendingAspectMode)
         setFlag("pause", false)
+        pendingAudioURL = audioURL
 
         var args: [String?] = [url, "replace", "-1"]
         if startTime > 1.5 {
@@ -266,8 +268,6 @@ final class MPVPlayerEngine {
         if status < 0 {
             let message = String(cString: mpv_error_string(status))
             DispatchQueue.main.async { [weak self] in self?.onError?(message) }
-        } else if let audioURL, !audioURL.isEmpty {
-            _ = command("audio-add", args: [audioURL, "select", "Bilibili Audio", "und"])
         }
         _ = ctx
     }
@@ -410,6 +410,17 @@ final class MPVPlayerEngine {
                     DispatchQueue.main.async { self.onLoadingChanged?(true) }
                 case MPV_EVENT_FILE_LOADED:
                     DispatchQueue.main.async { self.onLoadingChanged?(false) }
+                    if let audio = self.pendingAudioURL, !audio.isEmpty {
+                        self.pendingAudioURL = nil
+                        self.queue.async { [weak self] in
+                            guard let self else { return }
+                            let status = self.command("audio-add", args: [audio, "select", "Bilibili Audio", "und"])
+                            if status < 0 {
+                                let message = String(cString: mpv_error_string(status))
+                                DispatchQueue.main.async { self.onError?(message) }
+                            }
+                        }
+                    }
                 case MPV_EVENT_END_FILE:
                     if let raw = event.pointee.data {
                         let end = raw.assumingMemoryBound(to: mpv_event_end_file.self).pointee
