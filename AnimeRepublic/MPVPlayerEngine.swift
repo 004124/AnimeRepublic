@@ -38,6 +38,18 @@ private let mpvWakeupCallback: @convention(c) (UnsafeMutableRawPointer?) -> Void
 
 // MARK: - libmpv 播放引擎（vo=gpu-next + MoltenVK / Metal）
 
+struct VideoTechnicalInfo: Equatable {
+    var width: Int = 0
+    var height: Int = 0
+    var fileSize: Int64 = 0
+    var containerFormat: String = ""
+    var videoCodec: String = ""
+    var pixelFormat: String = ""
+    var fps: Double = 0
+    var videoBitrate: Int64 = 0
+    var audioCodec: String = ""
+}
+
 final class MPVPlayerEngine {
     let metalLayer = MPVMetalLayer()
     private var mpv: OpaquePointer?
@@ -64,6 +76,7 @@ final class MPVPlayerEngine {
     var onError: ((String) -> Void)?
     var onEOF: (() -> Void)?
     var onVideoAspect: ((Double) -> Void)?
+    var onVideoInfo: ((VideoTechnicalInfo) -> Void)?
 
     init() {
         metalLayer.contentsScale = UIScreen.main.nativeScale
@@ -410,6 +423,7 @@ final class MPVPlayerEngine {
                     DispatchQueue.main.async { self.onLoadingChanged?(true) }
                 case MPV_EVENT_FILE_LOADED:
                     DispatchQueue.main.async { self.onLoadingChanged?(false) }
+                    self.emitVideoInfo()
                     if let audio = self.pendingAudioURL, !audio.isEmpty {
                         self.pendingAudioURL = nil
                         self.queue.async { [weak self] in
@@ -419,6 +433,9 @@ final class MPVPlayerEngine {
                                 let message = String(cString: mpv_error_string(status))
                                 DispatchQueue.main.async { self.onError?(message) }
                             }
+                        }
+                        self.queue.asyncAfter(deadline: .now() + 0.9) { [weak self] in
+                            self?.emitVideoInfo()
                         }
                     }
                 case MPV_EVENT_END_FILE:
@@ -436,6 +453,52 @@ final class MPVPlayerEngine {
                 }
             }
         }
+    }
+
+    // MARK: 视频技术信息
+
+    private func getInt64Property(_ name: String) -> Int64 {
+        guard let ctx = mpv else { return 0 }
+        var value: Int64 = 0
+        if mpv_get_property(ctx, name, MPV_FORMAT_INT64, &value) >= 0 { return value }
+        return 0
+    }
+
+    private func getDoubleProperty(_ name: String) -> Double {
+        guard let ctx = mpv else { return 0 }
+        var value: Double = 0
+        if mpv_get_property(ctx, name, MPV_FORMAT_DOUBLE, &value) >= 0 { return value }
+        return 0
+    }
+
+    private func getStringProperty(_ name: String) -> String {
+        guard let ctx = mpv else { return "" }
+        var ptr: UnsafeMutablePointer<CChar>?
+        if mpv_get_property(ctx, name, MPV_FORMAT_STRING, &ptr) >= 0, let p = ptr {
+            let value = String(cString: p)
+            mpv_free(UnsafeMutableRawPointer(p))
+            return value
+        }
+        return ""
+    }
+
+    private func readVideoInfo() -> VideoTechnicalInfo {
+        var info = VideoTechnicalInfo()
+        info.width = Int(getInt64Property("video-params/w"))
+        info.height = Int(getInt64Property("video-params/h"))
+        info.fileSize = getInt64Property("file-size")
+        info.containerFormat = getStringProperty("file-format")
+        info.videoCodec = getStringProperty("video-codec")
+        info.pixelFormat = getStringProperty("video-format")
+        info.fps = getDoubleProperty("container-fps")
+        info.videoBitrate = getInt64Property("video-bitrate")
+        info.audioCodec = getStringProperty("audio-codec")
+        return info
+    }
+
+    private func emitVideoInfo() {
+        let info = readVideoInfo()
+        DispatchQueue.main.async { [weak self] in self?.onVideoInfo?(info) }
     }
 }
 

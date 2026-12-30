@@ -96,6 +96,7 @@ final class AnimePlayerViewModel: ObservableObject {
     @Published var liveIndex: Int
     @Published var resolvedURL: String = ""
     @Published var isPortraitVideo: Bool?
+    @Published var videoInfo: VideoTechnicalInfo?
 
     var onSaveProgress: ((Double, Double, Int, Bool) -> Void)?
 
@@ -143,6 +144,9 @@ final class AnimePlayerViewModel: ObservableObject {
             if self?.isPortraitVideo != portrait {
                 self?.isPortraitVideo = portrait
             }
+        }
+        mpv.onVideoInfo = { [weak self] info in
+            self?.videoInfo = info
         }
         hideTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             self?.hideTick()
@@ -308,6 +312,7 @@ final class AnimePlayerViewModel: ObservableObject {
         currentTime = 0
         duration = 0
         isPortraitVideo = nil
+        videoInfo = nil
         mpv.stopPlayback()
 
         Task {
@@ -625,6 +630,14 @@ struct AnimePlayerView: View {
                 .padding(.top, 10)
                 .padding(.trailing, 14)
         }
+        .overlay(alignment: .topLeading) {
+            if PlayerPrefs.showVideoInfo, let info = vm.videoInfo {
+                videoInfoOverlay(info)
+                    .padding(.top, 64)
+                    .padding(.leading, 14)
+                    .allowsHitTesting(false)
+            }
+        }
         .overlay(alignment: .trailing) {
             lockEdgeControl
                 .padding(.trailing, 14)
@@ -676,6 +689,113 @@ struct AnimePlayerView: View {
     private var resolutionBadgeText: String {
         guard PlayerPrefs.showResolution else { return "" }
         return PlayerPrefs.resolutionLabel(source: request.source, url: vm.resolvedURL)
+    }
+
+    // MARK: 视频详情悬浮面板
+
+    private func videoInfoOverlay(_ info: VideoTechnicalInfo) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 4) {
+                Image(systemName: "info.circle.fill")
+                    .font(AnimeFont.fixed(size: 10.5))
+                Text(L("视频详情"))
+                    .font(AnimeFont.fixed(size: 11))
+                    .fontWeight(.bold)
+            }
+            .foregroundStyle(.white)
+            .padding(.bottom, 2)
+
+            infoRow(L("分辨率"), resolutionText(info))
+            infoRow(L("大小"), fileSizeText(info.fileSize))
+            infoRow(L("格式"), formatText(info.containerFormat))
+            infoRow(L("编码"), codecText(info.videoCodec))
+            infoRow(L("帧率"), fpsText(info.fps))
+            infoRow(L("码率"), bitrateText(info.videoBitrate))
+            if !info.audioCodec.isEmpty {
+                infoRow(L("音轨"), codecText(info.audioCodec))
+            }
+            if !info.pixelFormat.isEmpty {
+                infoRow(L("像素格式"), info.pixelFormat)
+            }
+        }
+        .font(AnimeFont.fixed(size: 10.5))
+        .foregroundStyle(.white.opacity(0.90))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 7)
+        .background(.black.opacity(0.58), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.6)
+        }
+    }
+
+    private func infoRow(_ title: String, _ value: String) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            Text(title)
+                .foregroundStyle(.white.opacity(0.55))
+                .frame(width: 46, alignment: .leading)
+            Text(value)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+    }
+
+    private func resolutionText(_ info: VideoTechnicalInfo) -> String {
+        guard info.width > 0, info.height > 0 else { return "—" }
+        return "\(info.width) × \(info.height)"
+    }
+
+    private func fileSizeText(_ bytes: Int64) -> String {
+        guard bytes > 0 else { return "—" }
+        let units = ["B", "KB", "MB", "GB", "TB"]
+        var value = Double(bytes)
+        var idx = 0
+        while value >= 1024 && idx < units.count - 1 {
+            value /= 1024
+            idx += 1
+        }
+        return (idx == 0 ? String(format: "%.0f", value) : String(format: "%.2f", value)) + " " + units[idx]
+    }
+
+    private func formatText(_ raw: String) -> String {
+        let text = raw.lowercased()
+        guard !text.isEmpty else { return "—" }
+        if text.contains("mp4") || text.contains("mov") || text.contains("m4a") { return "MP4" }
+        if text.contains("matroska") || text.contains("webm") { return "MKV / WebM" }
+        if text.contains("mpegts") { return "MPEG-TS" }
+        if text.contains("flv") { return "FLV" }
+        if text.contains("avi") { return "AVI" }
+        return raw
+    }
+
+    private func codecText(_ raw: String) -> String {
+        let text = raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return "—" }
+        if text.contains("h264") || text.contains("avc") { return "H.264 (AVC)" }
+        if text.contains("hevc") || text.contains("h265") { return "H.265 (HEVC)" }
+        if text.contains("av1") { return "AV1" }
+        if text.contains("vp9") { return "VP9" }
+        if text.contains("vp8") { return "VP8" }
+        if text.contains("aac") { return "AAC" }
+        if text.contains("opus") { return "Opus" }
+        if text.contains("flac") { return "FLAC" }
+        if text.contains("ac3") || text.contains("eac3") { return "AC-3 / E-AC-3" }
+        return raw
+    }
+
+    private func fpsText(_ fps: Double) -> String {
+        guard fps > 0, fps.isFinite else { return "—" }
+        return String(format: "%.2f fps", fps)
+    }
+
+    private func bitrateText(_ bitrate: Int64) -> String {
+        guard bitrate > 0 else { return "—" }
+        let mbps = Double(bitrate) / 1_000_000.0
+        if mbps >= 1 {
+            return String(format: "%.2f Mbps", mbps)
+        }
+        return String(format: "%.0f kbps", Double(bitrate) / 1000.0)
     }
 
     private var controlsOverlay: some View {
