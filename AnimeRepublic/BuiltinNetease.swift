@@ -698,6 +698,33 @@ final class NeteaseSession: ObservableObject {
         return (out, total)
     }
 
+    func albumDetail(id: String) async throws -> (album: NeteaseAlbum, songs: [NeteaseSong]) {
+        let albumId = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !albumId.isEmpty else {
+            throw AnimeError.message(L("获取专辑详情失败"))
+        }
+        let obj: [String: Any]
+        if !activeRemoteBase.isEmpty {
+            obj = try await remoteCall("/album", ["id": albumId])
+        } else {
+            obj = try await post("/api/v1/album/\(albumId)", [:])
+        }
+        try Self.checkCode(obj, fallback: L("获取专辑详情失败"))
+        let rows = obj["songs"] as? [[String: Any]] ?? []
+        let songs = rows.compactMap { Self.mapSong($0) }
+        let alb = obj["album"] as? [String: Any] ?? [:]
+        let artists = alb["artists"] as? [[String: Any]] ?? []
+        let artistName = artists.compactMap { ncmStr($0["name"]) }.filter { !$0.isEmpty }.joined(separator: " / ")
+        let albumName = ncmStr(alb["name"])
+        let picRaw = ncmStr(alb["picUrl"]).isEmpty ? ncmStr(alb["blurPicUrl"]) : ncmStr(alb["picUrl"])
+        let album = NeteaseAlbum(id: albumId,
+                                 name: albumName.isEmpty ? albumId : albumName,
+                                 pic: ncmHTTPS(picRaw),
+                                 artist: artistName,
+                                 songCount: max(ncmInt(alb["size"]), songs.count))
+        return (album, songs)
+    }
+
     func mvURL(id: String) async throws -> String {
         let mvId = id.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !mvId.isEmpty else { return "" }

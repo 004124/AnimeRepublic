@@ -152,6 +152,7 @@ struct NeteaseMusicSearchView: View {
     @State private var mvTotal = 0
     @State private var mvOffset = 0
     @State private var selectedPlaylist: NeteasePlaylist?
+    @State private var selectedAlbum: NeteaseAlbum?
     @State private var mvRequest: PlayRequest?
     @State private var mvLoadingId: String?
 
@@ -207,6 +208,10 @@ struct NeteaseMusicSearchView: View {
         }
         .fullScreenCover(item: $selectedPlaylist) { playlist in
             NeteasePlaylistSongsView(playlist: playlist)
+                .environmentObject(library)
+        }
+        .fullScreenCover(item: $selectedAlbum) { album in
+            NeteaseAlbumDetailView(album: album)
                 .environmentObject(library)
         }
         .fullScreenCover(item: $mvRequest) { req in
@@ -343,7 +348,6 @@ struct NeteaseMusicSearchView: View {
                 kindTab(title: L("歌手"), count: artistTotal, kind: .artists)
                 kindTab(title: L("歌单"), count: playlistTotal, kind: .playlists)
                 kindTab(title: L("专辑"), count: albumTotal, kind: .albums)
-                kindTab(title: L("MV"), count: mvTotal, kind: .mvs)
             }
             .padding(.horizontal, 4)
         }
@@ -602,7 +606,12 @@ struct NeteaseMusicSearchView: View {
         } else {
             VStack(spacing: 0) {
                 ForEach(albums) { item in
-                    albumRow(item)
+                    Button {
+                        selectedAlbum = item
+                    } label: {
+                        albumRow(item)
+                    }
+                    .buttonStyle(.plain)
                     if item.id != albums.last?.id {
                         Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 0.6).padding(.leading, 68)
                     }
@@ -648,8 +657,12 @@ struct NeteaseMusicSearchView: View {
                 }
             }
             Spacer(minLength: 4)
+            Image(systemName: "chevron.right")
+                .font(AnimeFont.fixed(size: 12))
+                .foregroundStyle(Color.primary.opacity(0.28))
         }
         .padding(.vertical, 9)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder
@@ -799,9 +812,25 @@ struct NeteaseMusicSearchView: View {
                 .foregroundStyle(Color.primary.opacity(0.45))
                 .padding(.top, 48)
         } else {
-            NeteaseSongGrid(songs: songs) { song in
-                musicRequest = makeNeteaseMusicRequest(song)
+            VStack(spacing: 0) {
+                ForEach(songs) { song in
+                    Button {
+                        musicRequest = makeNeteaseMusicRequest(song)
+                    } label: {
+                        searchSongRow(song)
+                    }
+                    .buttonStyle(.plain)
+                    if song.id != songs.last?.id {
+                        Rectangle()
+                            .fill(Color.primary.opacity(0.07))
+                            .frame(height: 0.6)
+                            .padding(.leading, 52)
+                    }
+                }
             }
+            .padding(.horizontal, 12)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
             if loadingMore {
                 ProgressView().padding(.vertical, 10)
             } else if songs.count < total {
@@ -817,6 +846,44 @@ struct NeteaseMusicSearchView: View {
                     .padding(.vertical, 6)
             }
         }
+    }
+
+    private func searchSongRow(_ song: NeteaseSong) -> some View {
+        HStack(spacing: 10) {
+            NeteaseSquareCover(urlString: song.pic, corner: 8)
+                .frame(width: 42, height: 42)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    Text(song.name)
+                        .font(AnimeFont.fixed(size: 13))
+                        .foregroundStyle(Color.primary.opacity(0.92))
+                        .lineLimit(1)
+                    if song.fee == 1 {
+                        Text("VIP")
+                            .font(AnimeFont.fixed(size: 8))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(Color.orange.opacity(0.82), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+                    }
+                }
+                Text(song.artist.isEmpty ? L("未知歌手") : song.artist)
+                    .font(AnimeFont.fixed(size: 11))
+                    .foregroundStyle(Color.primary.opacity(0.48))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Text(durationString(song.duration))
+                .font(AnimeFont.fixed(size: 10.5))
+                .foregroundStyle(Color.primary.opacity(0.40))
+        }
+        .padding(.vertical, 9)
+        .contentShape(Rectangle())
+    }
+
+    private func durationString(_ ms: Int) -> String {
+        let total = max(0, ms) / 1000
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 
     private func performSearch(reset: Bool) async {
@@ -902,22 +969,10 @@ struct NeteaseMusicSearchView: View {
                 albumTotal = res.total
             }
         } catch { otherError = error.localizedDescription }
-        do {
-            let res = try await session.searchMVs(keywords: key, limit: pageSize, offset: reset ? 0 : mvOffset)
-            await MainActor.run {
-                if reset { mvs = res.mvs }
-                else {
-                    let existing = Set(mvs.map(\.id))
-                    mvs.append(contentsOf: res.mvs.filter { !existing.contains($0.id) })
-                }
-                mvOffset = mvs.count
-                mvTotal = res.total
-            }
-        } catch { otherError = error.localizedDescription }
         await MainActor.run {
             loading = false
             loadingMore = false
-            if songs.isEmpty && artists.isEmpty && playlists.isEmpty && albums.isEmpty && mvs.isEmpty {
+            if songs.isEmpty && artists.isEmpty && playlists.isEmpty && albums.isEmpty {
                 errorText = songError ?? artistError ?? otherError
             }
             if reset { saveSearchHistory(key) }
@@ -1128,7 +1183,6 @@ struct NeteaseArtistDetailView: View {
     @State private var freeOnly = false
     @State private var sortDescending = false
     @State private var tipText: String?
-    @State private var showMessages = false
 
     private var topSafeInset: CGFloat {
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.top ?? 47
@@ -1229,10 +1283,6 @@ struct NeteaseArtistDetailView: View {
                     .environment(\.layoutDirection, .leftToRight)
             }
         }
-        .sheet(isPresented: $showMessages) {
-            ArtistMessageSheet(artist: display)
-                .environment(\.font, AnimeFont.fixed(size: 15))
-        }
     }
 
     // MARK: 顶部沉浸背景
@@ -1302,9 +1352,9 @@ struct NeteaseArtistDetailView: View {
                     .buttonStyle(.plain)
 
                     Button {
-                        showMessages = true
+                        showTip(L("感谢支持"))
                     } label: {
-                        Text(L("私信"))
+                        Text(L("支持"))
                             .font(AnimeFont.fixed(size: 14))
                             .fontWeight(.semibold)
                             .foregroundStyle(.white)
@@ -1729,5 +1779,280 @@ struct ArtistMessageSheet: View {
         messages.append(text)
         UserDefaults.standard.set(messages, forKey: storageKey)
         input = ""
+    }
+}
+
+// MARK: - 专辑详情（深色沉浸式）
+
+struct NeteaseAlbumDetailView: View {
+    let album: NeteaseAlbum
+
+    @ObservedObject private var session = NeteaseSession.shared
+    @ObservedObject private var music = MusicPlayerViewModel.shared
+    @EnvironmentObject private var library: AnimeLibrary
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var detail: NeteaseAlbum?
+    @State private var songs: [NeteaseSong] = []
+    @State private var loading = true
+    @State private var errorText: String?
+    @State private var musicRequest: MusicPlayRequest?
+    @State private var showNowPlaying = false
+    @State private var bannerImage: UIImage?
+
+    private var topSafeInset: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.top ?? 47
+    }
+
+    private var display: NeteaseAlbum { detail ?? album }
+
+    private var durationText: String {
+        let seconds = songs.reduce(0.0) { $0 + Double(max(0, $1.duration)) } / 1000.0
+        guard seconds > 0 else { return L("暂无时长") }
+        let minutes = Int(seconds / 60)
+        if minutes >= 60 { return "\(minutes / 60) \(L("小时")) \(minutes % 60) \(L("分钟"))" }
+        return "\(max(1, minutes)) \(L("分钟"))"
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .top) {
+                Color.black.ignoresSafeArea()
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        hero(width: geo.size.width, height: max(430, geo.size.height * 0.48))
+                        songSection
+                            .padding(.bottom, music.hasSession ? 96 : 40)
+                    }
+                    .frame(width: geo.size.width, alignment: .top)
+                }
+                .ignoresSafeArea(edges: [.top, .bottom])
+                .clipped()
+                topNav
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
+        }
+        .ignoresSafeArea(edges: [.top, .bottom])
+        .background(Color.black)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if music.hasSession {
+                MusicMiniPlayerView(vm: music) { showNowPlaying = true }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 6)
+                    .background(Color.black.opacity(0.82).ignoresSafeArea(edges: .bottom))
+            }
+        }
+        .preferredColorScheme(.dark)
+        .environment(\.font, AnimeFont.fixed(size: 15))
+        .task { await load() }
+        .task(id: display.pic) {
+            guard !display.pic.isEmpty else { bannerImage = nil; return }
+            bannerImage = await AnimeImageLoader.shared.load(display.pic, maxPixel: 1200)
+        }
+        .fullScreenCover(item: $musicRequest) { req in
+            MusicPlayerView(request: req, onClose: { musicRequest = nil })
+                .environmentObject(library)
+                .environment(\.layoutDirection, .leftToRight)
+        }
+        .fullScreenCover(isPresented: $showNowPlaying) {
+            if music.hasSession {
+                MusicPlayerView(request: music.request, onClose: { showNowPlaying = false })
+                    .environmentObject(library)
+                    .environment(\.layoutDirection, .leftToRight)
+            }
+        }
+    }
+
+    private func hero(width: CGFloat, height: CGFloat) -> some View {
+        ZStack(alignment: .bottom) {
+            Color.black
+            if let bannerImage {
+                Image(uiImage: bannerImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: width, height: height)
+                    .clipped()
+                    .blur(radius: 18)
+                    .opacity(0.72)
+            }
+            LinearGradient(
+                stops: [
+                    .init(color: Color.black.opacity(0.16), location: 0.0),
+                    .init(color: Color.black.opacity(0.36), location: 0.38),
+                    .init(color: Color.black.opacity(0.82), location: 0.68),
+                    .init(color: Color.black, location: 0.88),
+                    .init(color: Color.black, location: 1.0)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            VStack(spacing: 10) {
+                NeteaseCoverView(urlString: display.pic, size: 132, corner: 16)
+                    .shadow(color: .black.opacity(0.45), radius: 16, y: 6)
+                Text(display.name)
+                    .font(AnimeFont.fixed(size: 22))
+                    .fontWeight(.bold)
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.72)
+                Text(display.artist.isEmpty ? L("未知歌手") : display.artist)
+                    .font(AnimeFont.fixed(size: 13))
+                    .foregroundStyle(.white.opacity(0.68))
+                    .lineLimit(1)
+                Text("\(songs.count) \(L("首歌曲")) · \(durationText)")
+                    .font(AnimeFont.fixed(size: 11.5))
+                    .foregroundStyle(.white.opacity(0.50))
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
+        }
+        .frame(width: width, height: height)
+        .clipped()
+    }
+
+    private var topNav: some View {
+        HStack {
+            AnimeNavCircleButton(icon: "chevron.left", liquidGlass: true) { dismiss() }
+            Spacer()
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .padding(.horizontal, 16)
+        .padding(.top, topSafeInset + 6)
+    }
+
+    private var songSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Button {
+                    playAll()
+                } label: {
+                    Image(systemName: "play.fill")
+                        .font(AnimeFont.fixed(size: 14))
+                        .foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .background(AnimeColor.blue, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(songs.isEmpty)
+                Text(L("播放全部"))
+                    .font(AnimeFont.fixed(size: 15))
+                    .fontWeight(.bold)
+                    .foregroundStyle(.white)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+
+            if loading && songs.isEmpty {
+                VStack(spacing: 10) {
+                    ProgressView().tint(.white)
+                    Text(L("正在加载专辑详情…"))
+                        .font(AnimeFont.fixed(size: 12))
+                        .foregroundStyle(.white.opacity(0.55))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 36)
+            } else if let errorText, songs.isEmpty {
+                VStack(spacing: 12) {
+                    Text(errorText)
+                        .font(AnimeFont.fixed(size: 13))
+                        .foregroundStyle(.white.opacity(0.65))
+                        .multilineTextAlignment(.center)
+                    Button(L("重试")) { Task { await load() } }
+                        .font(AnimeFont.fixed(size: 13))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 22)
+                        .padding(.vertical, 8)
+                        .background(AnimeColor.blue, in: Capsule())
+                        .buttonStyle(.plain)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 36)
+            } else if songs.isEmpty {
+                Text(L("暂无歌曲"))
+                    .font(AnimeFont.fixed(size: 13))
+                    .foregroundStyle(.white.opacity(0.48))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 36)
+            } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+                        Button {
+                            play(startIndex: index)
+                        } label: {
+                            songRow(index: index, song: song)
+                        }
+                        .buttonStyle(.plain)
+                        if index < songs.count - 1 {
+                            Rectangle().fill(Color.white.opacity(0.06)).frame(height: 0.6).padding(.leading, 60)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func songRow(index: Int, song: NeteaseSong) -> some View {
+        HStack(spacing: 10) {
+            Text("\(index + 1)")
+                .font(AnimeFont.fixed(size: 11.5))
+                .foregroundStyle(.white.opacity(0.40))
+                .frame(width: 20, alignment: .leading)
+            NeteaseSquareCover(urlString: song.pic, corner: 8)
+                .frame(width: 42, height: 42)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(song.name)
+                    .font(AnimeFont.fixed(size: 13))
+                    .foregroundStyle(.white.opacity(0.95))
+                    .lineLimit(1)
+                Text(song.artist.isEmpty ? L("未知歌手") : song.artist)
+                    .font(AnimeFont.fixed(size: 11))
+                    .foregroundStyle(.white.opacity(0.48))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Text(durationString(song.duration))
+                .font(AnimeFont.fixed(size: 10.5))
+                .foregroundStyle(.white.opacity(0.40))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .contentShape(Rectangle())
+    }
+
+    private func playAll() {
+        guard let req = makeNeteaseMusicRequest(songs: songs, startIndex: 0) else { return }
+        musicRequest = req
+    }
+
+    private func play(startIndex: Int) {
+        guard let req = makeNeteaseMusicRequest(songs: songs, startIndex: startIndex) else { return }
+        musicRequest = req
+    }
+
+    private func load() async {
+        await MainActor.run {
+            loading = true
+            errorText = nil
+        }
+        do {
+            let res = try await session.albumDetail(id: album.id)
+            await MainActor.run {
+                if !res.album.name.isEmpty { detail = res.album }
+                songs = res.songs
+                loading = false
+            }
+        } catch {
+            await MainActor.run {
+                errorText = error.localizedDescription
+                loading = false
+            }
+        }
+    }
+
+    private func durationString(_ ms: Int) -> String {
+        let total = max(0, ms) / 1000
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 }
