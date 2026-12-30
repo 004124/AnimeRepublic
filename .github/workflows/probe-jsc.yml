@@ -9,11 +9,14 @@ jobs:
       - name: jsc-test
         run: |
           JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc
-          ls -l $JSC || true
           cat > /tmp/t.js <<'EOF'
-          var request = function(){ return ''; };
-          var $js = { toString: function(f){ return f.toString(); } };
-          var console = { log: function(){ print([].slice.call(arguments).join(' ')); } };
-          try { load('probe_hanju.js'); print('LOADED', rule.class_name, rule.class_url); } catch(e) { print('ERROR', e, e.stack); }
+          load('AnimeRepublic/AnimeRepublic/Resources/drpy_all.js');
+          var logs=[];
+          var _log=console.log; console.log=function(){ logs.push([].slice.call(arguments).join(' ')); };
+          var req=function(url,obj){ return {content:'',headers:{},code:0,url:String(url)}; };
+          var src=readFile('probe_hanju.js');
+          try { __drpy.init(src); print('INIT_OK'); } catch(e) { print('INIT_ERR', e, e.stack); }
+          try { var hh=__drpy.home(true); print('HOME_OK', hh); } catch(e) { print('HOME_ERR', e, e.stack); }
+          print('LOGS', logs.slice(-20).join(' || '));
           EOF
           $JSC /tmp/t.js
