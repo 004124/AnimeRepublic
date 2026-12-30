@@ -60,6 +60,7 @@ struct AnimeMoreView: View {
                 switch route {
                 case .search: AnimeSearchView()
                 case .detail(let item): AnimeDetailView(item: item)
+                case .resume(let item): AnimeDetailView(item: item, autoResume: true)
                 }
             }
         }
