@@ -155,6 +155,7 @@ struct NeteaseMusicSearchView: View {
     @State private var selectedAlbum: NeteaseAlbum?
     @State private var mvRequest: PlayRequest?
     @State private var mvLoadingId: String?
+    @State private var mvError: String?
 
     private let pageSize = 30
     private enum MusicSearchKind { case songs, artists, playlists, albums, mvs }
@@ -217,6 +218,11 @@ struct NeteaseMusicSearchView: View {
         .fullScreenCover(item: $mvRequest) { req in
             AnimePlayerView(request: req)
                 .environmentObject(library)
+        }
+        .alert(L("提示"), isPresented: Binding(get: { mvError != nil }, set: { if !$0 { mvError = nil } })) {
+            Button(L("知道了")) { mvError = nil }
+        } message: {
+            Text(mvError ?? "")
         }
     }
 
@@ -348,6 +354,7 @@ struct NeteaseMusicSearchView: View {
                 kindTab(title: L("歌手"), count: artistTotal, kind: .artists)
                 kindTab(title: L("歌单"), count: playlistTotal, kind: .playlists)
                 kindTab(title: L("专辑"), count: albumTotal, kind: .albums)
+                kindTab(title: L("MV"), count: mvTotal, kind: .mvs)
             }
             .padding(.horizontal, 4)
         }
@@ -755,7 +762,10 @@ struct NeteaseMusicSearchView: View {
             let url = try await session.mvURL(id: mv.id)
             await MainActor.run {
                 mvLoadingId = nil
-                guard !url.isEmpty else { return }
+                guard !url.isEmpty else {
+                    mvError = L("获取播放地址失败")
+                    return
+                }
                 let source = AnimeSource(id: "netease-mv-\(mv.id)",
                                          name: L("网易云音乐"),
                                          play: "netease-mv",
@@ -773,7 +783,7 @@ struct NeteaseMusicSearchView: View {
         } catch {
             await MainActor.run {
                 mvLoadingId = nil
-                errorText = error.localizedDescription
+                mvError = error.localizedDescription
             }
         }
     }
@@ -969,10 +979,22 @@ struct NeteaseMusicSearchView: View {
                 albumTotal = res.total
             }
         } catch { otherError = error.localizedDescription }
+        do {
+            let res = try await session.searchMVs(keywords: key, limit: pageSize, offset: reset ? 0 : mvOffset)
+            await MainActor.run {
+                if reset { mvs = res.mvs }
+                else {
+                    let existing = Set(mvs.map(\.id))
+                    mvs.append(contentsOf: res.mvs.filter { !existing.contains($0.id) })
+                }
+                mvOffset = mvs.count
+                mvTotal = res.total
+            }
+        } catch { otherError = error.localizedDescription }
         await MainActor.run {
             loading = false
             loadingMore = false
-            if songs.isEmpty && artists.isEmpty && playlists.isEmpty && albums.isEmpty {
+            if songs.isEmpty && artists.isEmpty && playlists.isEmpty && albums.isEmpty && mvs.isEmpty {
                 errorText = songError ?? artistError ?? otherError
             }
             if reset { saveSearchHistory(key) }

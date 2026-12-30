@@ -725,19 +725,52 @@ final class NeteaseSession: ObservableObject {
         return (album, songs)
     }
 
+    private static func extractMVURL(_ obj: [String: Any]) -> String {
+        let data = obj["data"] as? [String: Any] ?? obj
+        var url = ncmStr(data["url"])
+        if url.isEmpty, let nested = data["data"] as? [String: Any] {
+            url = ncmStr(nested["url"])
+        }
+        if url.isEmpty, let brs = data["brs"] as? [String: Any] {
+            for key in ["1080", "720", "480", "240"] {
+                if let item = brs[key] as? [String: Any], !ncmStr(item["url"]).isEmpty {
+                    url = ncmStr(item["url"])
+                    break
+                }
+            }
+        }
+        return ncmHTTPS(url)
+    }
+
     func mvURL(id: String) async throws -> String {
         let mvId = id.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !mvId.isEmpty else { return "" }
+        guard !mvId.isEmpty else { throw AnimeError.message(L("获取播放地址失败")) }
         let numericId: Any = Int(mvId) ?? mvId
-        let obj: [String: Any]
         if !activeRemoteBase.isEmpty {
-            obj = try await remoteCall("/mv/url", ["id": mvId, "r": "1080"])
-        } else {
-            obj = try await post("/api/mv/url", ["id": numericId, "r": 1080])
+            let obj = try await remoteCall("/mv/url", ["id": mvId, "r": "1080"])
+            try Self.checkCode(obj, fallback: L("获取播放地址失败"))
+            let url = Self.extractMVURL(obj)
+            if !url.isEmpty { return url }
         }
-        try Self.checkCode(obj, fallback: L("获取播放地址失败"))
-        let data = obj["data"] as? [String: Any] ?? obj
-        return ncmHTTPS(ncmStr(data["url"]))
+        // 1) eapi 接口（部分账号/地区可用）
+        do {
+            let obj = try await post("/api/mv/url", ["id": numericId, "r": 1080])
+            if ncmInt(obj["code"]) == 200 || obj["data"] != nil {
+                let url = Self.extractMVURL(obj)
+                if !url.isEmpty { return url }
+            }
+        } catch {}
+        // 2) weapi 接口（MV 地址主要走 weapi）
+        for r in [1080, 720, 480, 240] {
+            do {
+                let obj = try await weapiPost("/api/mv/url", ["id": numericId, "r": r])
+                if ncmInt(obj["code"]) == 200 || obj["data"] != nil {
+                    let url = Self.extractMVURL(obj)
+                    if !url.isEmpty { return url }
+                }
+            } catch { continue }
+        }
+        throw AnimeError.message(L("获取播放地址失败"))
     }
 
     func artistDetail(id: String) async throws -> NeteaseArtist? {
