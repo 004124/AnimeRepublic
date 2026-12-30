@@ -9,11 +9,10 @@ jobs:
         run: |
           set +e
           UA="Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)"
-          curl -sS --max-time 20 -A "$UA" -o home.html -w "home %{http_code} %{size_download}\n" "https://hanju-vod.com/"
-          curl -sS --max-time 20 -A "$UA" -H "X-Requested-With: XMLHttpRequest" -H "Referer: https://hanju-vod.com/" -o ajax.json -w "ajax %{http_code} %{size_download}\n" "https://hanju-vod.com/ajax/data.html?mid=1&page=1"
-          curl -sS --max-time 20 -A "$UA" -H "X-Requested-With: XMLHttpRequest" -H "Referer: https://hanju-vod.com/" -o suggest.json -w "suggest %{http_code} %{size_download}\n" "https://hanju-vod.com/ajax/suggest.html?mid=1&wd=%E6%B5%8B%E8%AF%95"
+          curl -sSL --max-time 20 -A "$UA" -o home.html -w "home %{http_code} %{size_download} %{url_effective}\n" "https://hanju-vod.com/"
+          curl -sSL --max-time 20 -A "$UA" -H "X-Requested-With: XMLHttpRequest" -H "Referer: https://hanju-vod.com/" -o ajax.json -w "ajax %{http_code} %{size_download} %{url_effective}\n" "https://hanju-vod.com/ajax/data.html?mid=1&page=1"
+          curl -sSL --max-time 20 -A "$UA" -H "X-Requested-With: XMLHttpRequest" -H "Referer: https://hanju-vod.com/" -o suggest.json -w "suggest %{http_code} %{size_download} %{url_effective}\n" "https://hanju-vod.com/ajax/suggest.html?mid=1&wd=%E6%B5%8B%E8%AF%95"
           ls -l home.html ajax.json suggest.json
-          head -c 300 home.html
           
       - uses: actions/upload-artifact@v4
         with:
