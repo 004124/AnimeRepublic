@@ -5,25 +5,20 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: probe
+      - name: fetch
         run: |
-          python3 - <<'PYEOF'
-          import urllib.request
-          tests=[
-           ("baidu","Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)",{}),
-           ("wechat","Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 MicroMessenger/8.0.40",{}),
-           ("xff","Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0",{"X-Forwarded-For":"114.114.114.114","X-Real-IP":"114.114.114.114"}),
-           ("cf","Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0",{"CF-Connecting-IP":"114.114.114.114"}),
-           ("empty","",{}),
-           ("goog","Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",{})
-          ]
-          for name,ua,extra in tests:
-           try:
-            hh={"User-Agent":ua};hh.update(extra)
-            req=urllib.request.Request("https://hanju-vod.com/",headers=hh)
-            r=urllib.request.urlopen(req,timeout=6)
-            b=r.read();print(name,r.status,len(b),b[:100])
-           except Exception as e:
-            print(name,repr(e))
+          set +e
+          UA="Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)"
+          curl -sS --max-time 20 -A "$UA" -o home.html -w "home %{http_code} %{size_download}\n" "https://hanju-vod.com/"
+          curl -sS --max-time 20 -A "$UA" -H "X-Requested-With: XMLHttpRequest" -H "Referer: https://hanju-vod.com/" -o ajax.json -w "ajax %{http_code} %{size_download}\n" "https://hanju-vod.com/ajax/data.html?mid=1&page=1"
+          curl -sS --max-time 20 -A "$UA" -H "X-Requested-With: XMLHttpRequest" -H "Referer: https://hanju-vod.com/" -o suggest.json -w "suggest %{http_code} %{size_download}\n" "https://hanju-vod.com/ajax/suggest.html?mid=1&wd=%E6%B5%8B%E8%AF%95"
+          ls -l home.html ajax.json suggest.json
+          head -c 300 home.html
           
-          PYEOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hanju-site
+          path: |
+            home.html
+            ajax.json
+            suggest.json
