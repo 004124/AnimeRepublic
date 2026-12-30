@@ -812,7 +812,7 @@ struct ContinueWatchingCard: View {
             Spacer(minLength: 4)
 
             Button(action: onContinue) {
-                Text(L("继续观看"))
+                Text(L("继续观看按钮"))
                     .font(AnimeFont.s(size: 13.5, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
