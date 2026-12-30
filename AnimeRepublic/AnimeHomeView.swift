@@ -132,7 +132,6 @@ struct AnimeHomeView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .toolbar(.visible, for: .tabBar)
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
                 case .search:

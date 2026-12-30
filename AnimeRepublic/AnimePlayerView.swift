@@ -28,6 +28,44 @@ struct LiveChannelRef: Hashable {
     let group: String
 }
 
+// MARK: - 播放直链解析（播放器与详情页复制共用）
+
+enum AnimeURLResolver {
+    static func resolve(source: AnimeSource, index: Int, vid: String) async throws -> String {
+        let episode = source.episodes.indices.contains(index) ? source.episodes[index] : ""
+        let play = source.play
+        let quality = source.quality
+        if !source.drpyExt.isEmpty {
+            let epId = source.directURLs.indices.contains(index)
+                ? source.directURLs[index]
+                : (source.episodes.indices.contains(index) ? source.episodes[index] : episode)
+            return try await DrpyEngine.shared.playURL(ext: source.drpyExt, flag: source.play, id: epId)
+        }
+        if source.directURLs.indices.contains(index) {
+            let raw = source.directURLs[index]
+            if raw.hasPrefix("sinzar://") {
+                let s = String(raw.dropFirst("sinzar://".count))
+                let parts = s.split(separator: "/").map(String.init)
+                let movieID = parts.first ?? vid
+                let setIndex = parts.count > 1 ? (Int(parts[1]) ?? index + 1) : index + 1
+                return try await BuiltinSinzar.resolvePlayURL(movieID: movieID, setIndex: setIndex)
+            }
+            if raw.hasPrefix("koznak://") {
+                let rest = String(raw.dropFirst("koznak://".count))
+                let parts = rest.split(separator: "/", maxSplits: 1).map(String.init)
+                let videoID = parts.first ?? vid
+                let epIndex = parts.count > 1 ? (Int(parts[1]) ?? index) : index
+                return try await BuiltinKoznak.resolvePlayURL(videoID: videoID, index: epIndex)
+            }
+            if raw.hasPrefix("kuwo:") {
+                return try await BuiltinHanxiaoquan.playURL(songId: String(raw.dropFirst(5)))
+            }
+            return raw
+        }
+        return try await AnimeAPI.resolvePlayURL(vid: vid, play: play, episode: episode, quality: quality)
+    }
+}
+
 // MARK: - 播放器视图模型
 
 final class AnimePlayerViewModel: ObservableObject {
@@ -241,44 +279,10 @@ final class AnimePlayerViewModel: ObservableObject {
 
     /// 解析当前集的实际播放地址（drpy / 内置源 / kuwo / 直链 / 默认 API）
     private func resolveURLString(index: Int) async throws -> String {
-        let episode = request.source.episodes[index]
-        let vid = request.animeId
-        let play = request.source.play
-        let quality = request.source.quality
-
         if request.isLive, request.liveChannels.indices.contains(liveIndex) {
             return request.liveChannels[liveIndex].url
         }
-        if !request.source.drpyExt.isEmpty {
-            let epId = request.source.directURLs.indices.contains(index)
-                ? request.source.directURLs[index]
-                : (request.source.episodes.indices.contains(index) ? request.source.episodes[index] : episode)
-            return try await DrpyEngine.shared.playURL(ext: request.source.drpyExt,
-                                                       flag: request.source.play,
-                                                       id: epId)
-        }
-        if request.source.directURLs.indices.contains(index) {
-            let raw = request.source.directURLs[index]
-            if raw.hasPrefix("sinzar://") {
-                let s = String(raw.dropFirst("sinzar://".count))
-                let parts = s.split(separator: "/").map(String.init)
-                let movieID = parts.first ?? vid
-                let setIndex = parts.count > 1 ? (Int(parts[1]) ?? index + 1) : index + 1
-                return try await BuiltinSinzar.resolvePlayURL(movieID: movieID, setIndex: setIndex)
-            }
-            if raw.hasPrefix("koznak://") {
-                let rest = String(raw.dropFirst("koznak://".count))
-                let parts = rest.split(separator: "/", maxSplits: 1).map(String.init)
-                let videoID = parts.first ?? vid
-                let epIndex = parts.count > 1 ? (Int(parts[1]) ?? index) : index
-                return try await BuiltinKoznak.resolvePlayURL(videoID: videoID, index: epIndex)
-            }
-            if raw.hasPrefix("kuwo:") {
-                return try await BuiltinHanxiaoquan.playURL(songId: String(raw.dropFirst(5)))
-            }
-            return raw
-        }
-        return try await AnimeAPI.resolvePlayURL(vid: vid, play: play, episode: episode, quality: quality)
+        return try await AnimeURLResolver.resolve(source: request.source, index: index, vid: request.animeId)
     }
 
     private func load(index: Int, resume: Double) {

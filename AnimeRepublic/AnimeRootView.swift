@@ -33,7 +33,10 @@ final class AppChromeState: ObservableObject {
 
 /// 从详情页返回首页时立即恢复底部系统 TabBar，消除系统自带的延迟淡入动画
 enum AnimeTabBarFix {
-    static func forceVisible() {
+    static func forceVisible() { setTabBar(visible: true) }
+    static func forceHidden() { setTabBar(visible: false) }
+
+    private static func setTabBar(visible: Bool) {
         let apply: () -> Void = {
             let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             for scene in scenes {
@@ -48,10 +51,10 @@ enum AnimeTabBarFix {
                         if let tab = vc as? UITabBarController {
                             let bar = tab.tabBar
                             UIView.performWithoutAnimation {
-                                bar.isHidden = false
-                                bar.alpha = 1
+                                bar.isHidden = !visible
+                                bar.alpha = visible ? 1 : 0
                                 bar.layer.removeAllAnimations()
-                                bar.isUserInteractionEnabled = true
+                                bar.isUserInteractionEnabled = visible
                                 tab.view.setNeedsLayout()
                                 tab.view.layoutIfNeeded()
                             }

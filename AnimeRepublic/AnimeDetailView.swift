@@ -25,6 +25,9 @@ struct AnimeDetailView: View {
     @State private var coverImage: UIImage?
     @State private var posterAverage: UIColor?
     @State private var chromeToken = UUID().uuidString
+    @State private var copyingLinks = false
+    @State private var showBatchCopy = false
+    @State private var batchSelection = Set<Int>()
 
     private let epColumns = [GridItem(.adaptive(minimum: 78), spacing: 8)]
 
@@ -154,8 +157,8 @@ struct AnimeDetailView: View {
                     AnimeNavCircleButton(icon: "chevron.left", liquidGlass: true) { dismiss() }
                     Spacer()
                     if store.remoteCopyMovieEnabled {
-                        AnimeNavCircleButton(icon: "doc.on.doc", liquidGlass: true) {
-                            copyMovieLink()
+                        AnimeNavCircleButton(icon: copyingLinks ? "hourglass" : "doc.on.doc", liquidGlass: true) {
+                            copyMovieLinks()
                         }
                         .accessibilityLabel("复制影片链接")
                     }
@@ -191,38 +194,148 @@ struct AnimeDetailView: View {
             coverImage = img
             if let img { posterAverage = averageUIColor(img) } else { posterAverage = nil }
         }
-        .onAppear { AppChromeState.shared.hideDock(chromeToken) }
+        .sheet(isPresented: $showBatchCopy) {
+            EpisodeBatchCopySheet(
+                episodes: currentSource?.episodes ?? [],
+                selected: $batchSelection,
+                copying: copyingLinks,
+                onCopy: { indices in
+                    showBatchCopy = false
+                    copyMovieLinks(indices: indices)
+                }
+            )
+        }
+        .onAppear {
+            AppChromeState.shared.hideDock(chromeToken)
+            AnimeTabBarFix.forceHidden()
+        }
         .onDisappear {
             AppChromeState.shared.showDock(chromeToken)
             AnimeTabBarFix.forceVisible()
         }
     }
 
-    // MARK: 复制影片链接
+    // MARK: 复制影片播放直链
 
-    private func copyMovieLink() {
-        let name = detail?.name ?? item.name
-        let pic = detail?.pic ?? item.pic
-        let link = movieDeepLink(name: name, pic: pic)
-        let text = "影片昵称：\(name)\n封面链接：\(pic)\n影片链接：\(link)"
-        UIPasteboard.general.string = text
-        toast.show("已复制影片链接")
+    private func copyMovieLinks(indices: [Int]? = nil) {
+        guard !copyingLinks else { return }
+        guard let source = currentSource, !source.episodes.isEmpty else {
+            toast.show("正在加载播放线路，请稍后再试")
+            return
+        }
+        let picked = (indices ?? Array(source.episodes.indices)).filter { source.episodes.indices.contains($0) }
+        guard !picked.isEmpty else {
+            toast.show("请先选择要复制的剧集")
+            return
+        }
+        copyingLinks = true
+        toast.show("正在解析播放直链…")
+        let vid = item.id
+        Task {
+            let pairs = await resolveDirectLinks(source: source, indices: picked, vid: vid)
+            await MainActor.run {
+                copyingLinks = false
+                guard !pairs.isEmpty else {
+                    toast.show("播放直链解析失败，请稍后重试")
+                    return
+                }
+                let name = detail?.name ?? item.name
+                let pic = detail?.pic ?? item.pic
+                let text = buildCopyText(name: name, pic: pic, links: pairs)
+                UIPasteboard.general.string = text
+                let failed = picked.count - pairs.count
+                if failed > 0 {
+                    toast.show("已复制 \(pairs.count) 集播放直链，\(failed) 集解析失败")
+                } else {
+                    toast.show("已复制 \(pairs.count) 集播放直链")
+                }
+            }
+        }
     }
 
-    private func movieDeepLink(name: String, pic: String) -> String {
-        var comps = URLComponents()
-        comps.scheme = "greasy"
-        comps.host = "detail"
-        var query: [URLQueryItem] = [
-            URLQueryItem(name: "id", value: item.id),
-            URLQueryItem(name: "name", value: name),
-            URLQueryItem(name: "pic", value: pic)
+    private func resolveDirectLinks(source: AnimeSource, indices: [Int], vid: String) async -> [(Int, String)] {
+        var resolved: [Int: String] = [:]
+        await withTaskGroup(of: (Int, String?).self) { group in
+            var next = 0
+            let workerCount = min(5, indices.count)
+            for _ in 0..<workerCount {
+                let idx = indices[next]
+                next += 1
+                group.addTask {
+                    do {
+                        let url = try await AnimeURLResolver.resolve(source: source, index: idx, vid: vid)
+                        return (idx, url)
+                    } catch {
+                        return (idx, nil)
+                    }
+                }
+            }
+            for await item in group {
+                if let url = item.1 { resolved[item.0] = url }
+                if next < indices.count {
+                    let idx = indices[next]
+                    next += 1
+                    group.addTask {
+                        do {
+                            let url = try await AnimeURLResolver.resolve(source: source, index: idx, vid: vid)
+                            return (idx, url)
+                        } catch {
+                            return (idx, nil)
+                        }
+                    }
+                }
+            }
+        }
+        return indices.compactMap { idx in resolved[idx].map { (idx, $0) } }
+    }
+
+    private func buildCopyText(name: String, pic: String, links: [(Int, String)]) -> String {
+        var lines = [
+            "影片昵称：\(name)",
+            "封面链接：\(pic)",
+            "影片链接："
         ]
-        if !item.siteSubID.isEmpty { query.append(URLQueryItem(name: "siteSubID", value: item.siteSubID)) }
-        if !item.siteKey.isEmpty { query.append(URLQueryItem(name: "siteKey", value: item.siteKey)) }
-        if !item.siteName.isEmpty { query.append(URLQueryItem(name: "siteName", value: item.siteName)) }
-        comps.queryItems = query
-        return comps.url?.absoluteString ?? "greasy://detail?id=\(item.id)"
+        for (idx, url) in links {
+            lines.append("\(chineseEpisodeLabel(idx + 1))：\(url)")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private func chineseEpisodeLabel(_ number: Int) -> String {
+        "第\(chineseNumber(number))集"
+    }
+
+    private func chineseNumber(_ value: Int) -> String {
+        let digits = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"]
+        guard value > 0 else { return "\(value)" }
+        if value < 10 { return digits[value] }
+        if value < 20 {
+            return "十" + (value % 10 == 0 ? "" : digits[value % 10])
+        }
+        if value < 100 {
+            let tens = value / 10, ones = value % 10
+            return digits[tens] + "十" + (ones == 0 ? "" : digits[ones])
+        }
+        if value < 1000 {
+            let hundreds = value / 100, rem = value % 100
+            var text = digits[hundreds] + "百"
+            if rem == 0 { return text }
+            if rem < 10 { return text + "零" + digits[rem] }
+            if rem < 20 { return text + "一十" + (rem % 10 == 0 ? "" : digits[rem % 10]) }
+            return text + digits[rem / 10] + "十" + (rem % 10 == 0 ? "" : digits[rem % 10])
+        }
+        if value < 10000 {
+            let thousands = value / 1000, rem = value % 1000
+            var text = digits[thousands] + "千"
+            if rem == 0 { return text }
+            if rem < 100 {
+                if rem < 10 { return text + "零" + digits[rem] }
+                if rem < 20 { return text + "零一十" + (rem % 10 == 0 ? "" : digits[rem % 10]) }
+                return text + "零" + digits[rem / 10] + "十" + (rem % 10 == 0 ? "" : digits[rem % 10])
+            }
+            return text + chineseNumber(rem)
+        }
+        return "\(value)"
     }
 
     // MARK: 全屏头部背景（上半清晰海报 → 下半模糊延伸 → 海报取色底色）
@@ -551,6 +664,25 @@ struct AnimeDetailView: View {
                         .background(Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0).opacity(0.12), in: Capsule())
                     }
                     .buttonStyle(.plain)
+
+                    if store.remoteCopyMovieEnabled {
+                        Button {
+                            batchSelection = Set(source.episodes.indices)
+                            showBatchCopy = true
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "checklist")
+                                    .font(AnimeFont.s(size: 10.5, weight: .bold))
+                                Text("批量复制")
+                                    .font(AnimeFont.s(size: 12, weight: .semibold))
+                            }
+                            .foregroundStyle(Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0).opacity(0.12), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
 
@@ -763,5 +895,101 @@ struct AnimeDetailView: View {
     private func shortTime(_ sec: Double) -> String {
         let s = Int(max(0, sec))
         return String(format: "%d:%02d", s / 60, s % 60)
+    }
+}
+
+// MARK: - 批量选择剧集复制直链
+
+struct EpisodeBatchCopySheet: View {
+    let episodes: [String]
+    @Binding var selected: Set<Int>
+    let copying: Bool
+    let onCopy: ([Int]) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    private let columns = [GridItem(.adaptive(minimum: 92), spacing: 8)]
+    private let accent = Color(red: 10.0 / 255.0, green: 252.0 / 255.0, blue: 131.0 / 255.0)
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                HStack {
+                    Button(selected.count == episodes.count ? "取消全选" : "全选") {
+                        if selected.count == episodes.count {
+                            selected.removeAll()
+                        } else {
+                            selected = Set(episodes.indices)
+                        }
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(accent)
+                    Spacer()
+                    Text("已选 \(selected.count) / \(episodes.count) 集")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color.primary.opacity(0.55))
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+
+                ScrollView(showsIndicators: false) {
+                    LazyVGrid(columns: columns, spacing: 8) {
+                        ForEach(episodes.indices, id: \.self) { idx in
+                            let isOn = selected.contains(idx)
+                            Button {
+                                if isOn { selected.remove(idx) } else { selected.insert(idx) }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                                        .font(.system(size: 13, weight: .semibold))
+                                    Text(episodes[idx])
+                                        .font(.system(size: 12, weight: isOn ? .bold : .medium))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.7)
+                                }
+                                .foregroundStyle(isOn ? accent : Color.primary.opacity(0.82))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 40)
+                                .background(Color.primary.opacity(isOn ? 0.09 : 0.05),
+                                            in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .strokeBorder(isOn ? accent.opacity(0.5) : Color.primary.opacity(0.10), lineWidth: 0.8)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(16)
+                }
+
+                Button {
+                    onCopy(selected.sorted())
+                } label: {
+                    HStack(spacing: 7) {
+                        if copying { ProgressView().tint(.white) }
+                        Image(systemName: "doc.on.doc.fill")
+                        Text(copying ? "正在解析播放直链…" : "复制选中剧集直链（\(selected.count)）")
+                    }
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                    .background((selected.isEmpty || copying) ? Color.gray.opacity(0.45) : accent,
+                                in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(selected.isEmpty || copying)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 14)
+            }
+            .navigationTitle("批量选择复制")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
