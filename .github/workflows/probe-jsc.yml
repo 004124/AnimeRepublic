@@ -1,0 +1,19 @@
+name: probe-jsc
+on:
+  workflow_dispatch:
+jobs:
+  t:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: jsc-test
+        run: |
+          JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc
+          ls -l $JSC || true
+          cat > /tmp/t.js <<'EOF'
+          var request = function(){ return ''; };
+          var $js = { toString: function(f){ return f.toString(); } };
+          var console = { log: function(){ print([].slice.call(arguments).join(' ')); } };
+          try { load('probe_hanju.js'); print('LOADED', rule.class_name, rule.class_url); } catch(e) { print('ERROR', e, e.stack); }
+          EOF
+          $JSC /tmp/t.js
