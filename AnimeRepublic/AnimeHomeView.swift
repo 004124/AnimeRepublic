@@ -29,6 +29,22 @@ private extension View {
     }
 }
 
+private struct AnimeTopBlurView: UIViewRepresentable {
+    let progress: CGFloat
+
+    func makeUIView(context: Context) -> UIVisualEffectView {
+        let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+        view.isUserInteractionEnabled = false
+        view.alpha = max(0, min(1, progress))
+        return view
+    }
+
+    func updateUIView(_ view: UIVisualEffectView, context: Context) {
+        view.effect = UIBlurEffect(style: .systemUltraThinMaterialDark)
+        view.alpha = max(0, min(1, progress))
+    }
+}
+
 struct AnimeHomeView: View {
     @EnvironmentObject private var store: SubscriptionStore
     @EnvironmentObject private var library: AnimeLibrary
@@ -89,7 +105,7 @@ struct AnimeHomeView: View {
                     ScrollView(showsIndicators: false) {
                         GeometryReader { proxy in
                             Color.clear.preference(key: HomeScrollOffsetKey.self,
-                                                   value: proxy.frame(in: .global).minY)
+                                                   value: proxy.frame(in: .named("homeScroll")).minY)
                         }
                         .frame(height: 0)
                         LazyVStack(spacing: 0) {
@@ -104,17 +120,15 @@ struct AnimeHomeView: View {
                         .padding(.bottom, 120)
                     }
                     .refreshable { await reload() }
+                    .coordinateSpace(name: "homeScroll")
                     .animeZeroTopContentMargin()
                     .onPreferenceChange(HomeScrollOffsetKey.self) { y in
-                        let baseline = homeTopY ?? y
-                        if homeTopY == nil {
-                            DispatchQueue.main.async { homeTopY = y }
-                        }
-                        let offset = y - baseline
-                        // 向上滚动 8pt 后开始淡入原生毛玻璃，滚动 64pt 后完全不透明；向下滑回时反向淡出
+                        // 命名坐标空间内直接读取内容顶部相对滚动容器顶部的偏移
+                        let offset = y
+                        // 向上滚动 8pt 后开始淡入原生毛玻璃，滚动到约 64pt 后完全不透明；向下滑回时反向淡出
                         let progress = min(max((-offset - 8) / 56, 0), 1)
-                        if abs(progress - topBarBlurProgress) > 0.004 {
-                            DispatchQueue.main.async {
+                        DispatchQueue.main.async {
+                            if abs(progress - topBarBlurProgress) > 0.0005 {
                                 topBarBlurProgress = progress
                             }
                         }
@@ -297,9 +311,7 @@ struct AnimeHomeView: View {
         .frame(maxWidth: .infinity)
         .background {
             ZStack {
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .opacity(topBarBlurProgress)
+                AnimeTopBlurView(progress: topBarBlurProgress)
                 Color.black
                     .opacity(0.40 * topBarBlurProgress)
             }
