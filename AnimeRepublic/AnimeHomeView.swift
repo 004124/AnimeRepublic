@@ -119,8 +119,8 @@ private final class AnimeProgressiveBlurView: UIVisualEffectView {
         guard let filterClass = NSClassFromString("CAFilter") as? NSObject.Type,
               let filter = filterClass.perform(NSSelectorFromString("filterWithType:"), with: "variableBlur" as NSString)?.takeUnretainedValue() as? NSObject,
               let mask = AnimeProgressiveBlurMask.vertical(),
-              let backdropView = subviews.first(where: { String(describing: type(of: $0)).lowercased().contains("backdrop") }) ?? subviews.first,
-              let layer = backdropView.layer else { return }
+              let backdropView = subviews.first(where: { String(describing: type(of: $0)).lowercased().contains("backdrop") }) ?? subviews.first else { return }
+        let layer = backdropView.layer
 
         filter.setValue(maxBlurRadius, forKey: "inputRadius")
         filter.setValue(mask, forKey: "inputMaskImage")
