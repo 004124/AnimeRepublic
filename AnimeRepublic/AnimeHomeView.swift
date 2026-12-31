@@ -29,6 +29,59 @@ private extension View {
     }
 }
 
+private final class HomeScrollProbeView: UIView {
+    var onOffsetChange: ((CGFloat) -> Void)?
+    private weak var observedScrollView: UIScrollView?
+    private var observation: NSKeyValueObservation?
+
+    override func didMoveToSuperview() {
+        super.didMoveToSuperview()
+        DispatchQueue.main.async { [weak self] in self?.attachIfNeeded() }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        DispatchQueue.main.async { [weak self] in self?.attachIfNeeded() }
+    }
+
+    func attachIfNeeded() {
+        var current: UIView? = superview
+        while let view = current {
+            if let scrollView = view as? UIScrollView {
+                if observedScrollView !== scrollView {
+                    observation?.invalidate()
+                    observedScrollView = scrollView
+                    observation = scrollView.observe(\.contentOffset, options: [.initial, .new]) { [weak self] sv, _ in
+                        let offset = sv.contentOffset.y + sv.adjustedContentInset.top
+                        DispatchQueue.main.async {
+                            self?.onOffsetChange?(offset)
+                        }
+                    }
+                }
+                return
+            }
+            current = view.superview
+        }
+    }
+}
+
+private struct HomeScrollProbe: UIViewRepresentable {
+    let onOffsetChange: (CGFloat) -> Void
+
+    func makeUIView(context: Context) -> HomeScrollProbeView {
+        let view = HomeScrollProbeView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        view.onOffsetChange = onOffsetChange
+        return view
+    }
+
+    func updateUIView(_ view: HomeScrollProbeView, context: Context) {
+        view.onOffsetChange = onOffsetChange
+        view.attachIfNeeded()
+    }
+}
+
 private struct AnimeTopBlurView: UIViewRepresentable {
     let progress: CGFloat
 
@@ -114,34 +167,22 @@ struct AnimeHomeView: View {
                         }
                         .padding(.bottom, 120)
                         .background(
-                            GeometryReader { proxy in
-                                Color.clear.preference(key: HomeScrollOffsetKey.self,
-                                                       value: proxy.frame(in: .named("homeScroll")).minY)
-                            }
-                        )
-                    }
-                    .refreshable { await reload() }
-                    .coordinateSpace(name: "homeScroll")
-                    .animeZeroTopContentMargin()
-                    .onPreferenceChange(HomeScrollOffsetKey.self) { y in
-                        // 命名坐标空间内直接读取内容顶部相对滚动容器顶部的偏移
-                        let offset = y
-                        // 向上滚动 8pt 后开始淡入原生毛玻璃，滚动到约 64pt 后完全不透明；向下滑回时反向淡出
-                        let progress = min(max((-offset - 8) / 56, 0), 1)
-                        DispatchQueue.main.async {
-                            if abs(progress - topBarBlurProgress) > 0.0005 {
-                                topBarBlurProgress = progress
-                            }
-                        }
-                        let compact = offset < -6 || offset > 8
-                        if compact != dockState.compact {
-                            DispatchQueue.main.async {
+                            HomeScrollProbe { offset in
+                                // UIKit 滚动偏移：顶部为 0，向下浏览时递增
+                                let progress = min(max((offset - 8) / 56, 0), 1)
+                                if abs(progress - topBarBlurProgress) > 0.0005 {
+                                    topBarBlurProgress = progress
+                                }
+                                let compact = offset > 6
                                 if compact != dockState.compact {
                                     dockState.compact = compact
                                 }
                             }
-                        }
+                            .frame(width: 1, height: 1)
+                        )
                     }
+                    .refreshable { await reload() }
+                    .animeZeroTopContentMargin()
                     .ignoresSafeArea(edges: .top)
                     .frame(height: geo.size.height + topInset)
                     .offset(y: -topInset)
