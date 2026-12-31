@@ -348,8 +348,10 @@ struct AnimeHomeView: View {
     private func topCategoryButton(title: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(AnimeFont.s(size: 14, weight: active ? .bold : .medium))
+                .font(AnimeFont.s(size: 14))
+                .fontWeight(active ? .bold : .medium)
                 .foregroundStyle(active ? Color.white : Color.white.opacity(0.55))
+                .shadow(color: active ? Color.white.opacity(0.35) : .clear, radius: active ? 4 : 0)
                 .lineLimit(1)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
