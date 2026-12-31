@@ -1,5 +1,7 @@
 import SwiftUI
 import UIKit
+import QuartzCore
+import CoreImage.CIFilterBuiltins
 
 // MARK: - 首页路由
 
@@ -82,18 +84,78 @@ private struct HomeScrollProbe: UIViewRepresentable {
     }
 }
 
+// MARK: - 顶栏渐进模糊（仅作用于顶栏自身范围：底缘最弱 → 向上渐强，无渐变遮罩/黑色叠层/底部压线）
+
+private enum AnimeProgressiveBlurMask {
+    /// variableBlur 蒙版：顶部 alpha=1（最大模糊半径），底部 alpha=0（完全清晰）
+    static func vertical() -> CGImage? {
+        let width: CGFloat = 8
+        let height: CGFloat = 128
+        let gradient = CIFilter.linearGradient()
+        gradient.color0 = CIColor(red: 0, green: 0, blue: 0, alpha: 1)
+        gradient.color1 = CIColor(red: 0, green: 0, blue: 0, alpha: 0)
+        gradient.point0 = CGPoint(x: 0, y: height)
+        gradient.point1 = CGPoint(x: 0, y: 0)
+        guard let output = gradient.outputImage else { return nil }
+        return CIContext().createCGImage(output, from: CGRect(x: 0, y: 0, width: width, height: height))
+    }
+}
+
+private final class AnimeProgressiveBlurView: UIVisualEffectView {
+    private weak var backdropLayer: CALayer?
+
+    init(maxBlurRadius: CGFloat) {
+        super.init(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+        isUserInteractionEnabled = false
+        backgroundColor = .clear
+        applyVariableBlur(maxBlurRadius: maxBlurRadius)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private func applyVariableBlur(maxBlurRadius: CGFloat) {
+        guard let filterClass = NSClassFromString("CAFilter") as? NSObject.Type,
+              let filter = filterClass.perform(NSSelectorFromString("filterWithType:"), with: "variableBlur" as NSString)?.takeUnretainedValue() as? NSObject,
+              let mask = AnimeProgressiveBlurMask.vertical(),
+              let backdropView = subviews.first(where: { String(describing: type(of: $0)).lowercased().contains("backdrop") }) ?? subviews.first,
+              let layer = backdropView.layer else { return }
+
+        filter.setValue(maxBlurRadius, forKey: "inputRadius")
+        filter.setValue(mask, forKey: "inputMaskImage")
+        filter.setValue(true, forKey: "inputNormalizeEdges")
+
+        // 只用 variableBlur 替换系统材质滤镜，去掉材质调色层，避免出现透明→黑的渐变观感
+        layer.filters = [filter]
+        backdropLayer = layer
+        for subview in subviews where subview !== backdropView {
+            subview.alpha = 0
+        }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard let window, let backdropLayer else { return }
+        // 修复未模糊边缘的像素化
+        backdropLayer.setValue(window.traitCollection.displayScale, forKey: "scale")
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        // 不调用 super，避免系统材质视图在 trait 变化时崩溃
+    }
+}
+
 private struct AnimeTopBlurView: UIViewRepresentable {
     let progress: CGFloat
 
-    func makeUIView(context: Context) -> UIVisualEffectView {
-        let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
-        view.isUserInteractionEnabled = false
+    func makeUIView(context: Context) -> AnimeProgressiveBlurView {
+        let view = AnimeProgressiveBlurView(maxBlurRadius: 24)
         view.alpha = max(0, min(1, progress))
         return view
     }
 
-    func updateUIView(_ view: UIVisualEffectView, context: Context) {
-        view.effect = UIBlurEffect(style: .systemUltraThinMaterialDark)
+    func updateUIView(_ view: AnimeProgressiveBlurView, context: Context) {
         view.alpha = max(0, min(1, progress))
     }
 }
@@ -352,19 +414,9 @@ struct AnimeHomeView: View {
         }
         .frame(maxWidth: .infinity)
         .background {
-            ZStack {
-                AnimeTopBlurView(progress: topBarBlurProgress)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Color.black
-                    .opacity(0.40 * topBarBlurProgress)
-            }
-            .ignoresSafeArea(edges: .top)
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(Color.white.opacity(0.14 * topBarBlurProgress))
-                .frame(height: 0.6)
-                .ignoresSafeArea(edges: .horizontal)
+            AnimeTopBlurView(progress: topBarBlurProgress)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea(edges: .top)
         }
         .animation(.easeOut(duration: 0.08), value: topBarBlurProgress)
         // 维吾尔语 RTL 下保持 Logo 在左、分类与搜索在右
