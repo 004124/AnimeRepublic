@@ -103,11 +103,6 @@ struct AnimeHomeView: View {
                 ZStack(alignment: .top) {
                     Color(uiColor: .systemGroupedBackground).ignoresSafeArea(edges: .bottom)
                     ScrollView(showsIndicators: false) {
-                        GeometryReader { proxy in
-                            Color.clear.preference(key: HomeScrollOffsetKey.self,
-                                                   value: proxy.frame(in: .named("homeScroll")).minY)
-                        }
-                        .frame(height: 0)
                         LazyVStack(spacing: 0) {
                             if !items.isEmpty { carouselSection(width: geo.size.width) }
                             if !items.isEmpty && !continueWatchingRecords.isEmpty {
@@ -118,6 +113,12 @@ struct AnimeHomeView: View {
                                 .padding(.top, items.isEmpty ? barHeight + 12 : 16)
                         }
                         .padding(.bottom, 120)
+                        .background(
+                            GeometryReader { proxy in
+                                Color.clear.preference(key: HomeScrollOffsetKey.self,
+                                                       value: proxy.frame(in: .named("homeScroll")).minY)
+                            }
+                        )
                     }
                     .refreshable { await reload() }
                     .coordinateSpace(name: "homeScroll")
@@ -312,6 +313,7 @@ struct AnimeHomeView: View {
         .background {
             ZStack {
                 AnimeTopBlurView(progress: topBarBlurProgress)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Color.black
                     .opacity(0.40 * topBarBlurProgress)
             }
