@@ -46,7 +46,7 @@ struct AnimeHomeView: View {
     @State private var initialized = false
     @State private var carouselIndex = 0
     @State private var selectedTopCategory = "home"
-    @State private var topBarScrolled = false
+    @State private var topBarBlurProgress: CGFloat = 0
     @State private var path: [HomeRoute] = []
     @State private var loadedSiteIdentity = ""
     @State private var continueIndex = 0
@@ -111,9 +111,12 @@ struct AnimeHomeView: View {
                             DispatchQueue.main.async { homeTopY = y }
                         }
                         let offset = y - baseline
-                        let scrolled = offset < -8
-                        if scrolled != topBarScrolled {
-                            DispatchQueue.main.async { topBarScrolled = scrolled }
+                        // 向上滚动 8pt 后开始淡入原生毛玻璃，滚动 64pt 后完全不透明；向下滑回时反向淡出
+                        let progress = min(max((-offset - 8) / 56, 0), 1)
+                        if abs(progress - topBarBlurProgress) > 0.004 {
+                            DispatchQueue.main.async {
+                                topBarBlurProgress = progress
+                            }
                         }
                         let compact = offset < -6 || offset > 8
                         if compact != dockState.compact {
@@ -294,23 +297,21 @@ struct AnimeHomeView: View {
         .frame(maxWidth: .infinity)
         .background {
             ZStack {
-                if topBarScrolled {
-                    Rectangle().fill(.ultraThinMaterial)
-                    Color.black.opacity(0.40)
-                }
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .opacity(topBarBlurProgress)
+                Color.black
+                    .opacity(0.40 * topBarBlurProgress)
             }
             .ignoresSafeArea(edges: .top)
         }
         .overlay(alignment: .bottom) {
-            if topBarScrolled {
-                Rectangle()
-                    .fill(Color.white.opacity(0.14))
-                    .frame(height: 0.6)
-                    .ignoresSafeArea(edges: .horizontal)
-                    .transition(.opacity)
-            }
+            Rectangle()
+                .fill(Color.white.opacity(0.14 * topBarBlurProgress))
+                .frame(height: 0.6)
+                .ignoresSafeArea(edges: .horizontal)
         }
-        .animation(.easeInOut(duration: 0.2), value: topBarScrolled)
+        .animation(.easeOut(duration: 0.08), value: topBarBlurProgress)
         // 维吾尔语 RTL 下保持 Logo 在左、分类与搜索在右
         .environment(\.layoutDirection, .leftToRight)
     }
