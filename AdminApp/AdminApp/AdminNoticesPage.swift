@@ -28,7 +28,6 @@ struct AdminNoticesPage: View {
     @State private var eveningEnd = "23:59"
     @State private var deleteTarget: AdminNotice?
     @State private var editingNotice: AdminNotice?
-    @State private var noticeKind = "notice"
 
     var body: some View {
         let notices = store.state?.notices ?? []
@@ -59,92 +58,30 @@ struct AdminNoticesPage: View {
                 }
 
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("用途").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
-                    Picker("用途", selection: $noticeKind) {
-                        Text("普通通知").tag("notice")
-                        Text("开屏图片").tag("splash_image")
-                        Text("开屏 HTML").tag("splash_html")
-                    }
-                    .pickerStyle(.segmented)
-                    Text(noticeKind == "splash_image"
-                         ? "前端冷启动时全屏展示自定义图片，右上角显示 3 秒倒计时，可点跳过进入主页"
-                         : (noticeKind == "splash_html"
-                            ? "前端冷启动时全屏展示自定义 HTML 页面，右上角显示 3 秒倒计时，可点跳过进入主页"
-                            : "在消息中心 / 弹窗中展示的普通通知"))
-                        .font(.system(size: 11))
-                        .foregroundStyle(AdminTheme.muted)
-                }
-
-                if noticeKind == "splash_image" {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("开屏图片 URL（必填）").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
-                        TextField("https://example.com/splash.jpg", text: $popupIcon)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .adminField()
-                    }
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("点击图片跳转链接（可选）").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
-                        TextField("https://example.com", text: $updateURL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .adminField()
-                    }
-                } else if noticeKind == "splash_html" {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("HTML 源码（必填，支持 HTML / CSS / JS）").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
-                        ZStack(alignment: .topLeading) {
-                            if content.isEmpty {
-                                Text("<!DOCTYPE html>\n<html>…</html>")
-                                    .font(.system(size: 13, design: .monospaced))
-                                    .foregroundStyle(AdminTheme.muted.opacity(0.7))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 12)
-                            }
-                            TextEditor(text: $content)
-                                .font(.system(size: 13, design: .monospaced))
-                                .foregroundStyle(.white)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                                .scrollContentBackground(.hidden)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 5)
-                                .frame(minHeight: 220)
-                        }
-                        .background(AdminTheme.field, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.13), lineWidth: 1)
-                        )
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("通知内容").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
-                        ZStack(alignment: .topLeading) {
-                            if content.isEmpty {
-                                Text("输入要发送给用户的详细通知内容…")
-                                    .font(.system(size: 14))
-                                    .foregroundStyle(AdminTheme.muted.opacity(0.7))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 12)
-                            }
-                            TextEditor(text: $content)
+                    Text("通知内容").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
+                    ZStack(alignment: .topLeading) {
+                        if content.isEmpty {
+                            Text("输入要发送给用户的详细通知内容…")
                                 .font(.system(size: 14))
-                                .foregroundStyle(.white)
-                                .scrollContentBackground(.hidden)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 5)
-                                .frame(minHeight: 120)
+                                .foregroundStyle(AdminTheme.muted.opacity(0.7))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 12)
                         }
-                        .background(AdminTheme.field, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.13), lineWidth: 1)
-                        )
+                        TextEditor(text: $content)
+                            .font(.system(size: 14))
+                            .foregroundStyle(.white)
+                            .scrollContentBackground(.hidden)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 5)
+                            .frame(minHeight: 120)
                     }
+                    .background(AdminTheme.field, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.13), lineWidth: 1)
+                    )
                 }
 
-                if noticeKind == "notice" {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("通知类型").font(.system(size: 12)).foregroundStyle(AdminTheme.muted)
                     Picker("通知类型", selection: $isOfficial) {
@@ -256,7 +193,6 @@ struct AdminNoticesPage: View {
                         }
                     }
                 }
-                }
 
                 Button {
                     send()
@@ -268,7 +204,7 @@ struct AdminNoticesPage: View {
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(AdminPrimaryButtonStyle())
-                .disabled(sending || !formCanSubmit)
+                .disabled(sending || (title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
 
                 if let err = store.errorText, !err.isEmpty {
                     Text(err).font(.system(size: 12)).foregroundStyle(AdminTheme.danger)
@@ -313,27 +249,18 @@ struct AdminNoticesPage: View {
     }
 
     private func noticeCard(_ notice: AdminNotice) -> some View {
-        let style = notice.style ?? ""
-        let isSplashImage = style == "splash_image"
-        let isSplashHTML = style == "splash_html"
-        return VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
                 Text(notice.title)
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(AdminTheme.text)
                     .lineLimit(2)
                 AdminBadge(text: notice.active ? "生效中" : "已停用", style: notice.active ? .normal : .off)
-                if isSplashImage {
-                    AdminBadge(text: "开屏图片", style: .warn)
-                } else if isSplashHTML {
-                    AdminBadge(text: "开屏 HTML", style: .warn)
-                } else {
-                    AdminBadge(text: notice.isOfficialNotice ? "官方通知" : "普通通知", style: notice.isOfficialNotice ? .warn : .off)
-                }
+                AdminBadge(text: notice.isOfficialNotice ? "官方通知" : "普通通知", style: notice.isOfficialNotice ? .warn : .off)
                 if let v = notice.version, !v.isEmpty { AdminBadge(text: "版本 \(v)", style: .warn) }
                 if notice.force == true { AdminBadge(text: "强制更新", style: .danger) }
-                if notice.popup == true && !isSplashImage && !isSplashHTML { AdminBadge(text: "启动弹窗", style: .warn) }
-                if notice.popup == true && !isSplashImage && !isSplashHTML {
+                if notice.popup == true { AdminBadge(text: "启动弹窗", style: .warn) }
+                if notice.popup == true {
                     AdminBadge(text: notice.popupFrequency == "once" ? "仅一次" : (notice.popupFrequency == "daily" ? "每日一次" : (notice.popupFrequency == "content" ? "新内容展示" : "一直展示")), style: .off)
                 }
                 Spacer(minLength: 0)
@@ -343,21 +270,13 @@ struct AdminNoticesPage: View {
                     .font(.system(size: 11))
                     .foregroundStyle(AdminTheme.muted.opacity(0.8))
             }
-            if isSplashHTML {
-                Text("自定义 HTML 开屏页（\(decodeSplashHTML(notice.content).count) 字符）")
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(AdminTheme.text.opacity(0.86))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else if !notice.content.isEmpty {
+            if !notice.content.isEmpty {
                 Text(notice.content)
                     .font(.system(size: 12.5))
                     .foregroundStyle(AdminTheme.text.opacity(0.86))
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if isSplashImage, let icon = notice.icon, !icon.isEmpty {
-                Text("图片：\(icon)").font(.system(size: 10.5)).foregroundStyle(AdminTheme.muted).lineLimit(1)
             }
             if let url = notice.url, !url.isEmpty {
                 Text(url).font(.system(size: 10.5)).foregroundStyle(AdminTheme.muted).lineLimit(1)
@@ -416,22 +335,13 @@ struct AdminNoticesPage: View {
     private func beginEdit(_ notice: AdminNotice) {
         editingNotice = notice
         title = notice.title
-        let style = notice.style ?? ""
-        if style == "splash_image" || style == "splash_html" {
-            noticeKind = style
-            content = style == "splash_html" ? decodeSplashHTML(notice.content) : notice.content
-            popupNotice = false
-            popupStyle = "classic"
-        } else {
-            noticeKind = "notice"
-            content = notice.content
-            popupNotice = notice.popup == true
-            popupStyle = notice.style ?? "classic"
-        }
+        content = notice.content
         isOfficial = notice.isOfficialNotice
         updateURL = notice.url ?? ""
         updateVersion = notice.version ?? ""
         forceUpdate = notice.force == true
+        popupNotice = notice.popup == true
+        popupStyle = notice.style ?? "classic"
         popupIcon = notice.icon ?? ""
         cancelable = notice.cancelable ?? true
         showCancel = notice.showCancel ?? true
@@ -451,7 +361,6 @@ struct AdminNoticesPage: View {
 
     private func resetForm() {
         editingNotice = nil
-        noticeKind = "notice"
         title = ""
         content = ""
         isOfficial = false
@@ -480,52 +389,14 @@ struct AdminNoticesPage: View {
     private func send() {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let c = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard formCanSubmit else { return }
+        guard !t.isEmpty || !c.isEmpty else { return }
         sending = true
         Task {
             let link = updateURL.trimmingCharacters(in: .whitespacesAndNewlines)
             let ver = updateVersion.trimmingCharacters(in: .whitespacesAndNewlines)
-            let icon = popupIcon.trimmingCharacters(in: .whitespacesAndNewlines)
-            let finalStyle: String
-            let finalTitle: String
-            let finalContent: String
-            let finalIcon: String
-            let finalOfficial: Bool
-            let finalPopup: Bool
-            let finalVersion: String
-            let finalForce: Bool
-            switch noticeKind {
-            case "splash_image":
-                finalStyle = "splash_image"
-                finalTitle = t.isEmpty ? "开屏图片" : t
-                finalContent = c.isEmpty ? "开屏图片" : c
-                finalIcon = icon
-                finalOfficial = false
-                finalPopup = false
-                finalVersion = ""
-                finalForce = false
-            case "splash_html":
-                finalStyle = "splash_html"
-                finalTitle = t.isEmpty ? "开屏HTML" : t
-                finalContent = encodeSplashHTML(c)
-                finalIcon = ""
-                finalOfficial = false
-                finalPopup = false
-                finalVersion = ""
-                finalForce = false
-            default:
-                finalStyle = popupStyle
-                finalTitle = t.isEmpty ? "通知" : t
-                finalContent = c
-                finalIcon = icon
-                finalOfficial = isOfficial
-                finalPopup = popupNotice
-                finalVersion = ver
-                finalForce = forceUpdate
-            }
-            let ok = await store.addNotice(id: editingNotice?.id, title: finalTitle, content: finalContent, official: finalOfficial,
-                                           url: link, version: finalVersion, force: finalForce,
-                                           popup: finalPopup, style: finalStyle, icon: finalIcon,
+            let ok = await store.addNotice(id: editingNotice?.id, title: t.isEmpty ? "通知" : t, content: c, official: isOfficial,
+                                           url: link, version: ver, force: forceUpdate,
+                                           popup: popupNotice, style: popupStyle, icon: popupIcon.trimmingCharacters(in: .whitespacesAndNewlines),
                                            cancelable: cancelable, showCancel: showCancel,
                                            confirmText: confirmText, confirmAction: confirmAction, confirmValue: confirmValue,
                                            cancelText: cancelText, cancelAction: cancelAction, cancelValue: cancelValue,
@@ -538,33 +409,6 @@ struct AdminNoticesPage: View {
                     resetForm()
                 }
             }
-        }
-    }
-
-    private static let splashHTMLMarker = "@@SPLASH_HTML_B64@@"
-
-    private func encodeSplashHTML(_ html: String) -> String {
-        Self.splashHTMLMarker + Data(html.utf8).base64EncodedString()
-    }
-
-    private func decodeSplashHTML(_ content: String) -> String {
-        let raw = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard raw.hasPrefix(Self.splashHTMLMarker) else { return raw }
-        let b64 = String(raw.dropFirst(Self.splashHTMLMarker.count))
-        guard let data = Data(base64Encoded: b64), let text = String(data: data, encoding: .utf8) else { return raw }
-        return text
-    }
-
-    private var formCanSubmit: Bool {
-        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let c = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        switch noticeKind {
-        case "splash_image":
-            return !popupIcon.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        case "splash_html":
-            return !c.isEmpty
-        default:
-            return !t.isEmpty || !c.isEmpty
         }
     }
 }

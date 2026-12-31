@@ -128,7 +128,7 @@ let zhEn: [String: String] = [
     "在动漫详情页点「收藏」即可加入": "Tap Favorite on a detail page to add it here",
     "取消收藏": "Remove favorite", "播放历史": "History", "还没有播放记录": "No watch history",
     "随便点开一集动画，这里就会记住进度": "Play any episode and your progress will appear here",
-    "清空播放历史？": "Clear watch history?", "取消": "Cancel", "清空": "Clear", "跳过": "Skip",
+    "清空播放历史？": "Clear watch history?", "取消": "Cancel", "清空": "Clear",
     "清空后无法恢复，收藏不受影响。": "This cannot be undone. Favorites are not affected.",
     "继续观看": "Continue", "看到第 %d 集": "Watched Ep %d", "收藏记录": "Favorites", "外观": "Appearance",
     "批量复制": "Batch Copy", "批量选择复制": "Select & Copy", "全选": "Select All", "取消全选": "Deselect All",

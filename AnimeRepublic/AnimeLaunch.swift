@@ -1,133 +1,4 @@
 import SwiftUI
-import UIKit
-import WebKit
-
-// MARK: - 远程开屏页（后台配置：自定义图片 / 自定义 HTML，右上角 3 秒倒计时可跳过）
-
-struct RemoteSplashView: View {
-    let notice: RemoteNotice
-    var onFinish: () -> Void
-
-    @State private var remaining = 3
-    @State private var finished = false
-
-    private var topSafeInset: CGFloat {
-        UIApplication.shared.connectedScenes
-            .compactMap { ($0 as? UIWindowScene)?.keyWindow }
-            .first?.safeAreaInsets.top ?? 47
-    }
-
-    var body: some View {
-        ZStack(alignment: .topTrailing) {
-            Color.black.ignoresSafeArea()
-
-            splashContent
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
-                .ignoresSafeArea()
-
-            Button {
-                finish()
-            } label: {
-                Text("\(L("跳过")) \(max(remaining, 0))")
-                    .font(.system(size: 13, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 7)
-                    .background(Color.black.opacity(0.55), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.8))
-            }
-            .buttonStyle(.plain)
-            .contentShape(Capsule())
-            .padding(.top, topSafeInset + 8)
-            .padding(.trailing, 16)
-        }
-        .ignoresSafeArea()
-        .task(id: notice.id) {
-            await runCountdown()
-        }
-    }
-
-    @ViewBuilder
-    private var splashContent: some View {
-        if let urlString = notice.splashImageURL, let url = URL(string: urlString) {
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case .success(let image):
-                    image.resizable().scaledToFill()
-                case .failure:
-                    Color.black
-                case .empty:
-                    ZStack {
-                        Color.black
-                        ProgressView().tint(.white)
-                    }
-                @unknown default:
-                    Color.black
-                }
-            }
-        } else if let html = notice.splashHTML {
-            RemoteSplashWebView(html: html)
-        } else {
-            Color.black
-        }
-    }
-
-    @MainActor
-    private func runCountdown() async {
-        remaining = 3
-        finished = false
-        for _ in 0..<3 {
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-            if Task.isCancelled { return }
-            remaining -= 1
-            if remaining <= 0 {
-                finish()
-                return
-            }
-        }
-    }
-
-    @MainActor
-    private func finish() {
-        guard !finished else { return }
-        finished = true
-        onFinish()
-    }
-}
-
-private struct RemoteSplashWebView: UIViewRepresentable {
-    let html: String
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    func makeUIView(context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.allowsInlineMediaPlayback = true
-        config.defaultWebpagePreferences.allowsContentJavaScript = true
-        let web = WKWebView(frame: .zero, configuration: config)
-        web.isOpaque = false
-        web.backgroundColor = .black
-        web.scrollView.backgroundColor = .black
-        web.scrollView.contentInsetAdjustmentBehavior = .never
-        web.scrollView.showsVerticalScrollIndicator = false
-        web.scrollView.showsHorizontalScrollIndicator = false
-        web.navigationDelegate = context.coordinator
-        return web
-    }
-
-    func updateUIView(_ web: WKWebView, context: Context) {
-        guard context.coordinator.loadedHTML != html else { return }
-        context.coordinator.loadedHTML = html
-        let base = URL(string: "https://ab.tizkornews.top/remote-config/")
-        web.loadHTMLString(html, baseURL: base)
-    }
-
-    final class Coordinator: NSObject, WKNavigationDelegate {
-        var loadedHTML: String?
-    }
-}
 
 // MARK: - 开屏动画
 
@@ -200,27 +71,28 @@ struct AnimeSplashView: View {
                             .rotation3DEffect(.degrees(logoIn ? 0 : -35), axis: (x: 0, y: 1, z: 0))
                     }
 
-                    VStack(spacing: 8) {
-                        Text("Greasy TV")
-                            .font(AnimeFont.s(size: 34, weight: .heavy))
-                            .foregroundStyle(.white)
-                            .shadow(color: Color.white.opacity(0.22), radius: 12, x: 0, y: 3)
-                        Text(L("海量影视 · 高清在线播放"))
-                            .font(AnimeFont.s(size: 14, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.64))
-                            .tracking(1.5)
-                    }
-                    .offset(y: titleIn ? 0 : 24)
-                    .opacity(titleIn ? 1 : 0)
-
                     Spacer()
 
-                    Text("GREASY TV")
-                        .font(AnimeFont.s(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.45))
-                        .tracking(3)
-                        .padding(.bottom, 26)
-                        .opacity(titleIn ? 1 : 0)
+                    HStack(spacing: 5) {
+                        Text("Copyright © 2027 GreasyTV All rights reserved.")
+                            .font(AnimeFont.s(size: 11, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.45))
+                            .tracking(0.4)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text("IPv6")
+                            .font(AnimeFont.s(size: 8, weight: .bold))
+                            .foregroundStyle(Color.white.opacity(0.55))
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1.5)
+                            .overlay {
+                                Rectangle()
+                                    .strokeBorder(Color.white.opacity(0.55), lineWidth: 0.8)
+                            }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 10)
+                    .opacity(titleIn ? 1 : 0)
                 }
             }
         }

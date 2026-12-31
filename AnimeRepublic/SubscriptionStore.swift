@@ -356,40 +356,6 @@ struct RemoteNotice: Codable, Equatable, Identifiable {
         eveningEnd = try c.decodeIfPresent(String.self, forKey: .eveningEnd) ?? "23:59"
     }
 
-    // MARK: 远程开屏页（后台通过通知 style 配置：splash_image / splash_html）
-
-    static let splashHTMLMarker = "@@SPLASH_HTML_B64@@"
-
-    var splashKind: String? {
-        switch style.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "splash_image", "splash-image", "splashimage": return "image"
-        case "splash_html", "splash-html", "splashhtml": return "html"
-        default: return nil
-        }
-    }
-
-    var isSplashPage: Bool { splashKind != nil }
-
-    var splashImageURL: String? {
-        guard splashKind == "image" else { return nil }
-        let raw = icon.trimmingCharacters(in: .whitespacesAndNewlines)
-        return raw.isEmpty ? nil : raw
-    }
-
-    var splashHTML: String? {
-        guard splashKind == "html" else { return nil }
-        var raw = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        if raw.hasPrefix(Self.splashHTMLMarker) {
-            let b64 = String(raw.dropFirst(Self.splashHTMLMarker.count))
-            if let data = Data(base64Encoded: b64), let decoded = String(data: data, encoding: .utf8) {
-                raw = decoded
-            } else {
-                return nil
-            }
-        }
-        return raw.isEmpty ? nil : raw
-    }
-
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id)
@@ -1012,6 +978,7 @@ final class SubscriptionStore: ObservableObject {
                         let id = raw["id"] as? String ?? ""
                         let title = raw["title"] as? String ?? ""
                         var content = raw["content"] as? String ?? ""
+                        if id.isEmpty && title.isEmpty && content.isEmpty { continue }
                         var official = remoteBoolValue(raw, keys: ["official", "isOfficial", "is_official", "type"])
                         if let range = content.range(of: officialNoticeMarker, options: [.anchored]) {
                             official = true
@@ -1022,9 +989,7 @@ final class SubscriptionStore: ObservableObject {
                         let force = (raw["force"] as? Bool) ?? ((raw["force"] as? NSNumber)?.boolValue ?? false)
                         let popup = (raw["popup"] as? Bool) ?? ((raw["popup"] as? NSNumber)?.boolValue ?? false)
                         let style = (raw["style"] as? String) ?? "classic"
-                        let iconRaw = (raw["icon"] as? String) ?? ""
-                        let icon = iconRaw
-                        if id.isEmpty && title.isEmpty && content.isEmpty && iconRaw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
+                        let icon = (raw["icon"] as? String) ?? ""
                         let cancelable = (raw["cancelable"] as? Bool) ?? ((raw["cancelable"] as? NSNumber)?.boolValue ?? true)
                         let showCancel = (raw["showCancel"] as? Bool) ?? ((raw["showCancel"] as? NSNumber)?.boolValue ?? true)
                         let confirmText = (raw["confirmText"] as? String) ?? "确定"
@@ -1133,7 +1098,7 @@ final class SubscriptionStore: ObservableObject {
             validateActiveSite()
         }
         if let active = activePopupNotice {
-            if let latest = remoteNotices.first(where: { $0.id == active.id }), latest.popup, !latest.isSplashPage {
+            if let latest = remoteNotices.first(where: { $0.id == active.id }), latest.popup {
                 activePopupNotice = latest
             } else {
                 activePopupNotice = nil
@@ -1185,7 +1150,7 @@ final class SubscriptionStore: ObservableObject {
     }
 
     private func isPopupEligible(_ notice: RemoteNotice) -> Bool {
-        guard notice.popup, !notice.isSplashPage, !dismissedNoticeIds.contains(notice.id),
+        guard notice.popup, !dismissedNoticeIds.contains(notice.id),
               !popupSessionShownIds.contains(notice.id),
               isPopupPeriodActive(notice) else { return false }
         switch notice.popupFrequency.lowercased() {
@@ -1237,16 +1202,7 @@ final class SubscriptionStore: ObservableObject {
     }
 
     var visibleNotices: [RemoteNotice] {
-        remoteNotices.filter { !dismissedNoticeIds.contains($0.id) && !$0.isSplashPage }
-    }
-
-    /// 当前生效的远程开屏页（图片或自定义 HTML，后台通知 style 为 splash_image / splash_html）
-    var activeSplashNotice: RemoteNotice? {
-        guard !isDeviceBlocked, !isRemoteUserDeleted else { return nil }
-        return remoteNotices.first { notice in
-            guard let kind = notice.splashKind else { return false }
-            return kind == "image" ? notice.splashImageURL != nil : notice.splashHTML != nil
-        }
+        remoteNotices.filter { !dismissedNoticeIds.contains($0.id) }
     }
 
     var hasUnreadNotice: Bool {
