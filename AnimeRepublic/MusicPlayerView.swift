@@ -1202,44 +1202,62 @@ struct MusicMiniPlayerCircle: View {
     @ObservedObject var vm: MusicPlayerViewModel
     var onTap: () -> Void
 
+    @State private var accumulatedAngle: Double = 0
+    @State private var spinStart: Date?
+    private let secondsPerTurn: Double = 10
 
     var body: some View {
         Button(action: onTap) {
-            ZStack(alignment: .bottomTrailing) {
-                ZStack {
-                    if let artwork = vm.artworkImage {
-                        Image(uiImage: artwork)
-                            .resizable()
-                            .scaledToFill()
-                    } else {
-                        LinearGradient(colors: [AnimeColor.purple, AnimeColor.blue],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing)
-                            .overlay {
-                                Image(systemName: "music.note")
-                                    .font(AnimeFont.fixed(size: 18))
-                                    .foregroundStyle(.white.opacity(0.85))
-                            }
-                    }
-                }
-                .frame(width: 52, height: 52)
-                .clipShape(Circle())
-                .overlay {
-                    Circle().strokeBorder(Color.white.opacity(0.75), lineWidth: 1.5)
-                }
-                .shadow(color: .black.opacity(0.28), radius: 10, x: 0, y: 5)
-
-                Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
-                    .font(AnimeFont.fixed(size: 8))
-                    .foregroundStyle(.white)
-                    .frame(width: 18, height: 18)
-                    .background(Color.black.opacity(0.72), in: Circle())
-                    .overlay {
-                        Circle().strokeBorder(Color.white.opacity(0.65), lineWidth: 1)
-                    }
-                    .offset(x: 2, y: 2)
+            TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !vm.isPlaying)) { context in
+                artwork
+                    .rotationEffect(.degrees(angle(at: context.date)))
             }
+            .frame(width: 52, height: 52)
+            .clipShape(Circle())
+            .overlay {
+                Circle().strokeBorder(Color.white.opacity(0.75), lineWidth: 1.5)
+            }
+            .shadow(color: .black.opacity(0.28), radius: 10, x: 0, y: 5)
         }
         .buttonStyle(.plain)
+        .onAppear { syncSpinState() }
+        .onChange(of: vm.isPlaying) { _ in syncSpinState() }
+    }
+
+    private var artwork: some View {
+        ZStack {
+            if let image = vm.artworkImage {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                LinearGradient(colors: [AnimeColor.purple, AnimeColor.blue],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .overlay {
+                        Image(systemName: "music.note")
+                            .font(AnimeFont.fixed(size: 18))
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+            }
+        }
+        .frame(width: 52, height: 52)
+    }
+
+    private func angle(at date: Date) -> Double {
+        let base = accumulatedAngle.truncatingRemainder(dividingBy: 360)
+        guard vm.isPlaying, let start = spinStart else { return base }
+        let elapsed = date.timeIntervalSince(start)
+        return (base + elapsed * 360.0 / secondsPerTurn).truncatingRemainder(dividingBy: 360)
+    }
+
+    private func syncSpinState() {
+        if vm.isPlaying {
+            if spinStart == nil { spinStart = Date() }
+        } else if let start = spinStart {
+            let elapsed = Date().timeIntervalSince(start)
+            accumulatedAngle = (accumulatedAngle + elapsed * 360.0 / secondsPerTurn).truncatingRemainder(dividingBy: 360)
+            spinStart = nil
+        }
     }
 }
 

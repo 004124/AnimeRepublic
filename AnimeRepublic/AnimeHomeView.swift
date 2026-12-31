@@ -349,12 +349,10 @@ struct AnimeHomeView: View {
         Button(action: action) {
             Text(title)
                 .font(AnimeFont.s(size: 14, weight: active ? .bold : .medium))
-                .foregroundStyle(active ? .white : Color.white.opacity(0.55))
+                .foregroundStyle(active ? Color.white : Color.white.opacity(0.55))
                 .lineLimit(1)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(active ? Color.white.opacity(0.16) : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
     }

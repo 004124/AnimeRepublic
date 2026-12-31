@@ -147,6 +147,8 @@ struct AnimeRootView: View {
     @State private var keyboardShown = false
     @State private var showMusicPlayer = false
     @State private var showNoticesFromPopup = false
+    @State private var remoteSplashNotice: RemoteNotice?
+    @State private var remoteSplashHandled = false
     @ObservedObject private var music = MusicPlayerViewModel.shared
     @ObservedObject private var dockState = MusicDockState.shared
     @ObservedObject private var chrome = AppChromeState.shared
@@ -186,8 +188,20 @@ struct AnimeRootView: View {
                 .zIndex(100)
             }
         }
+        .overlay {
+            if let notice = remoteSplashNotice {
+                RemoteSplashView(notice: notice) {
+                    withAnimation(.easeOut(duration: 0.25)) {
+                        remoteSplashNotice = nil
+                    }
+                }
+                .transition(.opacity)
+                .zIndex(300)
+            }
+        }
         .animation(.easeInOut(duration: 0.2), value: remoteStore.isDeviceBlocked)
         .animation(.easeInOut(duration: 0.25), value: remoteStore.activePopupNotice?.id)
+        .animation(.easeInOut(duration: 0.25), value: remoteSplashNotice?.id)
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .onChange(of: tab) { _ in
             if dockState.compact { dockState.compact = false }
@@ -230,11 +244,16 @@ struct AnimeRootView: View {
             }
             SubscriptionStore.shared.refreshRemoteConfig()
             Task { await UserProfileStore.shared.refresh() }
+            presentRemoteSplashIfNeeded()
         }
         .onChange(of: launchState.splashFinished) { finished in
             if finished {
                 SubscriptionStore.shared.beginPopupSession()
             }
+            presentRemoteSplashIfNeeded()
+        }
+        .onChange(of: remoteStore.activeSplashNotice?.id) { _ in
+            presentRemoteSplashIfNeeded()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             if launchState.splashFinished {
@@ -254,6 +273,14 @@ struct AnimeRootView: View {
         .environmentObject(library)
         .environmentObject(toast)
         .environmentObject(SubscriptionStore.shared)
+    }
+
+    /// 本地开屏动画结束后，如果后台配置了远程开屏页（图片 / HTML），每次冷启动展示一次
+    private func presentRemoteSplashIfNeeded() {
+        guard launchState.splashFinished, !remoteSplashHandled, remoteSplashNotice == nil else { return }
+        guard let notice = remoteStore.activeSplashNotice else { return }
+        remoteSplashHandled = true
+        remoteSplashNotice = notice
     }
 
     @ViewBuilder

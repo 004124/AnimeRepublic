@@ -1364,7 +1364,7 @@ struct NeteaseArtistDetailView: View {
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .frame(height: 42)
-                            .background(followed ? Color(red: 0.42, green: 0.42, blue: 0.46) : Color(red: 0.96, green: 0.20, blue: 0.28), in: Capsule())
+                            .background(followed ? Color(red: 0.42, green: 0.42, blue: 0.46) : AnimeColor.blue, in: Capsule())
                     }
                     .buttonStyle(.plain)
 
