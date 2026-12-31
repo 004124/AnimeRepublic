@@ -222,11 +222,13 @@ struct RemoteNoticePopupView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(14)
-                .background {
+                .background(.ultraThinMaterial)
+                .background(Color.black.opacity(0.28))
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay {
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(Color.black.opacity(0.34))
+                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
                 }
-                .glassCompat(in: RoundedRectangle(cornerRadius: 20, style: .continuous), tint: Color.black.opacity(0.28))
                 .shadow(color: .black.opacity(0.38), radius: 20, x: 0, y: 8)
                 .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             }
