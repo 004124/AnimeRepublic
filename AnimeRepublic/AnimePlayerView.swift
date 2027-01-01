@@ -385,6 +385,13 @@ struct AnimePlayerView: View {
     let request: PlayRequest
     var onClose: (() -> Void)?
 
+    private static let playerClockFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .none
+        formatter.timeStyle = .short
+        return formatter
+    }()
+
     @EnvironmentObject private var library: AnimeLibrary
     @Environment(\.dismiss) private var dismiss
     @StateObject private var vm: AnimePlayerViewModel
@@ -627,9 +634,12 @@ struct AnimePlayerView: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            playerWatermark
-                .padding(.top, 10)
-                .padding(.trailing, 14)
+            HStack(alignment: .center, spacing: 10) {
+                playerStatusCluster
+                playerWatermark
+            }
+            .padding(.top, 10)
+            .padding(.trailing, 14)
         }
         .overlay(alignment: .topLeading) {
             if showVideoInfo {
@@ -669,6 +679,7 @@ struct AnimePlayerView: View {
         }
         .onAppear {
             // 按设置进入默认横屏或竖屏
+            UIDevice.current.isBatteryMonitoringEnabled = true
             MusicPlayerViewModel.shared.pauseForVideo()
             orientationLockedByUser = false
             applyOrientation(landscape: PlayerPrefs.defaultLandscape)
@@ -1464,6 +1475,49 @@ final class AnimeSystemVolume {
 }
 
 extension AnimePlayerView {
+    /// 右上角状态信息：当前时间 + 电池电量（替代被隐藏的系统状态栏）
+    private var playerStatusCluster: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            HStack(spacing: 5) {
+                Text(Self.playerClockFormatter.string(from: context.date))
+                    .font(.system(size: 13, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                if let percent = batteryPercentText {
+                    Text(percent)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.92))
+                }
+                Image(systemName: batterySymbolName)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.white)
+            }
+            .shadow(color: .black.opacity(0.6), radius: 3, x: 0, y: 1)
+            .allowsHitTesting(false)
+        }
+    }
+
+    private var batteryPercentText: String? {
+        let level = UIDevice.current.batteryLevel
+        guard level >= 0 else { return nil }
+        return "\(Int((level * 100).rounded()))%"
+    }
+
+    private var batterySymbolName: String {
+        let device = UIDevice.current
+        let level = device.batteryLevel
+        if device.batteryState == .charging || device.batteryState == .full {
+            return "battery.100.bolt"
+        }
+        guard level >= 0 else { return "battery.50" }
+        if level >= 0.875 { return "battery.100" }
+        if level >= 0.625 { return "battery.75" }
+        if level >= 0.375 { return "battery.50" }
+        if level >= 0.125 { return "battery.25" }
+        return "battery.0"
+    }
+
     /// 右上角 Greasy TV 水印（爱奇艺风格：绿色播放标识 + 白色粗体字，始终显示）
     private var playerWatermark: some View {
         Image("GreasyTVLogo")
