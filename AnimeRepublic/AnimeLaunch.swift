@@ -86,7 +86,7 @@ struct AnimeSplashView: View {
                             .padding(.horizontal, 4)
                             .padding(.vertical, 1.5)
                             .overlay {
-                                Rectangle()
+                                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
                                     .strokeBorder(Color.white.opacity(0.55), lineWidth: 0.8)
                             }
                     }

@@ -33,18 +33,10 @@ struct AnimeMoreView: View {
                                 .font(AnimeFont.s(size: 26, weight: .heavy))
                                 .foregroundStyle(Color.primary)
                             Spacer()
-                            Button { path.append(.search) } label: {
-                                Image(systemName: "magnifyingglass")
-                                    .font(AnimeFont.s(size: 16, weight: .semibold))
-                                    .foregroundStyle(AnimeColor.blue)
-                                    .frame(width: 38, height: 38)
-                                    .background(AnimeColor.blue.opacity(0.12), in: Circle())
-                            }
-                            .buttonStyle(.plain)
+                            sourceMenu
                         }
                         .padding(.top, 4)
 
-                        sourceBar
                         channelBar
                         if selectedChannel != nil { filterBar }
                         content
@@ -90,46 +82,39 @@ struct AnimeMoreView: View {
         }
     }
 
-    private var sourceBar: some View {
-        HStack(spacing: 8) {
-            Menu {
-                ForEach(store.subscriptions) { sub in
-                    Section(sub.name) {
-                        ForEach(sub.sites) { site in
-                            Button {
-                                guard !store.isActive(sub: sub, site: site) else { return }
-                                store.select(sub: sub, site: site)
-                            } label: {
-                                if store.isActive(sub: sub, site: site) {
-                                    Label(site.name, systemImage: "checkmark")
-                                } else {
-                                    Text(site.name)
-                                }
+    private var sourceMenu: some View {
+        Menu {
+            ForEach(store.subscriptions) { sub in
+                Section(sub.name) {
+                    ForEach(sub.sites) { site in
+                        Button {
+                            guard !store.isActive(sub: sub, site: site) else { return }
+                            store.select(sub: sub, site: site)
+                        } label: {
+                            if store.isActive(sub: sub, site: site) {
+                                Label(site.name, systemImage: "checkmark")
+                            } else {
+                                Text(site.name)
                             }
                         }
                     }
                 }
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "square.stack.3d.up.fill")
-                        .font(AnimeFont.s(size: 11, weight: .semibold))
-                    Text(store.activeSiteName)
-                        .font(AnimeFont.s(size: 12.5, weight: .semibold))
-                        .lineLimit(1)
-                    Image(systemName: "chevron.down")
-                        .font(AnimeFont.s(size: 9, weight: .bold))
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 7)
-                .background(Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0), in: Capsule())
             }
-            Text("切换源")
-                .font(AnimeFont.s(size: 11))
-                .foregroundStyle(Color.primary.opacity(0.4))
-            Spacer(minLength: 0)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "square.stack.3d.up.fill")
+                    .font(AnimeFont.s(size: 11, weight: .semibold))
+                Text(store.activeSiteName)
+                    .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(AnimeFont.s(size: 9, weight: .bold))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 7)
+            .background(Color(red: 47.0 / 255.0, green: 193.0 / 255.0, blue: 33.0 / 255.0), in: Capsule())
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var channelBar: some View {
