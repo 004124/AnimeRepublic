@@ -36,6 +36,7 @@ struct FavoriteMusicSong: Codable, Identifiable, Hashable {
 
 final class MusicFavoritesStore: ObservableObject {
     static let shared = MusicFavoritesStore()
+    static let localPlaylistID = "local-favorites"
     private static let songsKey = "anime.music.favoriteSongs"
     private static let playlistKey = "anime.music.recentFavoritesPlaylistCreated"
 
@@ -97,7 +98,6 @@ struct AnimeMusicView: View {
     @State private var musicRequest: MusicPlayRequest?
     @State private var selectedPlaylist: NeteasePlaylist?
     @State private var showSearch = false
-    @State private var showFavorites = false
     @State private var didLoad = false
 
     var body: some View {
@@ -146,10 +146,6 @@ struct AnimeMusicView: View {
         }
         .fullScreenCover(item: $selectedPlaylist) { playlist in
             NeteasePlaylistSongsView(playlist: playlist)
-                .environmentObject(library)
-        }
-        .fullScreenCover(isPresented: $showFavorites) {
-            FavoriteSongsView()
                 .environmentObject(library)
         }
         .fullScreenCover(item: $musicRequest) { req in
@@ -226,46 +222,47 @@ struct AnimeMusicView: View {
                     .foregroundStyle(Color.primary.opacity(0.9))
                 Spacer()
             }
-            Button {
-                showFavorites = true
-            } label: {
-                HStack(spacing: 12) {
-                    Group {
-                        if let first = favorites.songs.first {
-                            NeteaseCoverView(urlString: first.pic, size: 62, corner: 12)
-                        } else {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(LinearGradient(colors: [AnimeColor.pink, AnimeColor.purple],
-                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                                .frame(width: 62, height: 62)
-                                .overlay {
-                                    Image(systemName: "heart.fill")
-                                        .font(AnimeFont.fixed(size: 22))
-                                        .foregroundStyle(.white.opacity(0.9))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    Button {
+                        selectedPlaylist = NeteasePlaylist(
+                            id: MusicFavoritesStore.localPlaylistID,
+                            name: L("你的最爱"),
+                            cover: favorites.songs.first?.pic ?? "",
+                            trackCount: favorites.songs.count,
+                            creator: "GreasyTV"
+                        )
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Group {
+                                if let first = favorites.songs.first, !first.pic.isEmpty {
+                                    NeteaseCoverView(urlString: first.pic, size: 112, corner: 12)
+                                } else {
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(LinearGradient(colors: [AnimeColor.pink, AnimeColor.purple],
+                                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                                        .frame(width: 112, height: 112)
+                                        .overlay {
+                                            Image(systemName: "heart.fill")
+                                                .font(AnimeFont.fixed(size: 34))
+                                                .foregroundStyle(.white.opacity(0.9))
+                                        }
                                 }
+                            }
+                            Text(L("你的最爱"))
+                                .font(AnimeFont.fixed(size: 11.5))
+                                .foregroundStyle(Color.primary.opacity(0.85))
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                                .frame(width: 112, alignment: .leading)
+                            Text(String(format: L("%d 首"), favorites.songs.count))
+                                .font(AnimeFont.fixed(size: 10))
+                                .foregroundStyle(Color.primary.opacity(0.42))
                         }
                     }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(L("最近收藏"))
-                            .font(AnimeFont.fixed(size: 15))
-                            .foregroundStyle(Color.primary.opacity(0.92))
-                        Text(String(format: L("%d 首"), favorites.songs.count))
-                            .font(AnimeFont.fixed(size: 11.5))
-                            .foregroundStyle(Color.primary.opacity(0.45))
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(AnimeFont.fixed(size: 12))
-                        .foregroundStyle(Color.primary.opacity(0.3))
-                }
-                .padding(12)
-                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                    .buttonStyle(.plain)
                 }
             }
-            .buttonStyle(.plain)
         }
     }
 

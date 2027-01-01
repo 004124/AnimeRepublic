@@ -9,6 +9,7 @@ struct NeteasePlaylistSongsView: View {
 
     @ObservedObject private var session = NeteaseSession.shared
     @ObservedObject private var music = MusicPlayerViewModel.shared
+    @ObservedObject private var favorites = MusicFavoritesStore.shared
     @EnvironmentObject private var library: AnimeLibrary
     @Environment(\.dismiss) private var dismiss
 
@@ -33,17 +34,24 @@ struct NeteasePlaylistSongsView: View {
     }
 
     private var displayTitle: String {
+        if isLocalFavorites { return L("你的最爱") }
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         return t.isEmpty ? (playlist.name.isEmpty ? L("我喜欢的音乐") : playlist.name) : t
     }
 
+    private var isLocalFavorites: Bool {
+        playlist.id == MusicFavoritesStore.localPlaylistID
+    }
+
     private var displayCreator: String {
+        if isLocalFavorites { return "GreasyTV" }
         let c = creator.trimmingCharacters(in: .whitespacesAndNewlines)
         if !c.isEmpty { return c }
         return playlist.creator.isEmpty ? L("网易云音乐") : playlist.creator
     }
 
     private var displayAvatar: String {
+        if isLocalFavorites { return "" }
         if !creatorAvatar.isEmpty { return creatorAvatar }
         if creator.isEmpty || creator == session.profile?.nickname {
             return session.profile?.avatarUrl ?? ""
@@ -492,6 +500,27 @@ struct NeteasePlaylistSongsView: View {
         await MainActor.run {
             loading = true
             errorText = nil
+        }
+        if isLocalFavorites {
+            let list = favorites.songs.map { $0.neteaseSong }
+            await MainActor.run {
+                songs = list
+                title = L("你的最爱")
+                playCount = 0
+                creator = "GreasyTV"
+                creatorAvatar = ""
+                liked = true
+                loading = false
+                errorText = nil
+            }
+            if let firstURL = list.first?.pic, !firstURL.isEmpty {
+                let image = await AnimeImageLoader.shared.load(firstURL, maxPixel: 1200)
+                await MainActor.run {
+                    if bannerImage == nil { bannerImage = image }
+                }
+            }
+            await prefetchCovers(list)
+            return
         }
         do {
             let res = try await session.playlistSongs(id: playlist.id)

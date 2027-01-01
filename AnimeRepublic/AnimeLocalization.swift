@@ -256,7 +256,7 @@ let zhEn: [String: String] = [
     "网易云音乐": "Netease Cloud Music",
     "已登录": "Signed in",
     "网易云音乐 · 在线搜索试听": "Netease Cloud Music · Search & Listen",
-    "刷新我的歌单": "Refresh My Playlists", "最近收藏": "Recently Favorited", "还没有收藏的音乐": "No favorited songs yet",
+    "刷新我的歌单": "Refresh My Playlists", "最近收藏": "Recently Favorited", "你的最爱": "Your Favorites", "还没有收藏的音乐": "No favorited songs yet",
     "已退出网易云账号": "Signed out of Netease",
     "退出登录": "Sign out",
     "搜索歌曲 / 歌手 / 专辑": "Search songs / artists / albums",
