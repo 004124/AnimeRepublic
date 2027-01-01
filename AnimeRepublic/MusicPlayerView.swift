@@ -534,6 +534,7 @@ struct MusicPlayerView: View {
     @Environment(\.layoutDirection) private var layoutDirection
     @EnvironmentObject private var library: AnimeLibrary
     @ObservedObject private var vm = MusicPlayerViewModel.shared
+    @ObservedObject private var favorites = MusicFavoritesStore.shared
     @State private var showQueue = false
     @State private var showLyrics = false
     @State private var scrubValue: Double?
@@ -831,6 +832,20 @@ struct MusicPlayerView: View {
                 }
             }
             Spacer(minLength: 4)
+            if let song = currentNeteaseSong {
+                let favorited = favorites.isFavorite(song.id)
+                Button {
+                    favorites.toggle(song)
+                } label: {
+                    Image(systemName: favorited ? "heart.fill" : "heart")
+                        .font(AnimeFont.fixed(size: 20))
+                        .foregroundStyle(favorited ? AnimeColor.pink : Color.white.opacity(0.8))
+                        .frame(width: 42, height: 42)
+                        .background(Color.white.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(favorited ? L("已收藏") : L("收藏"))
+            }
             if vm.isLoading {
                 ProgressView().tint(.white)
             }

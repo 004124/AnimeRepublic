@@ -16,9 +16,7 @@ struct SubscriptionManagementView: View {
             AnimeBackground()
             ScrollView(showsIndicators: false) {
                 LazyVStack(spacing: 12) {
-                    ForEach(store.subscriptions) { sub in
-                        subscriptionCard(sub)
-                    }
+                    subscriptionCountCard
                     addCard
                 }
                 .padding(.horizontal, 16)
@@ -69,6 +67,23 @@ struct SubscriptionManagementView: View {
         }
         .buttonStyle(.plain)
         .padding(.top, 4)
+    }
+
+    private var subscriptionCountCard: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "square.stack.3d.up.fill")
+                .font(AnimeFont.s(size: 18, weight: .semibold))
+                .foregroundStyle(AnimeColor.blue)
+            Text(L("订阅数量"))
+                .font(AnimeFont.s(size: 15, weight: .semibold))
+                .foregroundStyle(Color.primary)
+            Spacer(minLength: 0)
+            Text("\(store.subscriptions.count)")
+                .font(AnimeFont.fixed(size: 20))
+                .fontWeight(.bold)
+                .foregroundStyle(Color.primary)
+        }
+        .animeCard(padding: 16, corner: 18)
     }
 
     private func subscriptionCard(_ sub: TVBoxSubscription) -> some View {
@@ -458,7 +473,7 @@ struct LiveSubscriptionView: View {
                     .font(AnimeFont.s(size: 12.5, weight: .semibold))
                     .foregroundStyle(AnimeColor.green)
             }
-            Text("可以添加 m3u / m3u8 / TVBox txt 格式的直播源地址（如 https://iptv.tizkornews.top/m3u），添加后会校验能否解析出频道。另外 TVBox 订阅里的 \(tvboxLiveCount) 个 lives 直播源也会自动出现在「直播」页。")
+            Text("可以添加 m3u / m3u8 / TVBox txt 格式的直播源地址，添加后会校验能否解析出频道。另外 TVBox 订阅里的 \(tvboxLiveCount) 个 lives 直播源也会自动出现在「直播」页。")
                 .font(AnimeFont.s(size: 11.5))
                 .foregroundStyle(Color.primary.opacity(0.55))
                 .lineSpacing(2)
@@ -475,10 +490,6 @@ struct LiveSubscriptionView: View {
                     Text(sub.name)
                         .font(AnimeFont.s(size: 15, weight: .bold))
                         .foregroundStyle(Color.primary)
-                        .lineLimit(1)
-                    Text(sub.url)
-                        .font(AnimeFont.s(size: 11))
-                        .foregroundStyle(Color.primary.opacity(0.45))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 4)
@@ -574,7 +585,7 @@ struct AddLiveSubscriptionSheet: View {
                             .foregroundStyle(Color.primary.opacity(0.5))
                             .fixedSize(horizontal: false, vertical: true)
 
-                        TextField("https://iptv.tizkornews.top/m3u", text: $urlText)
+                        TextField("https://example.com/live.m3u", text: $urlText)
                             .font(AnimeFont.s(size: 13, design: .monospaced))
                             .foregroundStyle(Color.primary)
                             .textInputAutocapitalization(.never)

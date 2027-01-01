@@ -539,7 +539,7 @@ struct AnimeSettingsView: View {
                             } label: {
                                 settingsRow(icon: "square.stack.3d.up", color: .white,
                                             title: L("订阅管理"),
-                                            detail: "\(store.allSites().count) \(L("源"))")
+                                            detail: "\(store.subscriptions.count) \(L("订阅"))")
                             }
                             .buttonStyle(.plain)
 

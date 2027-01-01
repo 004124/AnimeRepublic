@@ -397,6 +397,7 @@ struct AnimePlayerView: View {
     @State private var showUnlockHint = false
     @State private var showEpisodes = false
     @State private var aspectMode = 0
+    @State private var showVideoInfo = false
 
     // 手势：左半屏上下=亮度，右半屏上下=音量，左右=进度
     private enum DragKind { case none, seek, brightness, volume }
@@ -631,11 +632,26 @@ struct AnimePlayerView: View {
                 .padding(.trailing, 14)
         }
         .overlay(alignment: .topLeading) {
-            if PlayerPrefs.showVideoInfo, let info = vm.videoInfo {
-                videoInfoOverlay(info)
-                    .padding(.top, 64)
-                    .padding(.leading, 14)
-                    .allowsHitTesting(false)
+            if showVideoInfo {
+                Group {
+                    if let info = vm.videoInfo {
+                        videoInfoOverlay(info)
+                    } else {
+                        Text(L("暂无视频详情"))
+                            .font(AnimeFont.fixed(size: 11))
+                            .foregroundStyle(.white.opacity(0.9))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(.black.opacity(0.58), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.6)
+                            }
+                    }
+                }
+                .padding(.top, 64)
+                .padding(.leading, 14)
+                .allowsHitTesting(false)
             }
         }
         .overlay(alignment: .trailing) {
@@ -682,13 +698,6 @@ struct AnimePlayerView: View {
             landscape = false
             AnimeOrientation.force(.portrait)
         }
-    }
-
-    // MARK: 控制层
-
-    private var resolutionBadgeText: String {
-        guard PlayerPrefs.showResolution else { return "" }
-        return PlayerPrefs.resolutionLabel(source: request.source, url: vm.resolvedURL)
     }
 
     // MARK: 视频详情悬浮面板
@@ -1008,17 +1017,6 @@ struct AnimePlayerView: View {
                     .minimumScaleFactor(0.65)
                     .shadow(color: .black.opacity(0.55), radius: 6, x: 0, y: 2)
                 Spacer(minLength: 0)
-                if !resolutionBadgeText.isEmpty {
-                    Text(resolutionBadgeText)
-                        .font(AnimeFont.fixed(size: 10.5))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2.5)
-                        .background(Color.white, in: Capsule())
-                        .overlay {
-                            Capsule().strokeBorder(Color.black.opacity(0.08), lineWidth: 0.7)
-                        }
-                }
             }
             .padding(.horizontal, 4)
 
@@ -1123,6 +1121,19 @@ struct AnimePlayerView: View {
                         .frame(width: 40, height: 42)
                         .contentShape(Rectangle())
                 }
+
+                Button {
+                    showVideoInfo.toggle()
+                    vm.bumpInteraction()
+                } label: {
+                    Image(systemName: "info.circle")
+                        .font(AnimeFont.fixed(size: 15))
+                        .foregroundStyle(showVideoInfo ? .white : .white.opacity(0.75))
+                        .frame(width: 40, height: 42)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("视频详情显示"))
 
                 Menu {
                     ForEach(0..<4, id: \.self) { idx in

@@ -3,8 +3,88 @@ import UIKit
 
 // MARK: - 音乐页（网易云音乐在线搜索 / 试听 / 评论 / 账号登录）
 
+// MARK: - 本地收藏音乐（最近收藏歌单）
+
+struct FavoriteMusicSong: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var artist: String
+    var album: String
+    var pic: String
+    var duration: Int
+    var fee: Int
+    var artistId: String
+    var addedAt: Double
+
+    init(song: NeteaseSong) {
+        id = song.id
+        name = song.name
+        artist = song.artist
+        album = song.album
+        pic = song.pic
+        duration = song.duration
+        fee = song.fee
+        artistId = song.artistId
+        addedAt = Date().timeIntervalSince1970
+    }
+
+    var neteaseSong: NeteaseSong {
+        NeteaseSong(id: id, name: name, artist: artist, album: album, pic: pic,
+                    duration: duration, fee: fee, artistId: artistId)
+    }
+}
+
+final class MusicFavoritesStore: ObservableObject {
+    static let shared = MusicFavoritesStore()
+    private static let songsKey = "anime.music.favoriteSongs"
+    private static let playlistKey = "anime.music.recentFavoritesPlaylistCreated"
+
+    @Published private(set) var songs: [FavoriteMusicSong] = []
+    @Published private(set) var hasRecentPlaylist = false
+
+    private init() {
+        if let data = UserDefaults.standard.data(forKey: Self.songsKey),
+           let list = try? JSONDecoder().decode([FavoriteMusicSong].self, from: data) {
+            songs = list
+        }
+        hasRecentPlaylist = UserDefaults.standard.bool(forKey: Self.playlistKey) || !songs.isEmpty
+    }
+
+    func isFavorite(_ songID: String) -> Bool {
+        songs.contains { $0.id == songID }
+    }
+
+    func toggle(_ song: NeteaseSong) {
+        if isFavorite(song.id) {
+            remove(songID: song.id)
+        } else {
+            add(song)
+        }
+    }
+
+    func add(_ song: NeteaseSong) {
+        guard !isFavorite(song.id) else { return }
+        songs.insert(FavoriteMusicSong(song: song), at: 0)
+        hasRecentPlaylist = true
+        save()
+    }
+
+    func remove(songID: String) {
+        songs.removeAll { $0.id == songID }
+        save()
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(songs) {
+            UserDefaults.standard.set(data, forKey: Self.songsKey)
+        }
+        UserDefaults.standard.set(hasRecentPlaylist, forKey: Self.playlistKey)
+    }
+}
+
 struct AnimeMusicView: View {
     @ObservedObject private var session = NeteaseSession.shared
+    @ObservedObject private var favorites = MusicFavoritesStore.shared
     @EnvironmentObject private var library: AnimeLibrary
     @EnvironmentObject private var toast: AnimeToastCenter
 
@@ -14,12 +94,10 @@ struct AnimeMusicView: View {
     @State private var recommendPlaylists: [NeteasePlaylist] = []
     @State private var loadingRecommendPlaylists = false
 
-    @State private var playlists: [NeteasePlaylist] = []
-    @State private var loadingPlaylists = false
-
     @State private var musicRequest: MusicPlayRequest?
     @State private var selectedPlaylist: NeteasePlaylist?
     @State private var showSearch = false
+    @State private var showFavorites = false
     @State private var didLoad = false
 
     var body: some View {
@@ -30,8 +108,8 @@ struct AnimeMusicView: View {
                     LazyVStack(spacing: 12) {
                         header
                         searchEntry
-                        if session.isLoggedIn && !playlists.isEmpty {
-                            playlistSection
+                        if favorites.hasRecentPlaylist {
+                            favoritePlaylistSection
                         }
                         recommendedPlaylistSection
                         content
@@ -42,7 +120,6 @@ struct AnimeMusicView: View {
                 }
                 .refreshable {
                     await loadRecommend()
-                    if session.isLoggedIn { await loadPlaylists() }
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -54,7 +131,6 @@ struct AnimeMusicView: View {
                 await loadRecommend()
                 if session.isLoggedIn {
                     await session.refreshProfile()
-                    await loadPlaylists()
                 }
             }
         }
@@ -62,9 +138,6 @@ struct AnimeMusicView: View {
             guard didLoad else { return }
             if session.isLoggedIn {
                 await session.refreshProfile()
-                await loadPlaylists()
-            } else {
-                await MainActor.run { playlists = [] }
             }
         }
         .fullScreenCover(isPresented: $showSearch) {
@@ -73,6 +146,10 @@ struct AnimeMusicView: View {
         }
         .fullScreenCover(item: $selectedPlaylist) { playlist in
             NeteasePlaylistSongsView(playlist: playlist)
+                .environmentObject(library)
+        }
+        .fullScreenCover(isPresented: $showFavorites) {
+            FavoriteSongsView()
                 .environmentObject(library)
         }
         .fullScreenCover(item: $musicRequest) { req in
@@ -90,24 +167,12 @@ struct AnimeMusicView: View {
                 Text(L("音乐"))
                     .font(AnimeFont.fixed(size: 26))
                     .foregroundStyle(Color.primary)
-                Text(session.isLoggedIn ? "\(L("网易云音乐")) · \(session.profile?.nickname ?? L("已登录"))" : L("网易云音乐 · 在线搜索试听"))
+                Text(session.isLoggedIn ? L("网易云音乐") : L("网易云音乐 · 在线搜索试听"))
                     .font(AnimeFont.fixed(size: 12))
                     .foregroundStyle(Color.primary.opacity(0.48))
             }
             Spacer(minLength: 0)
-            if session.isLoggedIn {
-                HStack(spacing: 6) {
-                    NeteaseAvatarView(urlString: session.profile?.avatarUrl ?? "", size: 28)
-                    Text(session.profile?.nickname ?? L("网易云音乐"))
-                        .font(AnimeFont.fixed(size: 12))
-                        .foregroundStyle(Color.primary.opacity(0.86))
-                        .lineLimit(1)
-                        .frame(maxWidth: 100, alignment: .leading)
-                }
-                .padding(.horizontal, 8)
-                .frame(height: 36)
-                .background(Color.primary.opacity(0.06), in: Capsule())
-            } else {
+            if !session.isLoggedIn {
                 HStack(spacing: 5) {
                     Image(systemName: "music.note")
                     Text(L("后台未配置 Cookie"))
@@ -153,38 +218,54 @@ struct AnimeMusicView: View {
 
     // MARK: 我的歌单
 
-    private var playlistSection: some View {
+    private var favoritePlaylistSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label(L("我的歌单"), systemImage: "music.note.list")
                     .font(AnimeFont.fixed(size: 14))
                     .foregroundStyle(Color.primary.opacity(0.9))
                 Spacer()
-                if loadingPlaylists { ProgressView() }
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(playlists) { list in
-                        Button {
-                            selectedPlaylist = list
-                        } label: {
-                            VStack(alignment: .leading, spacing: 5) {
-                                NeteaseCoverView(urlString: list.cover, size: 112, corner: 12)
-                                Text(list.name)
-                                    .font(AnimeFont.fixed(size: 11.5))
-                                    .foregroundStyle(Color.primary.opacity(0.85))
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.leading)
-                                    .frame(width: 112, alignment: .leading)
-                                Text(String(format: L("%d 首"), list.trackCount))
-                                    .font(AnimeFont.fixed(size: 10))
-                                    .foregroundStyle(Color.primary.opacity(0.42))
-                            }
+            Button {
+                showFavorites = true
+            } label: {
+                HStack(spacing: 12) {
+                    Group {
+                        if let first = favorites.songs.first {
+                            NeteaseCoverView(urlString: first.pic, size: 62, corner: 12)
+                        } else {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(LinearGradient(colors: [AnimeColor.pink, AnimeColor.purple],
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .frame(width: 62, height: 62)
+                                .overlay {
+                                    Image(systemName: "heart.fill")
+                                        .font(AnimeFont.fixed(size: 22))
+                                        .foregroundStyle(.white.opacity(0.9))
+                                }
                         }
-                        .buttonStyle(.plain)
                     }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L("最近收藏"))
+                            .font(AnimeFont.fixed(size: 15))
+                            .foregroundStyle(Color.primary.opacity(0.92))
+                        Text(String(format: L("%d 首"), favorites.songs.count))
+                            .font(AnimeFont.fixed(size: 11.5))
+                            .foregroundStyle(Color.primary.opacity(0.45))
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(AnimeFont.fixed(size: 12))
+                        .foregroundStyle(Color.primary.opacity(0.3))
+                }
+                .padding(12)
+                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
                 }
             }
+            .buttonStyle(.plain)
         }
     }
 
@@ -332,17 +413,89 @@ struct AnimeMusicView: View {
         }
     }
 
-    private func loadPlaylists() async {
-        guard let uid = session.profile?.userId, !uid.isEmpty else { return }
-        await MainActor.run { loadingPlaylists = true }
-        do {
-            let list = try await session.userPlaylists(userId: uid)
-            await MainActor.run {
-                playlists = list
-                loadingPlaylists = false
+}
+
+// MARK: - 最近收藏歌单
+
+struct FavoriteSongsView: View {
+    @ObservedObject private var favorites = MusicFavoritesStore.shared
+    @EnvironmentObject private var library: AnimeLibrary
+    @Environment(\.dismiss) private var dismiss
+    @State private var musicRequest: MusicPlayRequest?
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AnimeBackground()
+                if favorites.songs.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "heart")
+                            .font(AnimeFont.fixed(size: 34))
+                            .foregroundStyle(Color.primary.opacity(0.28))
+                        Text(L("还没有收藏的音乐"))
+                            .font(AnimeFont.fixed(size: 13.5))
+                            .foregroundStyle(Color.primary.opacity(0.5))
+                    }
+                } else {
+                    ScrollView(showsIndicators: false) {
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(favorites.songs.enumerated()), id: \.element.id) { index, fav in
+                                HStack(spacing: 10) {
+                                    Button {
+                                        musicRequest = makeNeteaseMusicRequest(songs: favorites.songs.map { $0.neteaseSong }, startIndex: index)
+                                    } label: {
+                                        HStack(spacing: 10) {
+                                            NeteaseCoverView(urlString: fav.pic, size: 46, corner: 9)
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(fav.name)
+                                                    .font(AnimeFont.fixed(size: 14))
+                                                    .foregroundStyle(Color.primary.opacity(0.9))
+                                                    .lineLimit(1)
+                                                Text(fav.artist)
+                                                    .font(AnimeFont.fixed(size: 12))
+                                                    .foregroundStyle(Color.primary.opacity(0.5))
+                                                    .lineLimit(1)
+                                            }
+                                            Spacer(minLength: 0)
+                                        }
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    Button {
+                                        favorites.remove(songID: fav.id)
+                                    } label: {
+                                        Image(systemName: "heart.fill")
+                                            .font(AnimeFont.fixed(size: 16))
+                                            .foregroundStyle(AnimeColor.pink)
+                                            .frame(width: 38, height: 38)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(L("取消收藏"))
+                                }
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                Divider().padding(.leading, 70)
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
+                }
             }
-        } catch {
-            await MainActor.run { loadingPlaylists = false }
+            .navigationTitle(L("最近收藏"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button(L("关闭")) { dismiss() }
+                        .font(AnimeFont.fixed(size: 14))
+                        .foregroundStyle(AnimeColor.blue)
+                }
+            }
+        }
+        .fullScreenCover(item: $musicRequest) { req in
+            MusicPlayerView(request: req, onClose: { musicRequest = nil })
+                .environmentObject(library)
+                .environment(\.layoutDirection, .leftToRight)
         }
     }
 }

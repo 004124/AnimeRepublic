@@ -4,7 +4,6 @@ import SwiftUI
 
 enum PlayerPrefs {
     static let showResolutionKey = "anime.player.showResolution"
-    static let showVideoInfoKey = "anime.player.showVideoInfo"
     static let autoNextKey = "anime.player.autoNext"
     static let resumeProgressKey = "anime.player.resumeProgress"
     static let defaultLandscapeKey = "anime.player.defaultLandscape"
@@ -17,8 +16,6 @@ enum PlayerPrefs {
 
     /// 播放器顶部显示视频分辨率角标
     static var showResolution: Bool { boolValue(showResolutionKey, defaultValue: true) }
-    /// 视频播放器左上角悬浮显示视频技术详情
-    static var showVideoInfo: Bool { boolValue(showVideoInfoKey, defaultValue: false) }
     /// 播放结束自动播放下一集
     static var autoNext: Bool { boolValue(autoNextKey, defaultValue: true) }
     /// 自动续播上次播放进度
@@ -52,7 +49,6 @@ enum PlayerPrefs {
 struct AnimePlayerSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(PlayerPrefs.showResolutionKey) private var showResolution = true
-    @AppStorage(PlayerPrefs.showVideoInfoKey) private var showVideoInfo = false
     @AppStorage(PlayerPrefs.autoNextKey) private var autoNext = true
     @AppStorage(PlayerPrefs.resumeProgressKey) private var resumeProgress = true
     @AppStorage(PlayerPrefs.defaultLandscapeKey) private var defaultLandscape = true
@@ -78,10 +74,6 @@ struct AnimePlayerSettingsView: View {
                                        subtitle: L("进度条右上方显示 4K / 1080P / 720P 等分辨率角标"),
                                        isOn: $showResolution)
                             Divider().padding(.leading, 48)
-                            settingRow(icon: "info.circle.fill", title: L("视频详情显示"),
-                                       subtitle: L("视频播放器左上角悬浮显示分辨率、大小、格式、编码、帧率等详细信息"),
-                                       isOn: $showVideoInfo)
-                            Divider().padding(.leading, 48)
                             settingRow(icon: "forward.end.alt.fill", title: L("自动播放下一集"),
                                        subtitle: L("当前影片播放结束后自动连播下一集"),
                                        isOn: $autoNext)
@@ -101,7 +93,7 @@ struct AnimePlayerSettingsView: View {
                                 .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
                         }
 
-                        Text(L("提示：分辨率角标会按当前线路名称与播放地址自动识别，并显示在进度条右上方；视频详情显示开启后会在播放器左上角悬浮显示实时技术参数。"))
+                        Text(L("提示：分辨率角标会按当前线路名称与播放地址自动识别，并显示在进度条右上方。"))
                             .font(AnimeFont.s(size: 11.5))
                             .foregroundStyle(Color.primary.opacity(0.42))
                             .lineSpacing(3)
