@@ -634,12 +634,9 @@ struct AnimePlayerView: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            HStack(alignment: .center, spacing: 10) {
-                playerStatusCluster
-                playerWatermark
-            }
-            .padding(.top, 10)
-            .padding(.trailing, 14)
+            playerWatermark
+                .padding(.top, 10)
+                .padding(.trailing, 14)
         }
         .overlay(alignment: .topLeading) {
             if showVideoInfo {
@@ -1028,6 +1025,7 @@ struct AnimePlayerView: View {
                     .minimumScaleFactor(0.65)
                     .shadow(color: .black.opacity(0.55), radius: 6, x: 0, y: 2)
                 Spacer(minLength: 0)
+                playerStatusCluster
             }
             .padding(.horizontal, 4)
 
@@ -1289,10 +1287,10 @@ struct AnimePlayerView: View {
                         .font(AnimeFont.fixed(size: 17))
                         .foregroundStyle(.white)
                         .frame(width: 46, height: 46)
-                        .background(.black.opacity(0.32), in: Circle())
-                        .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.8))
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .glassCompat(in: Circle())
                 .transition(.opacity)
             }
         } else if vm.controlsVisible {
@@ -1305,10 +1303,10 @@ struct AnimePlayerView: View {
                     .font(AnimeFont.fixed(size: 16))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
-                    .background(.black.opacity(0.30), in: Circle())
-                    .overlay(Circle().strokeBorder(.white.opacity(0.16), lineWidth: 0.8))
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .glassCompat(in: Circle())
             .transition(.opacity)
         }
     }
