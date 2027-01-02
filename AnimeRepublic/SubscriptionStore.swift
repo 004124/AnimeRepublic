@@ -1488,6 +1488,34 @@ final class SubscriptionStore: ObservableObject {
         save()
     }
 
+    /// 保存用户编辑后的订阅（名称 / 地址 / 站点列表）
+    func updateSubscription(_ updated: TVBoxSubscription) {
+        guard !updated.builtin,
+              let idx = subscriptions.firstIndex(where: { $0.id == updated.id }) else { return }
+        var next = updated
+        let trimmedName = next.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        next.name = trimmedName.isEmpty ? "未命名订阅" : trimmedName
+        next.url = next.url.trimmingCharacters(in: .whitespacesAndNewlines)
+        next.updatedAt = Date().timeIntervalSince1970
+        next.builtin = false
+        subscriptions[idx] = next
+        validateActiveSite()
+        save()
+    }
+
+    /// 删除自定义订阅中的单个站点
+    func removeSite(subID: String, key: String) {
+        guard let idx = subscriptions.firstIndex(where: { $0.id == subID }),
+              !subscriptions[idx].builtin else { return }
+        subscriptions[idx].sites.removeAll { $0.key == key }
+        subscriptions[idx].updatedAt = Date().timeIntervalSince1970
+        if activeSiteKey == "\(subID)|\(key)" {
+            activeSiteKey = "\(TVBoxSubscription.builtinID)|\(TVBoxSubscription.builtinSiteKey)"
+        }
+        validateActiveSite()
+        save()
+    }
+
     /// 带 UA 回退的订阅抓取：TVBox 订阅 / 接口经常校验 UA（okhttp / Dalvik），
     /// 浏览器 UA 会返回空内容或「非法访问，请使用TVBox来订阅配置」
     static func fetchConfigData(_ urlString: String) async throws -> Data {

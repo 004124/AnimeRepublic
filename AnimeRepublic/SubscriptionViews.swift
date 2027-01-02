@@ -10,6 +10,7 @@ struct SubscriptionManagementView: View {
     @State private var showAdd = false
     @State private var refreshingID: String?
     @State private var confirmDelete: TVBoxSubscription?
+    @State private var editingSub: TVBoxSubscription?
 
     var body: some View {
         ZStack {
@@ -18,6 +19,25 @@ struct SubscriptionManagementView: View {
                 LazyVStack(spacing: 12) {
                     subscriptionCountCard
                     addCard
+                    if store.subscriptions.isEmpty {
+                        VStack(spacing: 6) {
+                            Image(systemName: "square.stack.3d.up")
+                                .font(AnimeFont.s(size: 26, weight: .light))
+                                .foregroundStyle(Color.primary.opacity(0.28))
+                            Text("还没有自定义订阅")
+                                .font(AnimeFont.s(size: 13.5, weight: .semibold))
+                                .foregroundStyle(Color.primary.opacity(0.55))
+                            Text("点上方「添加订阅」填写 JSON 链接或粘贴 JSON，添加后可在这里编辑或删除")
+                                .font(AnimeFont.s(size: 11.5))
+                                .foregroundStyle(Color.primary.opacity(0.42))
+                                .multilineTextAlignment(.center)
+                        }
+                        .padding(.vertical, 18)
+                    } else {
+                        ForEach(store.subscriptions) { sub in
+                            subscriptionCard(sub)
+                        }
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -35,6 +55,11 @@ struct SubscriptionManagementView: View {
         }
         .sheet(isPresented: $showAdd) {
             AddSubscriptionSheet()
+                .environmentObject(store)
+                .environmentObject(toast)
+        }
+        .sheet(item: $editingSub) { sub in
+            EditSubscriptionSheet(sub: sub)
                 .environmentObject(store)
                 .environmentObject(toast)
         }
@@ -105,6 +130,11 @@ struct SubscriptionManagementView: View {
                     AnimeTag(text: L("内置"), color: AnimeColor.blue)
                 } else {
                     Menu {
+                        Button {
+                            editingSub = sub
+                        } label: {
+                            Label(L("编辑订阅"), systemImage: "pencil")
+                        }
                         Button {
                             Task { await refresh(sub) }
                         } label: {
@@ -656,5 +686,219 @@ struct AddLiveSubscriptionSheet: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - 编辑自定义订阅（名称 / 地址 / 站点增删改）
+
+private struct EditableSite: Identifiable {
+    var key: String
+    var name: String
+    var api: String
+    var ext: String
+    var searchable: Bool
+    var type: Int?
+    var player: String?
+
+    var id: String { key }
+
+    init(site: TVBoxSite) {
+        key = site.key
+        name = site.name
+        api = site.api
+        ext = site.ext.isEmpty ? "" : site.ext
+        searchable = site.searchable
+        type = site.type
+        player = site.player
+    }
+
+    init(key: String) {
+        self.key = key
+        name = ""
+        api = ""
+        ext = ""
+        searchable = true
+        type = nil
+        player = nil
+    }
+
+    var model: TVBoxSite {
+        TVBoxSite(key: key,
+                  name: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未命名站点" : name.trimmingCharacters(in: .whitespacesAndNewlines),
+                  type: type,
+                  api: api.trimmingCharacters(in: .whitespacesAndNewlines),
+                  ext: ext.trimmingCharacters(in: .whitespacesAndNewlines),
+                  searchable: searchable,
+                  player: player)
+    }
+}
+
+struct EditSubscriptionSheet: View {
+    @EnvironmentObject private var store: SubscriptionStore
+    @EnvironmentObject private var toast: AnimeToastCenter
+    @Environment(\.dismiss) private var dismiss
+
+    let sub: TVBoxSubscription
+
+    @State private var name: String
+    @State private var url: String
+    @State private var sites: [EditableSite]
+    @State private var errorText: String?
+
+    init(sub: TVBoxSubscription) {
+        self.sub = sub
+        _name = State(initialValue: sub.name)
+        _url = State(initialValue: sub.url)
+        _sites = State(initialValue: sub.sites.map { EditableSite(site: $0) })
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AnimeBackground()
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("订阅信息")
+                            .font(AnimeFont.s(size: 14, weight: .bold))
+                            .foregroundStyle(Color.primary)
+
+                        fieldCard {
+                            TextField("订阅名称", text: $name)
+                                .font(AnimeFont.s(size: 14))
+                                .foregroundStyle(Color.primary)
+                            Divider()
+                            TextField("订阅地址（可留空）", text: $url)
+                                .font(AnimeFont.s(size: 13, design: .monospaced))
+                                .foregroundStyle(Color.primary)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.URL)
+                        }
+
+                        HStack {
+                            Text("站点（\(sites.count)）")
+                                .font(AnimeFont.s(size: 14, weight: .bold))
+                                .foregroundStyle(Color.primary)
+                            Spacer()
+                            Button {
+                                sites.append(EditableSite(key: "site-" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(10)))
+                            } label: {
+                                Label("添加站点", systemImage: "plus.circle.fill")
+                                    .font(AnimeFont.s(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(AnimeColor.blue)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.top, 4)
+
+                        if sites.isEmpty {
+                            Text("该订阅暂无站点，点右上角「添加站点」手动添加自定义源")
+                                .font(AnimeFont.s(size: 12))
+                                .foregroundStyle(Color.primary.opacity(0.45))
+                        } else {
+                            ForEach($sites) { $site in
+                                siteEditor($site)
+                            }
+                        }
+
+                        if let errorText {
+                            Text(errorText)
+                                .font(AnimeFont.s(size: 12))
+                                .foregroundStyle(AnimeColor.pink)
+                        }
+
+                        AnimeMainButton(title: L("保存修改"), icon: "checkmark.circle.fill", enabled: !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+                            save()
+                        }
+                        .padding(.top, 4)
+                    }
+                    .padding(16)
+                    .padding(.bottom, 24)
+                }
+            }
+            .navigationTitle(L("编辑订阅"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button(L("取消")) { dismiss() }
+                        .font(AnimeFont.s(size: 14, weight: .semibold))
+                        .foregroundStyle(AnimeColor.blue)
+                }
+            }
+        }
+    }
+
+    private func fieldCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            content()
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 1))
+    }
+
+    private func siteEditor(_ site: Binding<EditableSite>) -> some View {
+        let index = sites.firstIndex(where: { $0.id == site.wrappedValue.id }) ?? 0
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text("站点 \(index + 1)")
+                    .font(AnimeFont.s(size: 12, weight: .bold))
+                    .foregroundStyle(AnimeColor.blue)
+                Spacer()
+                Button(role: .destructive) {
+                    sites.removeAll { $0.id == site.wrappedValue.id }
+                } label: {
+                    Label("删除", systemImage: "trash")
+                        .font(AnimeFont.s(size: 12, weight: .semibold))
+                        .foregroundStyle(AnimeColor.pink)
+                }
+                .buttonStyle(.plain)
+            }
+            TextField("站点名称", text: site.name)
+                .font(AnimeFont.s(size: 13))
+                .foregroundStyle(Color.primary)
+                .padding(10)
+                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            TextField("接口地址 / 规则地址（http… 或 builtin://）", text: site.api)
+                .font(AnimeFont.s(size: 12, design: .monospaced))
+                .foregroundStyle(Color.primary)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .padding(10)
+                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            TextField("扩展参数 ext（可留空）", text: site.ext, axis: .vertical)
+                .font(AnimeFont.s(size: 12, design: .monospaced))
+                .foregroundStyle(Color.primary)
+                .lineLimit(2...6)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .padding(10)
+                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            Toggle(isOn: site.searchable) {
+                Text("参与搜索")
+                    .font(AnimeFont.s(size: 12.5))
+                    .foregroundStyle(Color.primary.opacity(0.8))
+            }
+            .tint(AnimeColor.blue)
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 1))
+    }
+
+    private func save() {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else {
+            errorText = "订阅名称不能为空"
+            return
+        }
+        var updated = sub
+        updated.name = trimmedName
+        updated.url = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated.sites = sites.map { $0.model }
+        store.updateSubscription(updated)
+        toast.show("已保存订阅：\(updated.name)")
+        dismiss()
     }
 }
