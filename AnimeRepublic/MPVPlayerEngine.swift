@@ -72,6 +72,15 @@ final class MPVPlayerEngine {
     private var forceReloadForLayout = false
     private var externalSubtitles: [(path: String, title: String, lang: String, selected: Bool)] = []
     private var subtitleStyle: SubtitleStyle = SubtitlePrefs.current
+    private var subtitleChoice: TrackChoice = .auto
+    private var audioChoice: TrackChoice = .auto
+    private var suppressNextStartLoading = false
+
+    private enum TrackChoice {
+        case auto
+        case off
+        case id(Int)
+    }
 
     var onTimeUpdate: ((Double, Double) -> Void)?
     var onPlayingChanged: ((Bool) -> Void)?
@@ -189,6 +198,20 @@ final class MPVPlayerEngine {
     }
 
     @discardableResult
+    private func setStringChecked(_ name: String, _ value: String) -> Bool {
+        guard let ctx = mpv else { return false }
+        return mpv_set_property_string(ctx, name, value) >= 0
+    }
+
+    @discardableResult
+    private func setStringAny(_ names: [String], _ value: String) -> Bool {
+        for name in names {
+            if setStringChecked(name, value) { return true }
+        }
+        return false
+    }
+
+    @discardableResult
     private func command(_ command: String, args: [String?] = []) -> Int32 {
         guard let ctx = mpv else { return -1 }
         var strArgs: [String?] = args
@@ -253,10 +276,15 @@ final class MPVPlayerEngine {
         forceReloadForLayout = false
         // 正在加载 / 已播放结束时，mpv 会直接用最新的图层尺寸建立输出，无需重载
         guard fileLoaded, !isIdleActive, !eofReported else { return }
+        scheduleOutputReload(delay: 0.35)
+    }
+
+    /// 防抖后以当前进度重载同一地址，强制重建 MoltenVK 交换链 / 让新的比例、字幕样式重新生效
+    private func scheduleOutputReload(delay: Double) {
         resizeReloadWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.reloadForLayerSize() }
         resizeReloadWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     private func reloadForLayerSize() {
@@ -270,14 +298,15 @@ final class MPVPlayerEngine {
                 paused = p != 0
             }
         }
-        loadNow(url: url, headers: activeHeaders, startTime: resumeAt, speed: activeSpeed, audioURL: activeAudioURL)
+        loadNow(url: url, headers: activeHeaders, startTime: resumeAt, speed: activeSpeed, audioURL: activeAudioURL, suppressLoading: true)
         if paused { setFlag("pause", true) }
     }
 
-    private func loadNow(url: String, headers: [String: String], startTime: Double, speed: Double, audioURL: String? = nil) {
+    private func loadNow(url: String, headers: [String: String], startTime: Double, speed: Double, audioURL: String? = nil, suppressLoading: Bool = false) {
         guard let ctx = mpv else { return }
         eofReported = false
         fileLoaded = false
+        suppressNextStartLoading = suppressLoading
         currentDuration = 0
         lastTime = 0
 
@@ -340,12 +369,27 @@ final class MPVPlayerEngine {
     }
 
     func setAspectMode(_ mode: Int) {
+        let changed = pendingAspectMode != mode
         pendingAspectMode = mode
         applyAspectMode(mode)
+        // 比例切换不依赖 SwiftUI layout 回调：主动安排一次防抖重载，避免偶发点击无反应
+        if changed && isReady && mpv != nil && fileLoaded && !isIdleActive && !eofReported {
+            scheduleOutputReload(delay: 0.28)
+        }
+    }
+
+    /// 重复选择当前比例时也强制重新应用并刷新一次输出
+    func reapplyAspectMode() {
+        applyAspectMode(pendingAspectMode)
+        if isReady && mpv != nil && fileLoaded && !isIdleActive && !eofReported {
+            scheduleOutputReload(delay: 0.15)
+        }
     }
 
     private func applyAspectMode(_ mode: Int) {
-        setString("options/panscan", mode == 1 ? "1.0" : "0.0")
+        let value = mode == 1 ? "1.0" : "0.0"
+        _ = setStringChecked("panscan", value)
+        _ = setStringChecked("options/panscan", value)
     }
 
     // MARK: 字幕 / 音轨控制
@@ -362,13 +406,35 @@ final class MPVPlayerEngine {
         setString("sub-color", mpvColor(style.fontColor, alpha: style.textOpacity))
         setString("sub-align-x", style.alignX)
         setDouble("sub-pos", style.position)
+        // 描边（新版 mpv 叫 sub-outline-*，旧版叫 sub-border-*，两者互为别名）
+        let outlineOn = style.outlineEnabled && style.outlineSize > 0.01 && style.outlineOpacity > 0.01
+        let outlineWidth = outlineOn ? style.outlineSize : 0.0
+        _ = setDoubleAny(["sub-outline-size", "sub-border-size"], outlineWidth)
+        _ = setStringAny(["sub-outline-color", "sub-border-color"],
+                         mpvColor(style.outlineColor, alpha: outlineOn ? style.outlineOpacity : 0.0))
         if style.backgroundEnabled && style.backgroundOpacity > 0.005 {
-            setString("sub-border-style", "box")
+            // background-box 是新版 mpv 的合法值；旧版 mpv 回退到 box
+            if !setStringChecked("sub-border-style", "background-box") {
+                _ = setStringChecked("sub-border-style", "box")
+            }
+            // background-box 模式下背景框边距由 shadow-offset 控制
+            setDouble("sub-shadow-offset", style.backgroundPadding)
             setString("sub-back-color", mpvColor(style.backgroundColor, alpha: style.backgroundOpacity))
         } else {
             setString("sub-border-style", "outline-and-shadow")
+            setDouble("sub-shadow-offset", 0)
             setString("sub-back-color", mpvColor("#000000", alpha: 0.0))
         }
+    }
+
+    @discardableResult
+    private func setDoubleAny(_ names: [String], _ value: Double) -> Bool {
+        guard let ctx = mpv else { return false }
+        for name in names {
+            var data = value
+            if mpv_set_property(ctx, name, MPV_FORMAT_DOUBLE, &data) >= 0 { return true }
+        }
+        return false
     }
 
     private func mpvColor(_ hex: String, alpha: Double) -> String {
@@ -388,9 +454,11 @@ final class MPVPlayerEngine {
 
     func selectSubtitle(id: Int?) {
         if let id {
+            subtitleChoice = .id(id)
             setString("sid", String(id))
             setFlag("sub-visibility", true)
         } else {
+            subtitleChoice = .off
             setString("sid", "no")
         }
         for i in externalSubtitles.indices { externalSubtitles[i].selected = false }
@@ -398,17 +466,43 @@ final class MPVPlayerEngine {
     }
 
     func selectAudio(id: Int?) {
+        if let id {
+            audioChoice = .id(id)
+        } else {
+            audioChoice = .off
+        }
         setString("aid", id.map(String.init) ?? "no")
         refreshTracks(rebuildExternal: false)
     }
 
     func addExternalSubtitle(path: String, title: String, lang: String = "") {
+        subtitleChoice = .auto
         for i in externalSubtitles.indices { externalSubtitles[i].selected = false }
         externalSubtitles.append((path: path, title: title, lang: lang, selected: true))
         addSubtitleFile(path: path, title: title, lang: lang, select: true)
         setFlag("sub-visibility", true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             self?.refreshTracks(rebuildExternal: false)
+        }
+    }
+
+    /// 重载 / 切集后恢复用户手动选择的字幕与音轨
+    private func applyTrackChoices() {
+        switch subtitleChoice {
+        case .auto:
+            break
+        case .off:
+            setString("sid", "no")
+        case .id(let id):
+            setString("sid", String(id))
+        }
+        switch audioChoice {
+        case .auto:
+            break
+        case .off:
+            setString("aid", "no")
+        case .id(let id):
+            setString("aid", String(id))
         }
     }
 
@@ -558,7 +652,11 @@ final class MPVPlayerEngine {
                     self.eofReported = false
                     self.currentDuration = 0
                     self.lastTime = 0
-                    DispatchQueue.main.async { self.onLoadingChanged?(true) }
+                    if self.suppressNextStartLoading {
+                        self.suppressNextStartLoading = false
+                    } else {
+                        DispatchQueue.main.async { self.onLoadingChanged?(true) }
+                    }
                 case MPV_EVENT_FILE_LOADED:
                     self.fileLoaded = true
                     self.applyAspectMode(self.pendingAspectMode)
@@ -569,6 +667,7 @@ final class MPVPlayerEngine {
                     for item in self.externalSubtitles {
                         self.addSubtitleFile(path: item.path, title: item.title, lang: item.lang, select: item.selected)
                     }
+                    self.applyTrackChoices()
                     let tracks = self.readTracks()
                     DispatchQueue.main.async { self.onLoadingChanged?(false) }
                     DispatchQueue.main.async { self.onTracksChanged?(tracks) }

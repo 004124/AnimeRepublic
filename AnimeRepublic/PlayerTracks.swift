@@ -89,8 +89,56 @@ struct SubtitleStyle: Codable, Equatable {
     var backgroundColor: String = "#000000"
     /// 背景不透明度 0...1
     var backgroundOpacity: Double = 0.55
+    /// 背景框内边距（mpv sub-shadow-offset，在 background-box 模式下控制背景框边距）
+    var backgroundPadding: Double = 3.0
+    /// 是否开启文字描边
+    var outlineEnabled: Bool = true
+    /// 描边粗细（mpv sub-border-size / sub-outline-size）
+    var outlineSize: Double = 1.65
+    /// 描边颜色 #RRGGBB
+    var outlineColor: String = "#000000"
+    /// 描边不透明度 0...1
+    var outlineOpacity: Double = 0.9
     /// 强制覆盖 ASS/SSA 字幕自带样式
     var forceOverride: Bool = true
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        fontSize = try c.decodeIfPresent(Double.self, forKey: .fontSize) ?? 55
+        fontColor = try c.decodeIfPresent(String.self, forKey: .fontColor) ?? "#FFFFFF"
+        textOpacity = try c.decodeIfPresent(Double.self, forKey: .textOpacity) ?? 1.0
+        position = try c.decodeIfPresent(Double.self, forKey: .position) ?? 92
+        alignX = try c.decodeIfPresent(String.self, forKey: .alignX) ?? "center"
+        backgroundEnabled = try c.decodeIfPresent(Bool.self, forKey: .backgroundEnabled) ?? true
+        backgroundColor = try c.decodeIfPresent(String.self, forKey: .backgroundColor) ?? "#000000"
+        backgroundOpacity = try c.decodeIfPresent(Double.self, forKey: .backgroundOpacity) ?? 0.55
+        backgroundPadding = try c.decodeIfPresent(Double.self, forKey: .backgroundPadding) ?? 3.0
+        outlineEnabled = try c.decodeIfPresent(Bool.self, forKey: .outlineEnabled) ?? true
+        outlineSize = try c.decodeIfPresent(Double.self, forKey: .outlineSize) ?? 1.65
+        outlineColor = try c.decodeIfPresent(String.self, forKey: .outlineColor) ?? "#000000"
+        outlineOpacity = try c.decodeIfPresent(Double.self, forKey: .outlineOpacity) ?? 0.9
+        forceOverride = try c.decodeIfPresent(Bool.self, forKey: .forceOverride) ?? true
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(fontSize, forKey: .fontSize)
+        try c.encode(fontColor, forKey: .fontColor)
+        try c.encode(textOpacity, forKey: .textOpacity)
+        try c.encode(position, forKey: .position)
+        try c.encode(alignX, forKey: .alignX)
+        try c.encode(backgroundEnabled, forKey: .backgroundEnabled)
+        try c.encode(backgroundColor, forKey: .backgroundColor)
+        try c.encode(backgroundOpacity, forKey: .backgroundOpacity)
+        try c.encode(backgroundPadding, forKey: .backgroundPadding)
+        try c.encode(outlineEnabled, forKey: .outlineEnabled)
+        try c.encode(outlineSize, forKey: .outlineSize)
+        try c.encode(outlineColor, forKey: .outlineColor)
+        try c.encode(outlineOpacity, forKey: .outlineOpacity)
+        try c.encode(forceOverride, forKey: .forceOverride)
+    }
 
     func clamped() -> SubtitleStyle {
         var s = self
@@ -98,6 +146,9 @@ struct SubtitleStyle: Codable, Equatable {
         s.textOpacity = min(max(s.textOpacity, 0.05), 1)
         s.position = min(max(s.position, 0), 100)
         s.backgroundOpacity = min(max(s.backgroundOpacity, 0.0), 1)
+        s.backgroundPadding = min(max(s.backgroundPadding, 0.0), 10)
+        s.outlineSize = min(max(s.outlineSize, 0.0), 10)
+        s.outlineOpacity = min(max(s.outlineOpacity, 0.0), 1)
         if !["left", "center", "right"].contains(s.alignX) { s.alignX = "center" }
         return s
     }
@@ -508,6 +559,33 @@ struct PlayerTracksPanel: View {
 
             styleSliderRow(title: L("背景不透明度"), valueText: "\(Int(round(style.backgroundOpacity * 100)))%",
                            range: 0...1, step: 0.05, value: styleBinding(\.backgroundOpacity))
+
+            styleSliderRow(title: L("背景边距"), valueText: String(format: "%.1f", style.backgroundPadding),
+                           range: 0...8, step: 0.5, value: styleBinding(\.backgroundPadding))
+        }
+
+        styleToggleRow(icon: "character", title: L("文字描边"),
+                       subtitle: L("关闭后字幕文字不带描边，只保留文字与可选背景框"),
+                       isOn: styleBinding(\.outlineEnabled))
+
+        if style.outlineEnabled {
+            styleSliderRow(title: L("描边粗细"), valueText: String(format: "%.2f", style.outlineSize),
+                           range: 0...6, step: 0.25, value: styleBinding(\.outlineSize))
+
+            HStack(spacing: 10) {
+                Text(L("描边颜色"))
+                    .font(AnimeFont.fixed(size: 13))
+                    .foregroundStyle(.white.opacity(0.9))
+                Spacer()
+                ColorPicker("", selection: colorBinding(\.outlineColor), supportsOpacity: false)
+                    .labelsHidden()
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+            styleSliderRow(title: L("描边不透明度"), valueText: "\(Int(round(style.outlineOpacity * 100)))%",
+                           range: 0...1, step: 0.05, value: styleBinding(\.outlineOpacity))
         }
 
         Button {

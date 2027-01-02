@@ -256,6 +256,10 @@ final class AnimePlayerViewModel: ObservableObject {
         mpv.applySubtitleStyle(style)
     }
 
+    func reapplyAspect() {
+        mpv.reapplyAspectMode()
+    }
+
     func addExternalSubtitle(_ url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         if scoped { externalSubtitleScopes.append(url) }
@@ -1056,8 +1060,7 @@ struct AnimePlayerView: View {
             Menu {
                 ForEach(0..<4, id: \.self) { idx in
                     Button {
-                        aspectMode = idx
-                        vm.bumpInteraction()
+                        selectAspect(idx)
                     } label: {
                         if aspectMode == idx {
                             Label(aspectLabel(idx), systemImage: "checkmark")
@@ -1237,8 +1240,7 @@ struct AnimePlayerView: View {
                 Menu {
                     ForEach(0..<4, id: \.self) { idx in
                         Button {
-                            aspectMode = idx
-                            vm.bumpInteraction()
+                            selectAspect(idx)
                         } label: {
                             if aspectMode == idx {
                                 Label(aspectLabel(idx), systemImage: "checkmark")
@@ -1366,6 +1368,18 @@ struct AnimePlayerView: View {
         case 3: return 4.0 / 3.0
         default: return nil
         }
+    }
+
+    private func selectAspect(_ idx: Int) {
+        guard aspectMode != idx else {
+            vm.bumpInteraction()
+            vm.reapplyAspect()
+            showCenterToast("画面比例：" + aspectLabel(idx))
+            return
+        }
+        aspectMode = idx
+        vm.bumpInteraction()
+        showCenterToast("画面比例：" + aspectLabel(idx))
     }
 
     /// 始终使用同一个 MPVVideoSurface 实例，只改 frame：
