@@ -97,6 +97,8 @@ final class AnimePlayerViewModel: ObservableObject {
     @Published var resolvedURL: String = ""
     @Published var isPortraitVideo: Bool?
     @Published var videoInfo: VideoTechnicalInfo?
+    @Published var tracks: [MPVTrack] = []
+    @Published var subtitlesEnabled: Bool = SubtitlePrefs.enabled
 
     var onSaveProgress: ((Double, Double, Int, Bool) -> Void)?
 
@@ -104,6 +106,7 @@ final class AnimePlayerViewModel: ObservableObject {
     private var saveTimer: Timer?
     private var lastInteraction = Date()
     private var loadToken = 0
+    private var externalSubtitleScopes: [URL] = []
 
     init(request: PlayRequest) {
         self.request = request
@@ -148,6 +151,12 @@ final class AnimePlayerViewModel: ObservableObject {
         mpv.onVideoInfo = { [weak self] info in
             self?.videoInfo = info
         }
+        mpv.onTracksChanged = { [weak self] tracks in
+            self?.tracks = tracks
+        }
+        mpv.onSubtitleVisibilityChanged = { [weak self] visible in
+            self?.subtitlesEnabled = visible
+        }
         hideTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             self?.hideTick()
         }
@@ -161,6 +170,9 @@ final class AnimePlayerViewModel: ObservableObject {
         hideTimer?.invalidate()
         saveTimer?.invalidate()
         mpv.shutdown()
+        for url in externalSubtitleScopes {
+            url.stopAccessingSecurityScopedResource()
+        }
     }
 
     /// 离开播放页：保存进度并立即停止播放（防止回到首页/其它页面还有声音）
@@ -218,6 +230,41 @@ final class AnimePlayerViewModel: ObservableObject {
     func setSpeed(_ value: Double) {
         speed = value
         mpv.setSpeed(value)
+    }
+
+    // MARK: 字幕 / 音轨
+
+    func setSubtitlesEnabled(_ enabled: Bool) {
+        subtitlesEnabled = enabled
+        SubtitlePrefs.setEnabled(enabled)
+        mpv.setSubtitleVisibility(enabled)
+    }
+
+    func selectSubtitle(id: Int?) {
+        mpv.selectSubtitle(id: id)
+        if id != nil && !subtitlesEnabled {
+            subtitlesEnabled = true
+            SubtitlePrefs.setEnabled(true)
+        }
+    }
+
+    func selectAudio(id: Int?) {
+        mpv.selectAudio(id: id)
+    }
+
+    func applySubtitleStyle(_ style: SubtitleStyle) {
+        mpv.applySubtitleStyle(style)
+    }
+
+    func addExternalSubtitle(_ url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        if scoped { externalSubtitleScopes.append(url) }
+        let title = url.deletingPathExtension().lastPathComponent
+        mpv.addExternalSubtitle(path: url.path, title: title, lang: "")
+        if !subtitlesEnabled {
+            subtitlesEnabled = true
+            SubtitlePrefs.setEnabled(true)
+        }
     }
 
     func nextEpisode(auto: Bool = false) {
@@ -313,6 +360,7 @@ final class AnimePlayerViewModel: ObservableObject {
         duration = 0
         isPortraitVideo = nil
         videoInfo = nil
+        tracks = []
         mpv.stopPlayback()
 
         Task {
@@ -403,6 +451,7 @@ struct AnimePlayerView: View {
     @State private var locked = false
     @State private var showUnlockHint = false
     @State private var showEpisodes = false
+    @State private var showTracksPanel = false
     @State private var aspectMode = 0
     @State private var showVideoInfo = false
 
@@ -511,9 +560,37 @@ struct AnimePlayerView: View {
                 .transition(.move(edge: .leading).combined(with: .opacity))
                 .zIndex(40)
             }
+            if showTracksPanel {
+                GeometryReader { geo in
+                    ZStack(alignment: .trailing) {
+                        Color.black.opacity(0.30)
+                            .ignoresSafeArea()
+                            .onTapGesture { withAnimation(.easeInOut(duration: 0.2)) { showTracksPanel = false } }
+                        PlayerTracksPanel(vm: vm) {
+                            withAnimation(.easeInOut(duration: 0.2)) { showTracksPanel = false }
+                        }
+                        .frame(width: min(max(geo.size.width * 0.56, 300), 520))
+                        .frame(maxHeight: .infinity)
+                        .background(.ultraThinMaterial)
+                        .background(Color.black.opacity(0.42))
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8)
+                        )
+                        .shadow(color: .black.opacity(0.55), radius: 26, x: -8, y: 8)
+                        .padding(.vertical, 12)
+                        .padding(.trailing, 10)
+                    }
+                    .ignoresSafeArea()
+                }
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+                .zIndex(38)
+            }
         }
         .animation(.easeInOut(duration: 0.22), value: showEpisodes)
         .animation(.easeInOut(duration: 0.24), value: showLiveChannels)
+        .animation(.easeInOut(duration: 0.22), value: showTracksPanel)
         .environment(\.font, AnimeFont.fixed(size: 15))
     }
 
@@ -998,6 +1075,19 @@ struct AnimePlayerView: View {
                     .background(.white.opacity(0.16), in: Capsule())
             }
 
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { showTracksPanel = true }
+                vm.bumpInteraction()
+            } label: {
+                Image(systemName: "captions.bubble")
+                    .font(AnimeFont.fixed(size: 14))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 32)
+                    .background(.white.opacity(0.16), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("字幕与音轨"))
+
             AnimeAirPlayButton()
                 .frame(width: 36, height: 32)
                 .background(.white.opacity(0.16), in: Capsule())
@@ -1166,6 +1256,19 @@ struct AnimePlayerView: View {
                 }
 
                 Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { showTracksPanel = true }
+                    vm.bumpInteraction()
+                } label: {
+                    Image(systemName: "captions.bubble")
+                        .font(AnimeFont.fixed(size: 15))
+                        .foregroundStyle(.white)
+                        .frame(width: 40, height: 42)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("字幕与音轨"))
+
+                Button {
                     showEpisodes = true
                     vm.bumpInteraction()
                 } label: {
@@ -1257,19 +1360,26 @@ struct AnimePlayerView: View {
         }
     }
 
-    @ViewBuilder
+    private func aspectRatioForMode(_ mode: Int) -> CGFloat? {
+        switch mode {
+        case 2: return 16.0 / 9.0
+        case 3: return 4.0 / 3.0
+        default: return nil
+        }
+    }
+
+    /// 始终使用同一个 MPVVideoSurface 实例，只改 frame：
+    /// 避免 if/else 切换导致 UIViewController 被销毁重建、Metal 图层换宿主后画面比例不更新。
     private func playerSurface(size: CGSize) -> some View {
-        if aspectMode == 2 || aspectMode == 3 {
-            let ratio: CGFloat = aspectMode == 2 ? 16.0 / 9.0 : 4.0 / 3.0
-            let w = min(size.width, size.height * ratio)
-            let h = w / ratio
+        GeometryReader { geo in
+            let ratio = aspectRatioForMode(aspectMode)
+            let w: CGFloat = ratio.map { min(geo.size.width, geo.size.height * $0) } ?? geo.size.width
+            let h: CGFloat = ratio.map { w / $0 } ?? geo.size.height
             MPVVideoSurface(engine: vm.mpv, aspectMode: aspectMode)
                 .frame(width: w, height: h)
-                .clipShape(RoundedRectangle(cornerRadius: 2))
-        } else {
-            MPVVideoSurface(engine: vm.mpv, aspectMode: aspectMode)
-                .ignoresSafeArea()
+                .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
+        .ignoresSafeArea()
     }
 
     // MARK: 右侧中间锁屏按钮

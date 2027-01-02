@@ -68,6 +68,10 @@ final class MPVPlayerEngine {
     private var activeSpeed: Double = 1
     private var lastLayerSize = CGSize.zero
     private var resizeReloadWork: DispatchWorkItem?
+    private var fileLoaded = false
+    private var forceReloadForLayout = false
+    private var externalSubtitles: [(path: String, title: String, lang: String, selected: Bool)] = []
+    private var subtitleStyle: SubtitleStyle = SubtitlePrefs.current
 
     var onTimeUpdate: ((Double, Double) -> Void)?
     var onPlayingChanged: ((Bool) -> Void)?
@@ -77,6 +81,8 @@ final class MPVPlayerEngine {
     var onEOF: (() -> Void)?
     var onVideoAspect: ((Double) -> Void)?
     var onVideoInfo: ((VideoTechnicalInfo) -> Void)?
+    var onTracksChanged: (([MPVTrack]) -> Void)?
+    var onSubtitleVisibilityChanged: ((Bool) -> Void)?
 
     init() {
         metalLayer.contentsScale = UIScreen.main.nativeScale
@@ -96,13 +102,20 @@ final class MPVPlayerEngine {
 
     func attachHost(_ host: UIView) {
         metalLayer.contentsScale = UIScreen.main.nativeScale
+        var hostChanged = false
         if metalLayer.superlayer !== host.layer {
+            hostChanged = true
             metalLayer.removeFromSuperlayer()
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             metalLayer.frame = host.bounds
             CATransaction.commit()
             host.layer.addSublayer(metalLayer)
+        }
+        if hostChanged && host.bounds.width > 1 && host.bounds.height > 1 {
+            // 换到新的承载视图后 MoltenVK 交换链绑定在旧视图上，必须强制重建一次输出
+            forceReloadForLayout = true
+            notifyLayerSize(host.bounds.size)
         }
         guard !isReady else { return }
         setupMpv()
@@ -151,6 +164,10 @@ final class MPVPlayerEngine {
         mpv_observe_property(ctx, 0, "paused-for-cache", MPV_FORMAT_FLAG)
         mpv_observe_property(ctx, 0, "eof-reached", MPV_FORMAT_FLAG)
         mpv_observe_property(ctx, 0, "video-params/aspect", MPV_FORMAT_DOUBLE)
+        mpv_observe_property(ctx, 0, "track-list", MPV_FORMAT_NODE)
+        mpv_observe_property(ctx, 0, "sub-visibility", MPV_FORMAT_FLAG)
+        applySubtitleStyleLocked(subtitleStyle)
+        setFlag("sub-visibility", SubtitlePrefs.enabled)
         mpv_set_wakeup_callback(ctx, mpvWakeupCallback, Unmanaged.passUnretained(self).toOpaque())
     }
 
@@ -226,8 +243,16 @@ final class MPVPlayerEngine {
         guard size.width > 10, size.height > 10 else { return }
         let old = lastLayerSize
         lastLayerSize = size
-        guard isReady, mpv != nil, activeURL != nil, old.width > 1, old.height > 1 else { return }
-        if abs(old.width - size.width) < 1 && abs(old.height - size.height) < 1 { return }
+        guard isReady, mpv != nil else {
+            forceReloadForLayout = false
+            return
+        }
+        let changed = abs(old.width - size.width) >= 1 || abs(old.height - size.height) >= 1
+        let needReload = forceReloadForLayout || (old.width > 1 && old.height > 1 && changed)
+        guard activeURL != nil, needReload else { return }
+        forceReloadForLayout = false
+        // 正在加载 / 已播放结束时，mpv 会直接用最新的图层尺寸建立输出，无需重载
+        guard fileLoaded, !isIdleActive, !eofReported else { return }
         resizeReloadWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.reloadForLayerSize() }
         resizeReloadWork = work
@@ -235,8 +260,9 @@ final class MPVPlayerEngine {
     }
 
     private func reloadForLayerSize() {
-        guard isReady, mpv != nil, let url = activeURL else { return }
-        let resumeAt = max(0, lastTime)
+        guard isReady, mpv != nil, let url = activeURL, fileLoaded, !isIdleActive, !eofReported else { return }
+        // 直播 / 时长未知的流从头（最新边缘）加载，避免 start= 定位失败
+        let resumeAt = currentDuration > 0 ? max(0, lastTime) : 0
         var paused = false
         if let ctx = mpv {
             var p: Int32 = 0
@@ -251,6 +277,7 @@ final class MPVPlayerEngine {
     private func loadNow(url: String, headers: [String: String], startTime: Double, speed: Double, audioURL: String? = nil) {
         guard let ctx = mpv else { return }
         eofReported = false
+        fileLoaded = false
         currentDuration = 0
         lastTime = 0
 
@@ -270,6 +297,8 @@ final class MPVPlayerEngine {
         }
         setDouble("speed", speed)
         applyAspectMode(pendingAspectMode)
+        applySubtitleStyleLocked(subtitleStyle)
+        setFlag("sub-visibility", SubtitlePrefs.enabled)
         setFlag("pause", false)
         pendingAudioURL = audioURL
 
@@ -319,8 +348,106 @@ final class MPVPlayerEngine {
         setString("options/panscan", mode == 1 ? "1.0" : "0.0")
     }
 
+    // MARK: 字幕 / 音轨控制
+
+    func applySubtitleStyle(_ style: SubtitleStyle) {
+        let clamped = style.clamped()
+        subtitleStyle = clamped
+        applySubtitleStyleLocked(clamped)
+    }
+
+    private func applySubtitleStyleLocked(_ style: SubtitleStyle) {
+        setString("sub-ass-override", style.forceOverride ? "force" : "no")
+        setDouble("sub-font-size", style.fontSize)
+        setString("sub-color", mpvColor(style.fontColor, alpha: style.textOpacity))
+        setString("sub-align-x", style.alignX)
+        setDouble("sub-pos", style.position)
+        if style.backgroundEnabled && style.backgroundOpacity > 0.005 {
+            setString("sub-border-style", "box")
+            setString("sub-back-color", mpvColor(style.backgroundColor, alpha: style.backgroundOpacity))
+        } else {
+            setString("sub-border-style", "outline-and-shadow")
+            setString("sub-back-color", mpvColor("#000000", alpha: 0.0))
+        }
+    }
+
+    private func mpvColor(_ hex: String, alpha: Double) -> String {
+        var text = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("#") { text.removeFirst() }
+        var value: UInt64 = 0
+        Scanner(string: text).scanHexInt64(&value)
+        let r = Double((value >> 16) & 0xFF) / 255.0
+        let g = Double((value >> 8) & 0xFF) / 255.0
+        let b = Double(value & 0xFF) / 255.0
+        return String(format: "%.3f/%.3f/%.3f/%.3f", r, g, b, min(max(alpha, 0), 1))
+    }
+
+    func setSubtitleVisibility(_ visible: Bool) {
+        setFlag("sub-visibility", visible)
+    }
+
+    func selectSubtitle(id: Int?) {
+        if let id {
+            setString("sid", String(id))
+            setFlag("sub-visibility", true)
+        } else {
+            setString("sid", "no")
+        }
+        for i in externalSubtitles.indices { externalSubtitles[i].selected = false }
+        refreshTracks(rebuildExternal: false)
+    }
+
+    func selectAudio(id: Int?) {
+        setString("aid", id.map(String.init) ?? "no")
+        refreshTracks(rebuildExternal: false)
+    }
+
+    func addExternalSubtitle(path: String, title: String, lang: String = "") {
+        for i in externalSubtitles.indices { externalSubtitles[i].selected = false }
+        externalSubtitles.append((path: path, title: title, lang: lang, selected: true))
+        addSubtitleFile(path: path, title: title, lang: lang, select: true)
+        setFlag("sub-visibility", true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            self?.refreshTracks(rebuildExternal: false)
+        }
+    }
+
+    private func addSubtitleFile(path: String, title: String, lang: String, select: Bool) {
+        var args: [String?] = [path, select ? "select" : "auto"]
+        if !title.isEmpty { args.append(title) }
+        if !lang.isEmpty { args.append(lang) }
+        _ = command("sub-add", args: args)
+    }
+
+    /// 在 mpv 队列中刷新轨道列表并回调主线程
+    private func refreshTracks(rebuildExternal: Bool) {
+        queue.async { [weak self] in
+            guard let self, self.mpv != nil else { return }
+            if rebuildExternal {
+                self.applySubtitleStyleLocked(self.subtitleStyle)
+            }
+            let tracks = self.readTracks()
+            let subVisible = self.readBoolProperty("sub-visibility") ?? SubtitlePrefs.enabled
+            DispatchQueue.main.async { [weak self] in
+                self?.onTracksChanged?(tracks)
+                self?.onSubtitleVisibilityChanged?(subVisible)
+            }
+        }
+    }
+
+    private func readBoolProperty(_ name: String) -> Bool? {
+        guard let ctx = mpv else { return nil }
+        var value: Int32 = 0
+        if mpv_get_property(ctx, name, MPV_FORMAT_FLAG, &value) >= 0 {
+            return value != 0
+        }
+        return nil
+    }
+
     func stopPlayback() {
         guard mpv != nil else { return }
+        fileLoaded = false
+        resizeReloadWork?.cancel()
         command("stop")
         setString("options/vid", "auto")
     }
@@ -413,6 +540,17 @@ final class MPVPlayerEngine {
                                 DispatchQueue.main.async { self.onVideoAspect?(aspect) }
                             }
                         }
+                    case "track-list":
+                        if prop.format.rawValue == MPV_FORMAT_NODE.rawValue {
+                            let node = data.assumingMemoryBound(to: mpv_node.self).pointee
+                            let tracks = self.parseTracks(node)
+                            DispatchQueue.main.async { self.onTracksChanged?(tracks) }
+                        }
+                    case "sub-visibility":
+                        if prop.format.rawValue == MPV_FORMAT_FLAG.rawValue {
+                            let visible = data.assumingMemoryBound(to: Int32.self).pointee != 0
+                            DispatchQueue.main.async { self.onSubtitleVisibilityChanged?(visible) }
+                        }
                     default:
                         break
                     }
@@ -422,7 +560,19 @@ final class MPVPlayerEngine {
                     self.lastTime = 0
                     DispatchQueue.main.async { self.onLoadingChanged?(true) }
                 case MPV_EVENT_FILE_LOADED:
+                    self.fileLoaded = true
+                    self.applyAspectMode(self.pendingAspectMode)
+                    self.applySubtitleStyleLocked(self.subtitleStyle)
+                    let subVisible = SubtitlePrefs.enabled
+                    self.setFlag("sub-visibility", subVisible)
+                    // 重载后恢复外挂字幕
+                    for item in self.externalSubtitles {
+                        self.addSubtitleFile(path: item.path, title: item.title, lang: item.lang, select: item.selected)
+                    }
+                    let tracks = self.readTracks()
                     DispatchQueue.main.async { self.onLoadingChanged?(false) }
+                    DispatchQueue.main.async { self.onTracksChanged?(tracks) }
+                    DispatchQueue.main.async { self.onSubtitleVisibilityChanged?(subVisible) }
                     self.emitVideoInfo()
                     if let audio = self.pendingAudioURL, !audio.isEmpty {
                         self.pendingAudioURL = nil
@@ -439,6 +589,7 @@ final class MPVPlayerEngine {
                         }
                     }
                 case MPV_EVENT_END_FILE:
+                    self.fileLoaded = false
                     if let raw = event.pointee.data {
                         let end = raw.assumingMemoryBound(to: mpv_event_end_file.self).pointee
                         if end.reason.rawValue == MPV_END_FILE_REASON_ERROR.rawValue {
@@ -456,6 +607,82 @@ final class MPVPlayerEngine {
     }
 
     // MARK: 视频技术信息
+
+    private func readTracks() -> [MPVTrack] {
+        guard let ctx = mpv else { return [] }
+        var node = mpv_node()
+        let status = mpv_get_property(ctx, "track-list", MPV_FORMAT_NODE, &node)
+        guard status >= 0 else { return [] }
+        defer { mpv_free_node_contents(&node) }
+        return parseTracks(node)
+    }
+
+    private func nodeString(_ node: mpv_node) -> String? {
+        guard node.format.rawValue == MPV_FORMAT_STRING.rawValue, let ptr = node.u.string else { return nil }
+        return String(cString: ptr)
+    }
+
+    private func nodeBool(_ node: mpv_node) -> Bool? {
+        switch node.format.rawValue {
+        case MPV_FORMAT_FLAG.rawValue:
+            return node.u.flag != 0
+        case MPV_FORMAT_INT64.rawValue:
+            return node.u.int64 != 0
+        default:
+            return nil
+        }
+    }
+
+    private func nodeInt(_ node: mpv_node) -> Int? {
+        switch node.format.rawValue {
+        case MPV_FORMAT_INT64.rawValue:
+            return Int(node.u.int64)
+        case MPV_FORMAT_DOUBLE.rawValue:
+            let value = node.u.double_
+            return value.isFinite ? Int(value) : nil
+        case MPV_FORMAT_STRING.rawValue:
+            if let text = nodeString(node) { return Int(text) }
+            return nil
+        default:
+            return nil
+        }
+    }
+
+    private func parseTracks(_ node: mpv_node) -> [MPVTrack] {
+        guard node.format.rawValue == MPV_FORMAT_NODE_ARRAY.rawValue,
+              let list = node.u.list?.pointee,
+              let values = list.values else { return [] }
+        var result: [MPVTrack] = []
+        for i in 0..<Int(list.num) {
+            let trackNode = values[i]
+            guard trackNode.format.rawValue == MPV_FORMAT_NODE_MAP.rawValue,
+                  let map = trackNode.u.list?.pointee,
+                  let keys = map.keys,
+                  let mapValues = map.values else { continue }
+            var fields: [String: mpv_node] = [:]
+            for j in 0..<Int(map.num) {
+                guard let keyPtr = keys[j] else { continue }
+                fields[String(cString: keyPtr)] = mapValues[j]
+            }
+            guard let id = fields["id"].flatMap({ nodeInt($0) }),
+                  let type = fields["type"].flatMap({ nodeString($0) }) else { continue }
+            let track = MPVTrack(
+                id: id,
+                type: type,
+                title: fields["title"].flatMap { nodeString($0) } ?? "",
+                lang: fields["lang"].flatMap { nodeString($0) } ?? "",
+                codec: fields["codec"].flatMap { nodeString($0) } ?? "",
+                selected: fields["selected"].flatMap { nodeBool($0) } ?? false,
+                external: fields["external"].flatMap { nodeBool($0) } ?? false,
+                isDefault: fields["default"].flatMap { nodeBool($0) } ?? false,
+                albumart: fields["albumart"].flatMap { nodeBool($0) } ?? false,
+                channels: fields["audio-channels"].flatMap { nodeInt($0) } ?? 0,
+                sampleRate: fields["audio-samplerate"].flatMap { nodeInt($0) } ?? 0
+            )
+            result.append(track)
+        }
+        return result
+    }
 
     private func getInt64Property(_ name: String) -> Int64 {
         guard let ctx = mpv else { return 0 }

@@ -40,6 +40,7 @@
 		00000000000000000000003E /* NeteaseMusicSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003D /* NeteaseMusicSearchView.swift */; };
 		000000000000000000000040 /* NeteasePlaylistDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003F /* NeteasePlaylistDetailView.swift */; };
 		000000000000000000000042 /* PlayerSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000041 /* PlayerSettingsView.swift */; };
+		0000000000000000000000A1 /* PlayerTracks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000000A0 /* PlayerTracks.swift */; };
 		000000000000000000000044 /* RemoteNoticePopupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000043 /* RemoteNoticePopupView.swift */; };
 		000000000000000000000046 /* SubscriptionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000045 /* SubscriptionStore.swift */; };
 		000000000000000000000048 /* SubscriptionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000047 /* SubscriptionViews.swift */; };
@@ -95,6 +96,7 @@
 		00000000000000000000003D /* NeteaseMusicSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeteaseMusicSearchView.swift; sourceTree = "<group>"; };
 		00000000000000000000003F /* NeteasePlaylistDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeteasePlaylistDetailView.swift; sourceTree = "<group>"; };
 		000000000000000000000041 /* PlayerSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerSettingsView.swift; sourceTree = "<group>"; };
+		0000000000000000000000A0 /* PlayerTracks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerTracks.swift; sourceTree = "<group>"; };
 		000000000000000000000043 /* RemoteNoticePopupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteNoticePopupView.swift; sourceTree = "<group>"; };
 		000000000000000000000045 /* SubscriptionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionStore.swift; sourceTree = "<group>"; };
 		000000000000000000000047 /* SubscriptionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionViews.swift; sourceTree = "<group>"; };
@@ -171,6 +173,7 @@
 				00000000000000000000003D /* NeteaseMusicSearchView.swift */,
 				00000000000000000000003F /* NeteasePlaylistDetailView.swift */,
 				000000000000000000000041 /* PlayerSettingsView.swift */,
+				0000000000000000000000A0 /* PlayerTracks.swift */,
 				000000000000000000000043 /* RemoteNoticePopupView.swift */,
 				000000000000000000000045 /* SubscriptionStore.swift */,
 				000000000000000000000047 /* SubscriptionViews.swift */,
@@ -321,6 +324,7 @@
 				00000000000000000000003E /* NeteaseMusicSearchView.swift in Sources */,
 				000000000000000000000040 /* NeteasePlaylistDetailView.swift in Sources */,
 				000000000000000000000042 /* PlayerSettingsView.swift in Sources */,
+				0000000000000000000000A1 /* PlayerTracks.swift in Sources */,
 				000000000000000000000044 /* RemoteNoticePopupView.swift in Sources */,
 				000000000000000000000046 /* SubscriptionStore.swift in Sources */,
 				000000000000000000000048 /* SubscriptionViews.swift in Sources */,
